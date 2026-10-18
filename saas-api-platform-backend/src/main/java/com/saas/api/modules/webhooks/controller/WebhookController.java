@@ -27,7 +27,7 @@ public class WebhookController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Đăng ký Webhook Endpoint mới", description = "Tự động sinh Webhook Secret Key whsec_ để ký HMAC-SHA256")
+    @Operation(summary = "Đăng ký Webhook Endpoint mới", description = "Tự động sinh Webhook Secret Key wh_sec_ để ký HMAC-SHA256")
     public ApiResponse<WebhookResponse> registerEndpoint(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateWebhookRequest request

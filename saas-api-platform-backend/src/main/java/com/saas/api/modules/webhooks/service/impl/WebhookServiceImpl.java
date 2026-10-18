@@ -44,7 +44,7 @@ public class WebhookServiceImpl implements WebhookService {
                 .filter(u -> !u.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy User"));
 
-        String secretKey = "whsec_" + UUID.randomUUID().toString().replace("-", "");
+        String secretKey = "wh_sec_" + UUID.randomUUID().toString().replace("-", "");
 
         WebhookEndpointEntity entity = WebhookEndpointEntity.builder()
                 .user(user)

@@ -1,4 +1,4 @@
-﻿-- Flyway Database Migration V11: Comprehensive Master Demo Data Seed
+-- Flyway Database Migration V11: Comprehensive Master Demo Data Seed
 -- Seeds rich, production-grade test data across all platform modules and tables
 
 -- 1. Additional Team Users (Password: Dev@123456)
@@ -51,7 +51,7 @@ ON CONFLICT (id) DO NOTHING;
 -- 7. Webhook Endpoints & Delivery Logs
 INSERT INTO webhook_endpoints (id, user_id, target_url, secret_key, events, status, created_by, is_deleted)
 VALUES 
-('f0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'https://webhook.site/saas-demo-receiver', 'whsec_a8f9e01bc3d4567890ef123456789abc', 'invoice.paid,subscription.created,quota.warning', 'ACTIVE', 'SYSTEM', FALSE)
+('f0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'https://webhook.site/saas-demo-receiver', 'wh_sec_a8f9e01bc3d4567890ef123456789abc', 'invoice.paid,subscription.created,quota.warning', 'ACTIVE', 'SYSTEM', FALSE)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO webhook_delivery_logs (id, endpoint_id, event_type, payload, response_status, response_body, success, latency_ms, retry_count, status, created_by, is_deleted)
