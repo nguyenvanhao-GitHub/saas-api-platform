@@ -7,26 +7,27 @@ on:
     branches: [ "main" ]
 
 jobs:
-  api-test-and-build:
+  backend-ci:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./api
+        working-directory: ./saas-api-platform-backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm install
+      - run: npx prisma generate
       - run: npm test
       - run: npm run test:e2e
       - run: npm run build
 
-  web-build:
+  frontend-ci:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./web
+        working-directory: ./saas-api-platform-frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +37,7 @@ jobs:
       - run: npm run build
 
   deploy-ec2:
-    needs: [api-test-and-build, web-build]
+    needs: [backend-ci, frontend-ci]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:

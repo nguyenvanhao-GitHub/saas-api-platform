@@ -1,0 +1,445 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(64)
+  passwordHash String   @map("password_hash") @db.VarChar(128)
+  fullName     String   @map("full_name") @db.VarChar(100)
+  role         String   @default("ROLE_DEVELOPER") @db.VarChar(32)
+  apiKey       String?  @unique @map("api_key") @db.VarChar(64)
+  status       String   @default("ACTIVE") @db.VarChar(32)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?  @map("created_by") @db.VarChar(64)
+  updatedBy    String?  @map("updated_by") @db.VarChar(64)
+  isDeleted    Boolean  @default(false) @map("is_deleted")
+
+  subscriptions   Subscription[]
+  invoices        Invoice[]
+  webhooks        WebhookEndpoint[]
+  payments        PaymentTransaction[]
+  notifications   Notification[]
+  apiKeys         ApiKey[]
+  usageAlerts     UsageAlert[]
+  organizations   Organization[]
+  teamMemberships TeamMember[]
+  mockEndpoints   MockEndpoint[]
+  aiChatLogs      AiChatLog[]
+  keyRotations    ApiKeyRotation[]
+
+  @@index([email], map: "idx_users_email")
+  @@index([apiKey], map: "idx_users_api_key")
+  @@map("users")
+}
+
+model ApiProduct {
+  id                 String   @id @default(uuid()) @db.Uuid
+  code               String   @unique @db.VarChar(64)
+  name               String   @db.VarChar(120)
+  description        String?  @db.Text
+  basePrice          Decimal  @default(0.00) @map("base_price") @db.Decimal(12, 2)
+  planType           String   @default("METERED") @map("plan_type") @db.VarChar(32)
+  rateLimitPerMinute Int      @default(60) @map("rate_limit_per_minute")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          String?  @map("created_by") @db.VarChar(64)
+  updatedBy          String?  @map("updated_by") @db.VarChar(64)
+  isDeleted          Boolean  @default(false) @map("is_deleted")
+
+  subscriptions Subscription[]
+
+  @@map("api_products")
+}
+
+model Subscription {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  productId         String   @map("product_id") @db.Uuid
+  status            String   @default("ACTIVE") @db.VarChar(32)
+  totalRequestsUsed BigInt   @default(0) @map("total_requests_used")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy         String?  @map("created_by") @db.VarChar(64)
+  updatedBy         String?  @map("updated_by") @db.VarChar(64)
+  isDeleted         Boolean  @default(false) @map("is_deleted")
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product ApiProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId], map: "uq_user_product")
+  @@index([userId, status], map: "idx_subscriptions_user_status")
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id            String   @id @default(uuid()) @db.Uuid
+  invoiceNumber String   @unique @map("invoice_number") @db.VarChar(64)
+  userId        String   @map("user_id") @db.Uuid
+  amount        Decimal  @db.Decimal(12, 2)
+  s3PdfUrl      String?  @map("s3_pdf_url") @db.VarChar(255)
+  status        String   @default("PENDING") @db.VarChar(32)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?  @map("created_by") @db.VarChar(64)
+  updatedBy     String?  @map("updated_by") @db.VarChar(64)
+  isDeleted     Boolean  @default(false) @map("is_deleted")
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions PaymentTransaction[]
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_invoices_user_created")
+  @@map("invoices")
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  targetUrl String   @map("target_url") @db.VarChar(255)
+  secretKey String   @map("secret_key") @db.VarChar(64)
+  events    String   @default("invoice.paid,subscription.created") @db.VarChar(255)
+  status    String   @default("ACTIVE") @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.VarChar(64)
+  updatedBy String?  @map("updated_by") @db.VarChar(64)
+  isDeleted Boolean  @default(false) @map("is_deleted")
+
+  user User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs WebhookDeliveryLog[]
+
+  @@index([userId, status], map: "idx_webhooks_user")
+  @@map("webhook_endpoints")
+}
+
+model WebhookDeliveryLog {
+  id             String    @id @default(uuid()) @db.Uuid
+  endpointId     String    @map("endpoint_id") @db.Uuid
+  eventType      String    @map("event_type") @db.VarChar(64)
+  payload        String    @db.Text
+  responseStatus Int?      @map("response_status")
+  responseBody   String?   @map("response_body") @db.Text
+  latencyMs      BigInt    @default(0) @map("latency_ms")
+  retryCount     Int       @default(0) @map("retry_count")
+  status         String    @default("DELIVERED") @db.VarChar(32)
+  nextRetryAt    DateTime? @map("next_retry_at") @db.Timestamptz(6)
+  success        Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.VarChar(64)
+  updatedBy      String?   @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean   @default(false) @map("is_deleted")
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt(sort: Desc)], map: "idx_webhook_delivery_logs_wh")
+  @@map("webhook_delivery_logs")
+}
+
+model PaymentTransaction {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String   @map("user_id") @db.Uuid
+  invoiceId              String?  @map("invoice_id") @db.Uuid
+  paymentMethod          String   @default("CREDIT_CARD") @map("payment_method") @db.VarChar(32)
+  amount                 Decimal  @db.Decimal(12, 2)
+  currency               String   @default("USD") @db.VarChar(8)
+  transactionReference   String   @unique @map("transaction_reference") @db.VarChar(100)
+  status                 String   @default("PENDING") @db.VarChar(32)
+  paymentGatewayResponse String?  @map("payment_gateway_response") @db.Text
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy              String?  @map("created_by") @db.VarChar(64)
+  updatedBy              String?  @map("updated_by") @db.VarChar(64)
+  isDeleted              Boolean  @default(false) @map("is_deleted")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, invoiceId], map: "idx_payments_user_inv")
+  @@map("payment_transactions")
+}
+
+model Coupon {
+  id            String    @id @default(uuid()) @db.Uuid
+  code          String    @unique @db.VarChar(32)
+  discountType  String    @default("PERCENTAGE") @map("discount_type") @db.VarChar(16)
+  discountValue Decimal   @map("discount_value") @db.Decimal(12, 2)
+  maxUses       Int       @default(100) @map("max_uses")
+  timesUsed     Int       @default(0) @map("times_used")
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(6)
+  status        String    @default("ACTIVE") @db.VarChar(32)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.VarChar(64)
+  updatedBy     String?   @map("updated_by") @db.VarChar(64)
+  isDeleted     Boolean   @default(false) @map("is_deleted")
+
+  @@index([code, status], map: "idx_coupons_code")
+  @@map("coupons")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  userEmail    String?  @map("user_email") @db.VarChar(64)
+  action       String   @db.VarChar(64)
+  resourceType String   @map("resource_type") @db.VarChar(64)
+  resourceId   String?  @map("resource_id") @db.VarChar(64)
+  clientIp     String?  @map("client_ip") @db.VarChar(45)
+  userAgent    String?  @map("user_agent") @db.VarChar(255)
+  description  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?  @map("created_by") @db.VarChar(64)
+  updatedBy    String?  @map("updated_by") @db.VarChar(64)
+  isDeleted    Boolean  @default(false) @map("is_deleted")
+
+  @@index([userId, action, createdAt(sort: Desc)], map: "idx_audit_user_action")
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  title     String    @db.VarChar(120)
+  content   String    @db.Text
+  type      String    @default("INFO") @db.VarChar(32)
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.VarChar(64)
+  updatedBy String?   @map("updated_by") @db.VarChar(64)
+  isDeleted Boolean   @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)], map: "idx_notifications_user_read")
+  @@map("notifications")
+}
+
+model ApiKeyRotation {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  oldApiKeyMasked  String   @map("old_api_key_masked") @db.VarChar(64)
+  reason           String?  @default("User requested key rotation") @db.VarChar(255)
+  ipAddress        String?  @map("ip_address") @db.VarChar(45)
+  rotatedAt        DateTime @default(now()) @map("rotated_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        String?  @map("created_by") @db.VarChar(64)
+  updatedBy        String?  @map("updated_by") @db.VarChar(64)
+  isDeleted        Boolean  @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("api_key_rotations")
+}
+
+model ApiKey {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  keyName            String    @map("key_name") @db.VarChar(100)
+  apiKey             String    @unique @map("api_key") @db.VarChar(64)
+  scopes             String?   @default("read:all,write:all") @db.VarChar(255)
+  ipWhitelist        String?   @map("ip_whitelist") @db.Text
+  rateLimitPerMinute Int       @default(60) @map("rate_limit_per_minute")
+  isActive           Boolean   @default(true) @map("is_active")
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt         DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          String?   @map("created_by") @db.VarChar(64)
+  updatedBy          String?   @map("updated_by") @db.VarChar(64)
+  isDeleted          Boolean   @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive, isDeleted], map: "idx_api_keys_user")
+  @@map("api_keys")
+}
+
+model UsageAlert {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  thresholdPercentage Int       @default(80) @map("threshold_percentage")
+  channel             String    @default("IN_APP") @db.VarChar(30)
+  destination         String?   @db.VarChar(500)
+  isTriggered         Boolean   @default(false) @map("is_triggered")
+  lastTriggeredAt     DateTime? @map("last_triggered_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy           String?   @map("created_by") @db.VarChar(64)
+  updatedBy           String?   @map("updated_by") @db.VarChar(64)
+  isDeleted           Boolean   @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_usage_alerts_user_id")
+  @@map("usage_alerts")
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(255)
+  slug      String   @unique @db.VarChar(100)
+  ownerId   String   @map("owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.VarChar(64)
+  updatedBy String?  @map("updated_by") @db.VarChar(64)
+  isDeleted Boolean  @default(false) @map("is_deleted")
+
+  owner   User         @relation(fields: [ownerId], references: [id])
+  members TeamMember[]
+
+  @@map("organizations")
+}
+
+model TeamMember {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  invitedEmail   String   @map("invited_email") @db.VarChar(255)
+  role           String   @default("DEVELOPER") @db.VarChar(30)
+  status         String   @default("PENDING") @db.VarChar(30)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.VarChar(64)
+  updatedBy      String?  @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean  @default(false) @map("is_deleted")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, invitedEmail], map: "uq_org_invited_email")
+  @@map("team_members")
+}
+
+model MockEndpoint {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  name            String   @db.VarChar(150)
+  path            String   @db.VarChar(255)
+  httpMethod      String   @default("GET") @map("http_method") @db.VarChar(10)
+  responseStatus  Int      @default(200) @map("response_status")
+  responseBody    String   @default("{}") @map("response_body") @db.Text
+  responseHeaders String?  @default("{\"Content-Type\": \"application/json\"}") @map("response_headers") @db.Text
+  isActive        Boolean  @default(true) @map("is_active")
+  callCount       BigInt   @default(0) @map("call_count")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?  @map("created_by") @db.VarChar(64)
+  updatedBy       String?  @map("updated_by") @db.VarChar(64)
+  isDeleted       Boolean  @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, path, httpMethod], map: "uq_user_path_method")
+  @@map("mock_endpoints")
+}
+
+model IpFirewallRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  ruleType    String   @default("DENY") @map("rule_type") @db.VarChar(20)
+  cidrIp      String   @map("cidr_ip") @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true) @map("is_active")
+  blockedHits BigInt   @default(0) @map("blocked_hits")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?  @map("created_by") @db.VarChar(64)
+  updatedBy   String?  @map("updated_by") @db.VarChar(64)
+  isDeleted   Boolean  @default(false) @map("is_deleted")
+
+  @@map("ip_firewall_rules")
+}
+
+model AiChatLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  prompt       String   @db.Text
+  responseText String   @map("response_text") @db.Text
+  languageUsed String?  @default("JAVASCRIPT") @map("language_used") @db.VarChar(30)
+  tokensUsed   Int      @default(0) @map("tokens_used")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?  @map("created_by") @db.VarChar(64)
+  updatedBy    String?  @map("updated_by") @db.VarChar(64)
+  isDeleted    Boolean  @default(false) @map("is_deleted")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ai_chat_logs")
+}
+
+model EndpointPolicy {
+  id                   String   @id @default(uuid()) @db.Uuid
+  endpointPath         String   @map("endpoint_path") @db.VarChar(255)
+  httpMethod           String   @map("http_method") @db.VarChar(10)
+  rateLimitPerMin      Int      @default(60) @map("rate_limit_per_min")
+  burstCapacity        Int      @default(10) @map("burst_capacity")
+  jsonSchemaValidation String?  @map("json_schema_validation") @db.Text
+  isPiiMaskingEnabled  Boolean  @default(false) @map("is_pii_masking_enabled")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([endpointPath, httpMethod], map: "idx_endpoint_policies_path_method")
+  @@map("endpoint_policies")
+}
+
+model RequestTrace {
+  id                String   @id @default(uuid()) @db.Uuid
+  traceId           String   @map("trace_id") @db.VarChar(64)
+  spanId            String   @map("span_id") @db.VarChar(64)
+  parentSpanId      String?  @map("parent_span_id") @db.VarChar(64)
+  serviceName       String   @map("service_name") @db.VarChar(100)
+  endpoint          String   @db.VarChar(255)
+  httpMethod        String   @map("http_method") @db.VarChar(10)
+  httpStatus        Int      @map("http_status")
+  durationMs        BigInt   @map("duration_ms")
+  gatewayLatencyMs  BigInt   @default(0) @map("gateway_latency_ms")
+  authLatencyMs     BigInt   @default(0) @map("auth_latency_ms")
+  upstreamLatencyMs BigInt   @default(0) @map("upstream_latency_ms")
+  timestamp         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([traceId], map: "idx_request_traces_trace_id")
+  @@index([timestamp], map: "idx_request_traces_timestamp")
+  @@map("request_traces")
+}
+
+model TrafficReplayJob {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String   @db.VarChar(255)
+  targetEnvUrl          String   @map("target_env_url") @db.VarChar(500)
+  recordedRequestsCount Int      @default(0) @map("recorded_requests_count")
+  successCount          Int      @default(0) @map("success_count")
+  failedCount           Int      @default(0) @map("failed_count")
+  status                String   @default("PENDING") @db.VarChar(50)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("traffic_replay_jobs")
+}
+
+model SlaProbe {
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String   @db.VarChar(255)
+  targetUrl            String   @map("target_url") @db.VarChar(500)
+  httpMethod           String   @default("GET") @map("http_method") @db.VarChar(10)
+  expectedStatus       Int      @default(200) @map("expected_status")
+  checkIntervalSeconds Int      @default(60) @map("check_interval_seconds")
+  lastLatencyMs        BigInt   @default(0) @map("last_latency_ms")
+  uptimePercentage     Decimal  @default(99.99) @map("uptime_percentage") @db.Decimal(5, 2)
+  status               String   @default("HEALTHY") @db.VarChar(50)
+  lastCheckedAt        DateTime @default(now()) @map("last_checked_at") @db.Timestamptz(6)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("sla_probes")
+}
