@@ -94,6 +94,14 @@ export const routes: Routes = [
         path: 'docs-explorer',
         loadComponent: () => import('./pages/docs-explorer/docs-explorer.component').then(m => m.DocsExplorerComponent)
       },
+      {
+        path: 'support-tickets',
+        loadComponent: () => import('./pages/developer/support-tickets/support-tickets.component').then(m => m.SupportTicketsComponent)
+      },
+      {
+        path: 'billing-calculator',
+        loadComponent: () => import('./pages/developer/billing-calculator/billing-calculator.component').then(m => m.BillingCalculatorComponent)
+      },
 
       // Admin Portal Routes (Protected by AdminGuard)
       {

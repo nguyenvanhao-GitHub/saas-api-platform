@@ -1,59 +1,67 @@
-# SaaS API Platform — Polyglot Clean-Architecture Microservices Ecosystem
+# SaaS API Platform — Enterprise API Gateway, ITSM Support & Metered Billing
 
 <p align="left">
   <img src="https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20" />
   <img src="https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white" alt="NestJS 10" />
   <img src="https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white" alt="Angular 18" />
-  <img src="https://img.shields.io/badge/Next.js-15%20%2F%20React%2019-000000?logo=nextdotjs&logoColor=white" alt="Next.js 15" />
-  <img src="https://img.shields.io/badge/C%23%20%2F%20.NET-8.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 8" />
-  <img src="https://img.shields.io/badge/Python-FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20Prisma-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/MongoDB-7%20%2B%20Mongoose-47A248?logo=mongodb&logoColor=white" alt="MongoDB" />
   <img src="https://img.shields.io/badge/Redis-7%20%2B%20Bull-DC382D?logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/Socket.IO-4-010101?logo=socketdotio&logoColor=white" alt="Socket.IO" />
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker" />
 </p>
 
-## 1. Clean Architecture & Polyglot Microservices Overview
-Designed around **Hexagonal / Clean Architecture** (`domain` -> `application/{ports, use-cases}` -> `infrastructure/persistence` -> `presentation/http`) with shared `common/` cross-cutting infrastructure (`AsyncLocalStorage` RequestContext, Permission Matrix RBAC Guard, i18n, Winston JSON Logging).
+## 1. Architecture Overview (Clean Architecture / Hexagonal)
+Built as a cohesive fullstack platform combining **NestJS 10 (Clean Architecture: `domain` -> `application/{ports, use-cases}` -> `infrastructure` -> `presentation`)** and **Angular 18 + Tailwind CSS**:
 
 ```text
-                       Nginx API Gateway (:80)
-  ├── /                ──► Angular 18 Enterprise Console (30+ Pages + Socket.IO)
-  ├── /portal/         ──► Next.js 15 / React 19 Public Showcase & Pricing Portal
-  ├── /api/v1/         ──► NestJS 10 Core API (Clean Architecture)
-  │                          ├── PostgreSQL 16 (Prisma 6 - 23 tables)
-  │                          ├── MongoDB 7 (Mongoose Compound Index & Aggregation)
-  │                          ├── Redis 7 (Token Bucket, Cache, JWT Blacklist, Bull Queue)
-  │                          └── Socket.IO (/gateway realtime logs & alerts)
-  ├── /api/settlement/ ──► C# / .NET 8 Financial Settlement & VietQR Reconciler
-  └── /ai/             ──► Python 3 FastAPI Latency Anomaly & Sentiment Service
+                       Nginx Reverse Proxy (:80)
+  ├── /                ──► Angular 18 Console (30+ Pages, Support SLA Desk, Billing Estimator, Live Logs)
+  ├── /api/v1/         ──► NestJS 10 Clean Architecture Core (:3000)
+  │                          ├── PostgreSQL 16 + Prisma 6 (23 tables)
+  │                          ├── MongoDB 7 + Mongoose (Compound Indexes, Aggregation, Z-Score Anomaly)
+  │                          └── Redis 7 (Token Bucket Rate Limit, Cache, JWT Blacklist, Bull Queue)
+  ├── /docs            ──► Swagger / OpenAPI UI
+  └── /socket.io/      ──► Socket.IO Realtime Gateway (/gateway)
 ```
 
-## 2. Core Modules & Deep Business Logic
-- **ITSM Support Tickets & SLA Engine (`support-tickets/` — Clean Architecture):** Priority-based response/resolution SLA deadlines (`URGENT=15m/2h`, `HIGH=1h/4h`, `MEDIUM=4h/12h`, `LOW=8h/24h`), strict workflow state-machine transitions, automated SLA breach evaluation, internal/public comments, and realtime Socket.IO notifications.
-- **Tiered & Metered Billing Engine (`billing-engine/` + `.NET 8 Settlement`):** Strategy Pattern supporting `FIXED`, `METERED`, and `TIERED` volume discounts, coupon codes, 10% VAT, VietQR VND conversion, and bank-transfer reconciliation.
-- **Enterprise Gateway Enforcement (`gateway/`):** Real IPv4 CIDR subnet Firewall (`CidrMatcherRules`), Endpoint Policy custom rate limiting & automatic PII masking (email/card/phone), Redis Token Bucket rate limiting, automatic `UsageAlert` threshold triggering, PostgreSQL distributed tracing, and MongoDB telemetry aggregation.
-- **Full Developer & Admin Console (`Angular 18`) + Public SSR Portal (`Next.js 15 / React 19`).**
+## 2. Core Features & Deep Business Logic
+- **Clean Architecture Common Infrastructure (`src/common/`):** `AsyncLocalStorage` RequestContext (`correlationId`, `clientIp`, `locale`), Permission Matrix RBAC Guard (`@RequirePermission`, `@Public`), i18n Catalog (`vi`/`en`), and Winston JSON Logger.
+- **Support Tickets & SLA Desk (`support-tickets/` + Angular `/support-tickets`):** Priority-based Response & Resolution SLA deadlines (`URGENT=15m/2h`, `HIGH=1h/4h`, `MEDIUM=4h/12h`, `LOW=8h/24h`), strict workflow state-machine transitions, automated SLA breach checks, comments, and realtime Socket.IO updates.
+- **Tiered & Metered Billing Engine (`billing-engine/` + Angular `/billing-calculator`):** Strategy Pattern for `FIXED`, `METERED`, and `TIERED` volume pricing, coupon codes, 10% VAT, VietQR VND settlement, binary PDF invoices (`PDFKit`), and UTF-8 CSV export.
+- **Enterprise API Gateway (`gateway/`):** Real IPv4 **CIDR Firewall** subnet blocking (`CidrMatcherRules`), Endpoint Policy custom rate limiting & automatic **PII Masking**, Redis Token Bucket rate limiting (`X-RateLimit-*`), automatic **Usage Alert** threshold triggering, Distributed Request Tracing Waterfall, Bull Queue HMAC-SHA256 Webhooks, and MongoDB Telemetry Aggregation + Z-Score Latency Anomaly Detection.
 
-## 3. Quick Verification Across All Stacks
-```bash
-# 1. NestJS Core (Prisma + Unit + Supertest E2E + Build)
-cd saas-api-platform-backend && npm install && npx prisma generate && npm test && npm run test:e2e && npm run build
-
-# 2. Angular 18 Console
-cd saas-api-platform-frontend && npm install && npm run build
-
-# 3. Next.js 15 / React 19 Portal
-cd saas-api-platform-portal-nextjs && npm install && npm run build
-
-# 4. C# / .NET 8 Settlement Microservice (xUnit)
-cd saas-api-platform-billing-dotnet && dotnet test SaasBilling.Tests/SaasBilling.Tests.csproj
-
-# 5. Python 3 FastAPI AI Service (unittest)
-cd saas-api-platform-ai-python && python -m unittest discover -s tests -v
+## 3. Repository Structure
+```text
+saas-api-platform/
+├── saas-api-platform-backend/     # NestJS 10 Clean Architecture + Prisma + Mongoose + Redis/Bull + Socket.IO + Jest/Supertest
+├── saas-api-platform-frontend/    # Angular 18 + Tailwind CSS + Socket.IO Client (30+ Developer & Admin Pages)
+├── nginx/default.conf             # Reverse proxy (HTTP + WebSocket upgrade)
+├── .github/workflows/ci-cd.yml    # GitHub Actions CI/CD
+└── docker-compose.yml             # PostgreSQL 16 + MongoDB 7 + Redis 7 + Backend + Frontend + Nginx
 ```
 
-## 4. Run Everything via Docker Compose
+## 4. Quick Start & Verification
+### Docker Compose
 ```bash
 docker compose up -d --build
 ```
+- Web Console: `http://localhost`
+- API Base URL: `http://localhost:3000/api/v1`
+- Swagger UI: `http://localhost:3000/docs`
+
+### Local Development
+```bash
+# Backend
+cd saas-api-platform-backend
+cp .env.example .env
+npm install && npx prisma generate && npx prisma db push && npm run prisma:seed
+npm test && npm run test:e2e && npm run build
+npm run start:dev
+
+# Frontend
+cd saas-api-platform-frontend
+npm install && npm run build && npm start
+```
+Default seeded accounts: `admin@saas-platform.com` / `Admin@123456` and `dev@saas-platform.com` / `Dev@123456`.
