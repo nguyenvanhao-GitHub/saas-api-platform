@@ -2,11 +2,14 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { CommonModule } from './common/common.module';
+import { RequestContextMiddleware } from './common/context/request-context.middleware';
 import { GatewayEventsModule } from './core/events/gateway-events.module';
-import { CorrelationIdMiddleware } from './core/http/correlation-id.middleware';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { WebhookQueueModule } from './core/queue/webhook-queue.module';
 import { RedisModule } from './core/redis/redis.module';
+import { BillingEngineModule } from './modules/billing-engine/billing-engine.module';
+import { SupportTicketsModule } from './modules/support-tickets/support-tickets.module';
 import { TelemetryModule } from './modules/telemetry/telemetry.module';
 import {
   AlertsController,
@@ -45,12 +48,15 @@ import { WebhooksController } from './modules/webhooks/webhooks.controller';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    CommonModule,
     PrismaModule,
     RedisModule,
     WebhookQueueModule,
     TelemetryModule,
     GatewayEventsModule,
     AuthModule,
+    SupportTicketsModule,
+    BillingEngineModule,
   ],
   controllers: [
     HealthController,
@@ -88,6 +94,6 @@ import { WebhooksController } from './modules/webhooks/webhooks.controller';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
   }
 }

@@ -12,6 +12,17 @@ function createInMemoryPrisma() {
   const apiKeys: any[] = [];
   const auditLogs: any[] = [];
   const traces: any[] = [];
+  const supportTickets: any[] = [];
+  const coupons: any[] = [
+    {
+      id: uuidv4(),
+      code: 'WELCOME50',
+      discountType: 'PERCENTAGE',
+      discountValue: 50,
+      status: 'ACTIVE',
+      isDeleted: false,
+    },
+  ];
 
   return {
     $connect: jest.fn(),
@@ -70,6 +81,39 @@ function createInMemoryPrisma() {
       findMany: async () => [...traces].reverse(),
       findFirst: async ({ where }: any) =>
         traces.find((t) => t.traceId === where.traceId) || null,
+    },
+    coupon: {
+      findFirst: async ({ where }: any) =>
+        coupons.find((c) => c.code === where.code && !c.isDeleted) || null,
+    },
+    supportTicket: {
+      create: async ({ data }: any) => {
+        const rec = {
+          id: uuidv4(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          isDeleted: false,
+          assigneeEmail: null,
+          firstRespondedAt: null,
+          resolvedAt: null,
+          slaBreached: false,
+          comments: [],
+          ...data,
+        };
+        supportTickets.push(rec);
+        return rec;
+      },
+      findFirst: async ({ where }: any) =>
+        supportTickets.find((t) => t.id === where.id && !t.isDeleted) || null,
+      findMany: async () => [...supportTickets].reverse(),
+      count: async () => supportTickets.length,
+      update: async ({ where, data }: any) => {
+        const item = supportTickets.find((t) => t.id === where.id);
+        return Object.assign(item, data, { updatedAt: new Date() });
+      },
+      groupBy: async () => [
+        { status: 'OPEN', _count: { _all: supportTickets.length } },
+      ],
     },
   };
 }
@@ -164,6 +208,40 @@ describe('SaaS API Platform Backend (E2E)', () => {
       .get('/api/v1/sdk/generate?language=typescript')
       .expect(200);
     expect(sdk.body.filename).toBe('saas-client.ts');
+
+    // Clean Architecture Support Ticket + SLA Workflow
+    const ticketRes = await request(app.getHttpServer())
+      .post('/api/v1/support-tickets')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        title: 'Increase burst rate limit for production key',
+        description: 'We need 200 req/min during billing peaks.',
+        priority: 'HIGH',
+        category: 'API_GATEWAY',
+      })
+      .expect(201);
+    const ticketId = ticketRes.body.data.id;
+    expect(ticketRes.body.data.slaResolutionDueAt).toBeDefined();
+
+    const transRes = await request(app.getHttpServer())
+      .patch(`/api/v1/support-tickets/${ticketId}/transition`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ status: 'IN_PROGRESS', assigneeEmail: 'admin@saas-platform.com' })
+      .expect(200);
+    expect(transRes.body.data.status).toBe('IN_PROGRESS');
+
+    // Clean Architecture Billing Engine Quote with Coupon + VAT
+    const quoteRes = await request(app.getHttpServer())
+      .post('/api/v1/billing/quote')
+      .send({
+        planType: 'TIERED',
+        basePriceUsd: 50,
+        requestsUsed: 15000,
+        couponCode: 'WELCOME50',
+      })
+      .expect(200);
+    expect(quoteRes.body.data.discountUsd).toBe(55);
+    expect(quoteRes.body.data.totalUsd).toBe(60.5);
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/logout')

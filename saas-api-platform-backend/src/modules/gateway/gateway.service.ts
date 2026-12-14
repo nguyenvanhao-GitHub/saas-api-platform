@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,7 +10,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { GatewayEventsGateway } from '../../core/events/gateway-events.gateway';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { RedisService } from '../../core/redis/redis.service';
+import { maskPiiData } from '../../core/utils/crypto.util';
 import { TelemetryMongoService } from '../telemetry/telemetry-mongo.service';
+import { CidrMatcherRules } from './domain/cidr-matcher.rules';
 
 @Injectable()
 export class GatewayService {
@@ -24,6 +27,35 @@ export class GatewayService {
     const startMs = Date.now();
     if (!apiKey) {
       throw new UnauthorizedException('Thiếu Header X-API-KEY');
+    }
+
+    // 1. Enforce active CIDR IP Firewall rules
+    if (this.prisma.ipFirewallRule?.findMany) {
+      const firewallRules = await this.prisma.ipFirewallRule
+        .findMany({ where: { isActive: true, isDeleted: false } })
+        .catch(() => []);
+      const fwDecision = CidrMatcherRules.evaluate(clientIp, firewallRules);
+      if (!fwDecision.allowed && fwDecision.matchedRuleId) {
+        this.prisma.ipFirewallRule
+          .update({
+            where: { id: fwDecision.matchedRuleId },
+            data: { blockedHits: { increment: 1n } },
+          })
+          .catch(() => undefined);
+        this.events.emitGatewayLog({
+          id: uuidv4(),
+          timestamp: new Date().toLocaleTimeString(),
+          level: 'ERROR',
+          method: 'POST',
+          path: endpoint,
+          status: 403,
+          latencyMs: Math.max(1, Date.now() - startMs),
+          ip: clientIp,
+        });
+        throw new ForbiddenException(
+          `IP ${CidrMatcherRules.normalizeIp(clientIp)} bị chặn bởi tường lửa CIDR`,
+        );
+      }
     }
 
     let maxAllowedPerMinute = 60;
@@ -82,7 +114,45 @@ export class GatewayService {
 
     await this.redis.incr(totalKey);
 
-    const payload = this.executeCommercialCatalog(endpoint);
+    let payload: any = this.executeCommercialCatalog(endpoint);
+
+    // 2. Apply Endpoint Policy PII Masking if configured
+    if (this.prisma.endpointPolicy?.findFirst) {
+      const policy = await this.prisma.endpointPolicy
+        .findFirst({ where: { endpointPath: endpoint, isActive: true } })
+        .catch(() => null);
+      if (policy?.isPiiMaskingEnabled) {
+        payload = JSON.parse(maskPiiData(JSON.stringify(payload)));
+      }
+    }
+
+    // 3. Evaluate Usage Alert thresholds automatically
+    if (this.prisma.usageAlert?.findMany) {
+      const usagePercent = Math.round(
+        (requestsThisMinute / Math.max(1, maxAllowedPerMinute)) * 100,
+      );
+      const alerts = await this.prisma.usageAlert
+        .findMany({
+          where: { userId: user.id, isDeleted: false, isTriggered: false },
+        })
+        .catch(() => []);
+      for (const alert of alerts) {
+        if (usagePercent >= alert.thresholdPercentage) {
+          this.prisma.usageAlert
+            .update({
+              where: { id: alert.id },
+              data: { isTriggered: true, lastTriggeredAt: new Date() },
+            })
+            .catch(() => undefined);
+          this.events.emitNotification(user.id, {
+            event: 'quota:alert',
+            thresholdPercentage: alert.thresholdPercentage,
+            currentPercent: usagePercent,
+          });
+        }
+      }
+    }
+
     const durationMs = Math.max(8, Date.now() - startMs + 12);
 
     // Record distributed trace asynchronously (safe no-throw)

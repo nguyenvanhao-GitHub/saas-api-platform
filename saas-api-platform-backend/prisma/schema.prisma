@@ -33,6 +33,7 @@ model User {
   mockEndpoints   MockEndpoint[]
   aiChatLogs      AiChatLog[]
   keyRotations    ApiKeyRotation[]
+  supportTickets  SupportTicket[]
 
   @@index([email], map: "idx_users_email")
   @@index([apiKey], map: "idx_users_api_key")
@@ -442,4 +443,46 @@ model SlaProbe {
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("sla_probes")
+}
+
+model SupportTicket {
+  id                  String    @id @default(uuid()) @db.Uuid
+  code                String    @unique @db.VarChar(32)
+  userId              String    @map("user_id") @db.Uuid
+  title               String    @db.VarChar(200)
+  description         String    @db.Text
+  category            String    @default("API_GATEWAY") @db.VarChar(64)
+  priority            String    @default("MEDIUM") @db.VarChar(16)
+  status              String    @default("OPEN") @db.VarChar(32)
+  assigneeEmail       String?   @map("assignee_email") @db.VarChar(64)
+  slaResponseDueAt    DateTime  @map("sla_response_due_at") @db.Timestamptz(6)
+  slaResolutionDueAt  DateTime  @map("sla_resolution_due_at") @db.Timestamptz(6)
+  firstRespondedAt    DateTime? @map("first_responded_at") @db.Timestamptz(6)
+  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz(6)
+  slaBreached         Boolean   @default(false) @map("sla_breached")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted           Boolean   @default(false) @map("is_deleted")
+
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments SupportTicketComment[]
+
+  @@index([status, priority, createdAt(sort: Desc)], map: "idx_support_tickets_status_prio")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_support_tickets_user")
+  @@map("support_tickets")
+}
+
+model SupportTicketComment {
+  id          String   @id @default(uuid()) @db.Uuid
+  ticketId    String   @map("ticket_id") @db.Uuid
+  authorEmail String   @map("author_email") @db.VarChar(64)
+  authorRole  String   @map("author_role") @db.VarChar(32)
+  body        String   @db.Text
+  isInternal  Boolean  @default(false) @map("is_internal")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt(sort: Asc)], map: "idx_ticket_comments_ticket")
+  @@map("support_ticket_comments")
 }
