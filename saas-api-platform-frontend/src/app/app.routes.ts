@@ -67,28 +67,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/developer/teams/teams.component').then(m => m.TeamsComponent)
       },
       {
-        path: 'mock-apis',
-        loadComponent: () => import('./pages/developer/mock-apis/mock-apis.component').then(m => m.MockApisComponent)
-      },
-      {
-        path: 'ai-copilot',
-        loadComponent: () => import('./pages/developer/ai-copilot/ai-copilot.component').then(m => m.AiCopilotComponent)
-      },
-      {
-        path: 'sdk-generator',
-        loadComponent: () => import('./pages/developer/sdk-generator/sdk-generator.component').then(m => m.SdkGeneratorComponent)
-      },
-      {
         path: 'tracing',
         loadComponent: () => import('./pages/developer/tracing/tracing.component').then(m => m.TracingComponent)
-      },
-      {
-        path: 'traffic-replay',
-        loadComponent: () => import('./pages/developer/traffic-replay/traffic-replay.component').then(m => m.TrafficReplayComponent)
-      },
-      {
-        path: 'compliance',
-        loadComponent: () => import('./pages/developer/compliance/compliance.component').then(m => m.ComplianceComponent)
       },
       {
         path: 'docs-explorer',
@@ -123,11 +103,6 @@ export const routes: Routes = [
         path: 'admin/endpoint-policies',
         canActivate: [adminGuard],
         loadComponent: () => import('./pages/admin/endpoint-policies/endpoint-policies.component').then(m => m.EndpointPoliciesComponent)
-      },
-      {
-        path: 'admin/sla-probes',
-        canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/sla-probes/sla-probes.component').then(m => m.SlaProbesComponent)
       },
       {
         path: 'admin/live-logs',
