@@ -13,7 +13,8 @@ import {
   Min,
 } from 'class-validator';
 
-export const ALERT_CHANNELS = ['IN_APP', 'EMAIL', 'WEBHOOK', 'SLACK'] as const;
+/** Only in-app delivery exists; other channels are accepted once they are built. */
+export const ALERT_CHANNELS = ['IN_APP'] as const;
 
 export class CreateUsageAlertDto {
   @ApiProperty({ default: 80, minimum: 1, maximum: 100 })

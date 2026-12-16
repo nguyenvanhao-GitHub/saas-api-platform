@@ -44,7 +44,7 @@ export class AlertsService {
         data: {
           userId: user.userId,
           title: `Cảnh báo thử nghiệm (${alert.thresholdPercentage}%)`,
-          content: `Kênh cảnh báo ${alert.channel} đang hoạt động bình thường.`,
+          content: `Thông báo thử cho quy tắc cảnh báo ${alert.thresholdPercentage}%. Cảnh báo được gửi trong ứng dụng.`,
           type: 'WARNING',
         },
       }),

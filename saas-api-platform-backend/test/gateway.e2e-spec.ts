@@ -348,6 +348,37 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
     });
     expect(summary.perApi[0]).toMatchObject({ slug: 'fx', calls: 3 });
 
+    // The waterfall runs in pipeline order; a 429 is marked on the limits stage.
+    const traces = await http.get('/api/v1/traces').set('Authorization', `Bearer ${owner.token}`);
+    const limited = traces.body.data.find((t: { httpStatus: number }) => t.httpStatus === 429);
+    const waterfall = await http
+      .get(`/api/v1/traces/${limited.traceId}/waterfall`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const spans = waterfall.body.data.spans as Array<{ name: string; status: string }>;
+    expect(spans.map((s) => s.name)).toEqual([
+      'Định tuyến, tường lửa IP, API key',
+      'Rate limit, cache, circuit breaker',
+      'Upstream',
+    ]);
+    expect(spans.map((s) => s.status)).toEqual(['OK', 'ERROR', 'OK']);
+
+    // A request without a key is rejected in the first stage, which gets all of its time.
+    await http.get(`/gw/${owner.orgSlug}/fx/rates`).expect(401);
+    let missingKey;
+    for (let attempt = 0; attempt < 20 && !missingKey; attempt++) {
+      const latest = await http.get('/api/v1/traces').set('Authorization', `Bearer ${owner.token}`);
+      missingKey = latest.body.data.find((t: { httpStatus: number }) => t.httpStatus === 401);
+      if (!missingKey) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const rejected = await http
+      .get(`/api/v1/traces/${missingKey.traceId}/waterfall`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const rejectedSpans = rejected.body.data.spans as Array<{ durationMs: number; status: string }>;
+    expect(rejectedSpans.map((s) => s.status)).toEqual(['ERROR', 'OK', 'OK']);
+    expect(rejectedSpans[1].durationMs + rejectedSpans[2].durationMs).toBe(0);
+
     const stranger = await register('stranger@other.test');
     const other = await http
       .get('/api/v1/usage/summary')
