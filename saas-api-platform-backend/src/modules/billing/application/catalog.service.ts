@@ -174,13 +174,15 @@ export class CatalogService {
     const coupon = dto.couponCode
       ? await this.findUsableCoupon(dto.couponCode).catch(() => null)
       : null;
-    return PricingRules.calculate({
+    const quote = PricingRules.calculate({
       planType: dto.planType,
       basePriceUsd: dto.basePriceUsd,
       requestsUsed: dto.requestsUsed,
       couponDiscountType: coupon?.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | undefined,
       couponDiscountValue: coupon ? Number(coupon.discountValue) : undefined,
     });
+    // An unusable code does not fail the quote, but the caller must be able to tell.
+    return { ...quote, appliedCouponCode: coupon?.code ?? null };
   }
 
   private async findUsableCoupon(code: string): Promise<Coupon> {

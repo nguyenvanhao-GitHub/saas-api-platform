@@ -2,11 +2,12 @@ import { INestApplication, Logger, RequestMethod, ValidationPipe } from '@nestjs
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import * as cookieParser from 'cookie-parser';
 import { json, Request, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { buildOpenApiDocument } from './shared/http/openapi';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter';
 import { AppWinstonLogger } from './shared/logger/winston.logger';
 
@@ -66,16 +67,7 @@ async function bootstrap() {
   });
   configureApp(app);
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('SaaS API Platform')
-    .setDescription(
-      'Control plane of a multi-tenant API gateway. Proxied traffic goes to ' +
-        '`/gw/{organizationSlug}/{apiSlug}/{path}` with an `X-API-KEY` header.',
-    )
-    .setVersion('2.0.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  SwaggerModule.setup('docs', app, buildOpenApiDocument(app));
 
   const port = Number(app.get(ConfigService).get('PORT', 3000));
   await app.listen(port);

@@ -31,6 +31,15 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
       expect(db.status).toBe('OPERATIONAL');
     });
 
+    it('serves the public status contract', async () => {
+      const res = await http.get('/api/v1/public/status').expect(200);
+      expect(['ALL_SYSTEMS_OPERATIONAL', 'DEGRADED_PERFORMANCE', 'MAJOR_OUTAGE']).toContain(
+        res.body.data.overallStatus,
+      );
+      expect(res.body.data.servicesCount).toBe(res.body.data.services.length);
+      expect(res.body.data.uptimeSeconds).toBeGreaterThanOrEqual(0);
+    });
+
     it('is secure by default: routes without @Public need a token', async () => {
       const res = await http.get('/api/v1/users/me').expect(401);
       expect(res.headers['content-type']).toContain('application/problem+json');
@@ -161,6 +170,34 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .set('Authorization', `Bearer ${stranger}`)
         .expect(200);
       expect(list.body.data.totalElements).toBe(0);
+    });
+  });
+
+  describe('billing quote', () => {
+    it('prices a tiered plan and says whether the coupon was applied', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      await http
+        .post('/api/v1/coupons')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ code: 'HALF', discountType: 'PERCENTAGE', discountValue: 50, maxUses: 10 })
+        .expect(201);
+
+      const quote = (couponCode?: string) =>
+        http
+          .post('/api/v1/billing/quote')
+          .send({ planType: 'TIERED', basePriceUsd: 49, requestsUsed: 15000, couponCode })
+          .expect(200);
+
+      const withCoupon = await quote('half');
+      expect(withCoupon.body.data).toMatchObject({
+        subtotalUsd: 109,
+        discountUsd: 54.5,
+        appliedCouponCode: 'HALF',
+      });
+
+      const unknown = await quote('NOPE');
+      expect(unknown.body.data.discountUsd).toBe(0);
+      expect(unknown.body.data.appliedCouponCode).toBeNull();
     });
   });
 

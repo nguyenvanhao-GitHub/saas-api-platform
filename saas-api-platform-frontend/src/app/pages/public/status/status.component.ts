@@ -115,27 +115,9 @@ import { PublicStatusData } from '../../../core/models';
               i18n.t('status_page.active_services')
             }}</span>
             <p class="text-2xl font-bold text-indigo-400 font-mono">
-              {{ statusData()?.servicesCount || 8 }} / 8
+              {{ operationalCount() }} / {{ statusData()?.servicesCount ?? '—' }}
             </p>
             <p class="text-[10px] text-slate-500">{{ i18n.t('status_page.fully_monitored') }}</p>
-          </div>
-        </div>
-
-        <!-- 90 Days Uptime Visualizer Bar -->
-        <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-3">
-          <div class="flex items-center justify-between text-xs text-slate-400">
-            <span class="font-semibold text-white">{{ i18n.t('status_page.history_title') }}</span>
-            <span class="text-[11px] font-mono"
-              >90 {{ i18n.t('status_page.days_ago') }} — {{ i18n.t('status_page.today') }}</span
-            >
-          </div>
-          <div class="flex gap-1 h-8 items-center">
-            @for (bar of uptimeBars; track $index) {
-              <div
-                class="flex-1 h-7 rounded-sm bg-emerald-500 hover:bg-emerald-400 cursor-pointer transition-all"
-                [title]="'Day ' + ($index + 1) + ': 100% Uptime (0 incidents)'"
-              ></div>
-            }
           </div>
         </div>
 
@@ -154,7 +136,7 @@ import { PublicStatusData } from '../../../core/models';
                 class="p-4.5 px-6 flex items-center justify-between hover:bg-slate-900/30 transition-all"
               >
                 <div class="flex items-center gap-3.5">
-                  <div class="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
+                  <div class="w-2.5 h-2.5 rounded-full" [class]="dotClass(s.status)"></div>
                   <div>
                     <span class="text-sm font-semibold text-white block">{{ s.name }}</span>
                     <span class="text-[11px] text-slate-500 font-mono uppercase">{{
@@ -167,7 +149,8 @@ import { PublicStatusData } from '../../../core/models';
                     >{{ s.latencyMs }} ms</span
                   >
                   <span
-                    class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold border"
+                    [class]="badgeClass(s.status)"
                   >
                     {{ s.status === 'OPERATIONAL' ? i18n.t('status_page.operational') : s.status }}
                   </span>
@@ -191,9 +174,28 @@ export class PublicStatusComponent implements OnInit {
 
   public statusData = signal<PublicStatusData | null>(null);
   public isOperational = computed(
-    () => (this.statusData()?.overallStatus ?? 'OPERATIONAL') === 'OPERATIONAL',
+    () =>
+      (this.statusData()?.overallStatus ?? 'ALL_SYSTEMS_OPERATIONAL') === 'ALL_SYSTEMS_OPERATIONAL',
   );
-  public uptimeBars = Array(45).fill(1);
+  public operationalCount = computed(
+    () => this.statusData()?.services.filter((s) => s.status === 'OPERATIONAL').length ?? 0,
+  );
+
+  dotClass(status: string): string {
+    return status === 'OPERATIONAL'
+      ? 'bg-emerald-400'
+      : status === 'DEGRADED'
+        ? 'bg-amber-400'
+        : 'bg-rose-500';
+  }
+
+  badgeClass(status: string): string {
+    return status === 'OPERATIONAL'
+      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+      : status === 'DEGRADED'
+        ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+        : 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+  }
 
   ngOnInit(): void {
     this.statusService.getPublicStatus().subscribe({

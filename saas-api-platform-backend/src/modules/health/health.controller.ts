@@ -3,18 +3,14 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Public } from '../../shared/auth/decorators';
 import { ok } from '../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../shared/http/openapi';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
 import { TelemetryMongoService } from '../observability/telemetry/telemetry-mongo.service';
 
-type ComponentStatus = 'OPERATIONAL' | 'DEGRADED' | 'DOWN';
+import { OverallStatus, PublicStatusResponse, ServiceStatusResponse } from './health.responses';
 
-interface ComponentCheck {
-  name: string;
-  category: string;
-  status: ComponentStatus;
-  latencyMs: number;
-}
+type ComponentCheck = ServiceStatusResponse;
 
 async function timed(check: () => Promise<boolean>): Promise<{ healthy: boolean; ms: number }> {
   const started = Date.now();
@@ -86,23 +82,26 @@ export class HealthController {
   @Public()
   @Get('public/status')
   @ApiOperation({ summary: 'Public status page data' })
+  @ApiOkEnvelope(PublicStatusResponse)
   async publicStatus() {
     const services = await this.checks();
-    const overallStatus = services.some((s) => s.status === 'DOWN')
+    const overallStatus: OverallStatus = services.some((s) => s.status === 'DOWN')
       ? 'MAJOR_OUTAGE'
       : services.some((s) => s.status === 'DEGRADED')
         ? 'DEGRADED_PERFORMANCE'
         : 'ALL_SYSTEMS_OPERATIONAL';
-    const hours = Math.floor(process.uptime() / 3600);
-    const minutes = Math.floor((process.uptime() % 3600) / 60);
-    return ok({
+    const uptimeSeconds = Math.round(process.uptime());
+    const hours = Math.floor(uptimeSeconds / 3600);
+    const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+    const body: PublicStatusResponse = {
       overallStatus,
+      uptimeSeconds,
       overallUptime: `${hours}h ${minutes}m since last restart`,
       avgLatencyMs: Math.round(services.reduce((sum, s) => sum + s.latencyMs, 0) / services.length),
       servicesCount: services.length,
-      services: services.map((s) => ({ ...s, uptime: 'live' })),
+      services,
       lastUpdated: new Date().toISOString(),
-      activeIncidents: [],
-    });
+    };
+    return ok(body);
   }
 }
