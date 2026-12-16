@@ -17,6 +17,13 @@ const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
+export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
+
+const toProductView = (product: ApiProduct): ProductView => ({
+  ...product,
+  basePrice: Number(product.basePrice),
+});
+
 @Injectable()
 export class CatalogService {
   constructor(
@@ -26,15 +33,20 @@ export class CatalogService {
 
   // ---- Products -----------------------------------------------------------
 
-  async listProducts(): Promise<ApiProduct[]> {
-    const cached = await this.redis.getJson<ApiProduct[]>(PRODUCTS_CACHE_KEY);
+  /**
+   * Decimal prices are converted before caching: a Prisma Decimal serializes
+   * to a string, so the cached copy would otherwise disagree with the contract.
+   */
+  async listProducts(): Promise<ProductView[]> {
+    const cached = await this.redis.getJson<ProductView[]>(PRODUCTS_CACHE_KEY);
     if (cached) return cached;
     const items = await this.prisma.apiProduct.findMany({
       where: { isDeleted: false },
       orderBy: { createdAt: 'asc' },
     });
-    await this.redis.setJson(PRODUCTS_CACHE_KEY, items, 120);
-    return items;
+    const views = items.map(toProductView);
+    await this.redis.setJson(PRODUCTS_CACHE_KEY, views, 120);
+    return views;
   }
 
   async getProduct(id: string): Promise<ApiProduct> {

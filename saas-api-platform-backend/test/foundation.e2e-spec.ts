@@ -201,6 +201,28 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
     });
   });
 
+  describe('product catalogue', () => {
+    it('returns prices as numbers, also when served from the cache', async () => {
+      const admin = await createAdminAndLogin(app, prisma, 'catalog-admin@test.local');
+      await http
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({
+          code: 'GROWTH',
+          name: 'Growth',
+          basePrice: 49.5,
+          planType: 'TIERED',
+          rateLimitPerMinute: 600,
+        })
+        .expect(201);
+
+      const first = await http.get('/api/v1/products').expect(200);
+      const cached = await http.get('/api/v1/products').expect(200);
+      expect(first.body.data[0].basePrice).toBe(49.5);
+      expect(cached.body.data[0].basePrice).toBe(49.5);
+    });
+  });
+
   describe('payments', () => {
     it('only settles signed bank callbacks, exactly once', async () => {
       const token = await registerAndLogin(app, 'payer@test.local');
