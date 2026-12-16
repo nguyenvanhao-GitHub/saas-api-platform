@@ -81,6 +81,8 @@ export interface ProxyTrace {
   organizationId?: string;
   upstreamApiId?: string;
   apiKeyId?: string;
+  /** The DENY rule that rejected the request, so its hit counter can be bumped. */
+  firewallRuleId?: string;
   path?: string;
   authMs?: number;
   /** Time spent inside the gateway before the upstream call started. */
@@ -122,6 +124,7 @@ export class ProxyService {
       await this.config.firewallRules(route.organizationId),
     );
     if (!verdict.allowed) {
+      trace.firewallRuleId = verdict.matchedRuleId;
       throw new AppException(
         HttpStatus.FORBIDDEN,
         'IP_BLOCKED',

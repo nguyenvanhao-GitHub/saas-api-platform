@@ -139,6 +139,11 @@ async function main() {
   let demoKey: string | null = null;
   if ((await prisma.apiKey.count({ where: { organizationId: acme.id, isDeleted: false } })) === 0) {
     demoKey = process.env.DEMO_API_KEY ?? `sk_live_${randomBytes(24).toString('base64url')}`;
+    if (!/^sk_live_[A-Za-z0-9_-]{32}$/.test(demoKey)) {
+      throw new Error(
+        'DEMO_API_KEY must look like sk_live_ followed by 32 characters [A-Za-z0-9_-]',
+      );
+    }
     await prisma.apiKey.create({
       data: {
         organizationId: acme.id,

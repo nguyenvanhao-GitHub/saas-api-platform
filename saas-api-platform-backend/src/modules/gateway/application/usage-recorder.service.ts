@@ -91,6 +91,11 @@ export class UsageRecorder {
     });
 
     if (trace.apiKeyId) void this.touchApiKey(trace.apiKeyId);
+    if (trace.firewallRuleId) {
+      this.prisma.ipFirewallRule
+        .update({ where: { id: trace.firewallRuleId }, data: { blockedHits: { increment: 1 } } })
+        .catch((error: Error) => this.logger.warn(`Firewall hit not counted: ${error.message}`));
+    }
   }
 
   /** `last_used_at` is written at most once a minute per key, not on every request. */

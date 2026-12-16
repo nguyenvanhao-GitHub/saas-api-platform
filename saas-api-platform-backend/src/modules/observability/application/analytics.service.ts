@@ -32,18 +32,29 @@ export class AnalyticsService {
     const since = new Date(Date.now() - windowHours * 3600_000);
 
     const [hourly, endpoints] = await Promise.all([
+      // One row per hour, including hours without traffic, so charts get a
+      // continuous axis without filling gaps on the client.
       this.prisma.$queryRaw<HourlyRow[]>(Prisma.sql`
-        SELECT date_trunc('hour', "timestamp")                         AS bucket,
-               count(*)                                                AS total,
-               count(*) FILTER (WHERE http_status < 400)               AS success,
-               count(*) FILTER (WHERE http_status BETWEEN 400 AND 499) AS client_errors,
-               count(*) FILTER (WHERE http_status >= 500)              AS server_errors,
-               count(*) FILTER (WHERE http_status = 429)               AS rate_limited,
-               avg(duration_ms)::float                                 AS avg_latency
-        FROM request_traces
-        WHERE organization_id = ${organizationId}::uuid AND "timestamp" >= ${since}
-        GROUP BY 1
-        ORDER BY 1`),
+        WITH buckets AS (
+          SELECT generate_series(
+                   date_trunc('hour', ${since}::timestamptz) + interval '1 hour',
+                   date_trunc('hour', now()),
+                   interval '1 hour') AS bucket
+        )
+        SELECT b.bucket,
+               count(t.id)                                                AS total,
+               count(t.id) FILTER (WHERE t.http_status < 400)               AS success,
+               count(t.id) FILTER (WHERE t.http_status BETWEEN 400 AND 499) AS client_errors,
+               count(t.id) FILTER (WHERE t.http_status >= 500)              AS server_errors,
+               count(t.id) FILTER (WHERE t.http_status = 429)               AS rate_limited,
+               avg(t.duration_ms)::float                                    AS avg_latency
+        FROM buckets b
+        LEFT JOIN request_traces t
+          ON date_trunc('hour', t."timestamp") = b.bucket
+         AND t.organization_id = ${organizationId}::uuid
+         AND t."timestamp" >= ${since}
+        GROUP BY b.bucket
+        ORDER BY b.bucket`),
       this.prisma.$queryRaw<EndpointRow[]>(Prisma.sql`
         SELECT endpoint, http_method, count(*) AS calls, avg(duration_ms)::float AS avg_latency
         FROM request_traces
@@ -67,6 +78,8 @@ export class AnalyticsService {
       avgLatencyMs: total > 0 ? Math.round(weightedLatency / total) : 0,
       rateLimitBlocks: rateLimited,
       timeSeries: hourly.map((row) => ({
+        /** Start of the hour (ISO 8601, UTC); clients format it in local time. */
+        bucket: row.bucket.toISOString(),
         timeLabel: row.bucket.toISOString().slice(11, 16),
         totalRequests: Number(row.total),
         successRequests: Number(row.success),

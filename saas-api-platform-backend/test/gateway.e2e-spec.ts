@@ -214,6 +214,18 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       .expect(403);
     expect(blocked.body.code).toBe('IP_BLOCKED');
 
+    // The hit counter is bumped after the response, so poll briefly.
+    let hits = 0;
+    for (let attempt = 0; attempt < 20 && hits === 0; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const rules = await http
+        .get('/api/v1/firewall')
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(200);
+      hits = rules.body.data[0].blockedHits;
+    }
+    expect(hits).toBe(1);
+
     await http
       .delete(`/api/v1/firewall/${rule.body.data.id}`)
       .set('Authorization', `Bearer ${owner.token}`)
