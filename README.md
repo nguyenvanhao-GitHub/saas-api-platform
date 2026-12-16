@@ -4,6 +4,7 @@
   <img src="https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20" />
   <img src="https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white" alt="NestJS 10" />
   <img src="https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white" alt="Angular 18" />
+  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20Prisma-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white" alt="Redis" />
@@ -39,7 +40,8 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 [layering](docs/adr/0001-modular-monolith-and-layering.md),
 [migrations](docs/adr/0002-prisma-migrations-and-driver-adapter.md),
 [security baseline](docs/adr/0003-security-baseline.md),
-[gateway data plane](docs/adr/0004-gateway-data-plane.md).
+[gateway data plane](docs/adr/0004-gateway-data-plane.md),
+[Next.js portal and API contract](docs/adr/0005-nextjs-portal-and-api-contract.md).
 
 ## What is in it
 
@@ -68,6 +70,11 @@ alerts and notifications in real time.
 playground that calls the gateway with an API key, live logs, team management with an
 organization switcher. Buttons and routes follow the member's permissions.
 
+**Portal** (Next.js 16, App Router): the public site, with landing, pricing with a live
+estimator (Server Action → billing engine), developer docs and a status page regenerated
+every 60 seconds. It calls the API through types generated from `contracts/openapi.json`,
+which CI keeps in sync with the backend. See [`saas-api-platform-portal/`](saas-api-platform-portal/).
+
 `services/sample-upstream` is a small Express service (FX rates, CRM customers, a "lab" API
 with slow and failing endpoints) so the gateway can be tried end to end without external services.
 
@@ -82,6 +89,7 @@ docker compose exec backend npm run prisma:seed     # prints a demo API key once
 ```
 
 - Console: http://localhost
+- Portal: http://localhost:3001
 - API: http://localhost/api/v1 · Swagger: http://localhost/docs
 - Gateway: http://localhost/gw/acme/fx-rates/rates
 
@@ -101,6 +109,9 @@ cd services/sample-upstream && npm ci && npm run dev
 
 # Console
 cd saas-api-platform-frontend && npm ci && npm start
+
+# Portal (Node.js 24)
+cd saas-api-platform-portal && cp .env.example .env.local && npm ci && npm run dev
 ```
 
 ### Try the gateway
@@ -130,7 +141,8 @@ npm test            # unit tests: domain rules, token bucket under concurrency, 
 npm run test:e2e    # HTTP tests against real PostgreSQL + Redis and a stub upstream
 ```
 
-The e2e suite covers registration and refresh-token rotation, tenant isolation, the
+The portal has its own checks (`npm run lint`, `typecheck`, `test` with Vitest and React
+Testing Library, `build`). The e2e suite covers registration and refresh-token rotation, tenant isolation, the
 proxy pipeline (auth, rate limit 429, cache, PII masking, timeout 504, circuit breaker 503,
 IP block 403) and payment callbacks. CI (`.github/workflows/ci-cd.yml`) runs all of the
 above, checks that migrations match the Prisma schema, and builds both apps.
@@ -143,6 +155,8 @@ saas-api-platform/
 ├── saas-api-platform-backend/     NestJS modular monolith, Prisma migrations, Jest + Supertest
 │   └── src/modules/{identity,gateway,billing,support,observability,webhooks,health}
 ├── saas-api-platform-frontend/    Angular 18 console, Tailwind CSS (compiled at build time)
+├── saas-api-platform-portal/      Next.js 16 public site: landing, pricing, docs, status
+├── contracts/openapi.json         API contract exported by the backend, used by the portal
 ├── services/sample-upstream/      Express demo upstream
 ├── nginx/default.conf             Reverse proxy: /, /api, /gw, /socket.io
 ├── docs/adr/                      Architecture decision records
@@ -151,6 +165,6 @@ saas-api-platform/
 
 ## Roadmap
 
-- Customer-facing developer portal in Next.js (API catalogue, key self-service, usage)
+- Move the Angular console to the generated API types
 - OpenTelemetry export and Grafana dashboards
 - Deployment to a cloud provider with a public demo
