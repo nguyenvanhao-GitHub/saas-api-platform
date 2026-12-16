@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -8,12 +8,14 @@ import {
   UnsafeDestinationError,
 } from '../../../shared/net/safe-http';
 import { generateSecretKey } from '../../../shared/utils/crypto.util';
+import { subscribesTo, WebhookEvent } from '../domain/webhook-events';
 import { WebhookDispatcher } from '../infrastructure/webhook-dispatcher';
 import { CreateWebhookDto } from '../presentation/http/dto/webhook.dto';
 
 @Injectable()
 export class WebhooksService {
   private readonly policy;
+  private readonly logger = new Logger(WebhooksService.name);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -54,6 +56,31 @@ export class WebhooksService {
   async remove(user: AuthUser, id: string): Promise<void> {
     await this.findOwned(user, id);
     await this.prisma.webhookEndpoint.update({ where: { id }, data: { isDeleted: true } });
+  }
+
+  /**
+   * Queues `eventType` for every active endpoint of the user subscribed to it
+   * (or to `*`). Delivery is signed and retried in the background, so a slow
+   * or failing receiver never blocks the business operation.
+   */
+  async publish(userId: string, eventType: WebhookEvent, payload: Record<string, unknown>) {
+    const endpoints = await this.prisma.webhookEndpoint.findMany({
+      where: { userId, status: 'ACTIVE', isDeleted: false },
+      select: { id: true, events: true },
+    });
+    const subscribed = endpoints.filter((endpoint) => subscribesTo(endpoint.events, eventType));
+    await Promise.all(
+      subscribed.map((endpoint) =>
+        this.dispatcher
+          .enqueue({ endpointId: endpoint.id, eventType, payload })
+          .catch((error: Error) =>
+            this.logger.warn(
+              `Webhook ${eventType} not queued for ${endpoint.id}: ${error.message}`,
+            ),
+          ),
+      ),
+    );
+    return subscribed.length;
   }
 
   /** Sends a real, signed ping right now so the user sees the actual response. */

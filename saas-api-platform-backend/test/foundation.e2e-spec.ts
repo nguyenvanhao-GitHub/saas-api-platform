@@ -1,3 +1,5 @@
+import { createServer, IncomingHttpHeaders } from 'http';
+import { AddressInfo } from 'net';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import { VietQrRules } from '../src/modules/billing/domain/vietqr.rules';
@@ -289,6 +291,59 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .send({ targetUrl: 'http://169.254.169.254/latest/meta-data' })
         .expect(400);
       expect(res.body.detail).toContain('nội bộ');
+    });
+
+    it('delivers a signed subscription.created event to subscribed endpoints', async () => {
+      const received: Array<{ headers: IncomingHttpHeaders; body: string }> = [];
+      const receiver = createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          received.push({ headers: req.headers, body });
+          res.end('ok');
+        });
+      });
+      await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+      const { port } = receiver.address() as AddressInfo;
+
+      try {
+        const admin = await createAdminAndLogin(app, prisma, 'hooks-admin@test.local');
+        const product = await http
+          .post('/api/v1/products')
+          .set('Authorization', `Bearer ${admin}`)
+          .send({
+            code: 'HOOKS',
+            name: 'Hooks',
+            basePrice: 9,
+            planType: 'FIXED',
+            rateLimitPerMinute: 60,
+          })
+          .expect(201);
+
+        const token = await registerAndLogin(app, 'hooks-user@test.local');
+        await http
+          .post('/api/v1/webhooks')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ targetUrl: `http://127.0.0.1:${port}/hook`, events: 'subscription.created' })
+          .expect(201);
+        await http
+          .post(`/api/v1/subscriptions/${product.body.data.id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(201);
+
+        for (let attempt = 0; attempt < 40 && received.length === 0; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(received).toHaveLength(1);
+        expect(JSON.parse(received[0].body)).toMatchObject({
+          type: 'subscription.created',
+          data: { productCode: 'HOOKS', planType: 'FIXED' },
+        });
+        expect(received[0].headers['x-webhook-signature']).toEqual(expect.any(String));
+      } finally {
+        receiver.closeAllConnections();
+        await new Promise((resolve) => receiver.close(resolve));
+      }
     });
   });
 });

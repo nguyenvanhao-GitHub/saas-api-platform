@@ -5,6 +5,7 @@ import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { PricingRules } from '../domain/pricing.rules';
 import {
   CalculateQuoteDto,
@@ -29,6 +30,7 @@ export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly webhooks: WebhooksService,
   ) {}
 
   // ---- Products -----------------------------------------------------------
@@ -108,6 +110,11 @@ export class CatalogService {
         content: `Bạn đã kích hoạt gói ${product.name} (${product.planType}).`,
         type: 'SUCCESS',
       },
+    });
+    await this.webhooks.publish(user.userId, 'subscription.created', {
+      subscriptionId: subscription.id,
+      productCode: product.code,
+      planType: product.planType,
     });
     return subscription;
   }

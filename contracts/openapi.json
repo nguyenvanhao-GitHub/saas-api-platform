@@ -53,6 +53,7 @@
     },
     "/api/v1/auth/refresh-token": {
       "post": {
+        "description": "204 when the request carries no refresh cookie (nobody is signed in), 401 when the cookie is invalid, expired or replayed.",
         "operationId": "AuthController_refresh",
         "parameters": [],
         "responses": {
@@ -2083,6 +2084,140 @@
         ]
       }
     },
+    "/api/v1/webhooks/me": {
+      "get": {
+        "operationId": "WebhooksController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks": {
+      "post": {
+        "operationId": "WebhooksController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register an endpoint. Internal / private addresses are rejected.",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}": {
+      "delete": {
+        "operationId": "WebhooksController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}/test": {
+      "post": {
+        "operationId": "WebhooksController_test",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a real HMAC-signed ping and return the delivery result",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}/logs": {
+      "get": {
+        "operationId": "WebhooksController_logs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
     "/api/v1/support-tickets": {
       "post": {
         "operationId": "SupportTicketsController_create",
@@ -2257,140 +2392,6 @@
         "summary": "Comment on a ticket; internal notes are staff only",
         "tags": [
           "Support Tickets & SLA"
-        ]
-      }
-    },
-    "/api/v1/webhooks/me": {
-      "get": {
-        "operationId": "WebhooksController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Webhooks"
-        ]
-      }
-    },
-    "/api/v1/webhooks": {
-      "post": {
-        "operationId": "WebhooksController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateWebhookDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Register an endpoint. Internal / private addresses are rejected.",
-        "tags": [
-          "Webhooks"
-        ]
-      }
-    },
-    "/api/v1/webhooks/{id}": {
-      "delete": {
-        "operationId": "WebhooksController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Webhooks"
-        ]
-      }
-    },
-    "/api/v1/webhooks/{id}/test": {
-      "post": {
-        "operationId": "WebhooksController_test",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send a real HMAC-signed ping and return the delivery result",
-        "tags": [
-          "Webhooks"
-        ]
-      }
-    },
-    "/api/v1/webhooks/{id}/logs": {
-      "get": {
-        "operationId": "WebhooksController_logs",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Webhooks"
         ]
       }
     },
@@ -2815,10 +2816,7 @@
           "channel": {
             "type": "string",
             "enum": [
-              "IN_APP",
-              "EMAIL",
-              "WEBHOOK",
-              "SLACK"
+              "IN_APP"
             ],
             "default": "IN_APP"
           },
@@ -3143,6 +3141,23 @@
           "content"
         ]
       },
+      "CreateWebhookDto": {
+        "type": "object",
+        "properties": {
+          "targetUrl": {
+            "type": "string",
+            "example": "https://example.com/webhooks/saas"
+          },
+          "events": {
+            "type": "string",
+            "example": "invoice.paid,subscription.created",
+            "description": "Comma-separated list of: invoice.paid, subscription.created; or * for all events"
+          }
+        },
+        "required": [
+          "targetUrl"
+        ]
+      },
       "CreateSupportTicketRequest": {
         "type": "object",
         "properties": {
@@ -3209,22 +3224,6 @@
         },
         "required": [
           "body"
-        ]
-      },
-      "CreateWebhookDto": {
-        "type": "object",
-        "properties": {
-          "targetUrl": {
-            "type": "string",
-            "example": "https://example.com/webhooks/saas"
-          },
-          "events": {
-            "type": "string",
-            "example": "invoice.paid,ticket.sla_breached"
-          }
-        },
-        "required": [
-          "targetUrl"
         ]
       },
       "ServiceStatusResponse": {

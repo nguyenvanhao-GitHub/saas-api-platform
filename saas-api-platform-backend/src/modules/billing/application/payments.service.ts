@@ -12,6 +12,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { VietQrRules } from '../domain/vietqr.rules';
 import { VietQrCallbackDto } from '../presentation/http/dto/billing.dto';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 
 export interface PaymentResult {
   transactionId: string;
@@ -32,6 +33,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    private readonly webhooks: WebhooksService,
     config: ConfigService,
   ) {
     this.usdVndRate = Number(config.get('USD_VND_RATE', 25450));
@@ -143,6 +145,13 @@ export class PaymentsService {
       this.realtime.emitNotification(invoice.userId, {
         event: 'invoice:paid',
         invoiceId: invoice.id,
+      });
+      await this.webhooks.publish(invoice.userId, 'invoice.paid', {
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        amountUsd: Number(invoice.amount),
+        paidVnd: dto.amount,
+        transactionReference: dto.transactionReference,
       });
       return this.toResult(tx, false);
     } catch (error) {

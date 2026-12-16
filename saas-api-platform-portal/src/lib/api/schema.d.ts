@@ -47,7 +47,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate the refresh cookie and get a new access token */
+        /**
+         * Rotate the refresh cookie and get a new access token
+         * @description 204 when the request carries no refresh cookie (nobody is signed in), 401 when the cookie is invalid, expired or replayed.
+         */
         post: operations["AuthController_refresh"];
         delete?: never;
         options?: never;
@@ -1038,58 +1041,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/support-tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tickets with an SLA summary (staff see every ticket) */
-        get: operations["SupportTicketsController_list"];
-        put?: never;
-        /** Open a ticket; SLA deadlines are derived from its priority */
-        post: operations["SupportTicketsController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/support-tickets/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Move a ticket through the workflow (staff only) */
-        patch: operations["SupportTicketsController_transition"];
-        trace?: never;
-    };
-    "/api/v1/support-tickets/{id}/comments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Comment on a ticket; internal notes are staff only */
-        post: operations["SupportTicketsController_comment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/webhooks/me": {
         parameters: {
             query?: never;
@@ -1166,6 +1117,58 @@ export interface paths {
         get: operations["WebhooksController_logs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tickets with an SLA summary (staff see every ticket) */
+        get: operations["SupportTicketsController_list"];
+        put?: never;
+        /** Open a ticket; SLA deadlines are derived from its priority */
+        post: operations["SupportTicketsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support-tickets/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Move a ticket through the workflow (staff only) */
+        patch: operations["SupportTicketsController_transition"];
+        trace?: never;
+    };
+    "/api/v1/support-tickets/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a ticket; internal notes are staff only */
+        post: operations["SupportTicketsController_comment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1359,7 +1362,7 @@ export interface components {
              * @default IN_APP
              * @enum {string}
              */
-            channel: "IN_APP" | "EMAIL" | "WEBHOOK" | "SLACK";
+            channel: "IN_APP";
             /** @example ops@example.com */
             destination?: string;
         };
@@ -1481,6 +1484,15 @@ export interface components {
             /** @example Vietcombank */
             bankName?: string;
         };
+        CreateWebhookDto: {
+            /** @example https://example.com/webhooks/saas */
+            targetUrl: string;
+            /**
+             * @description Comma-separated list of: invoice.paid, subscription.created; or * for all events
+             * @example invoice.paid,subscription.created
+             */
+            events?: string;
+        };
         CreateSupportTicketRequest: {
             /** @example API Gateway returns 429 during peak load */
             title: string;
@@ -1502,12 +1514,6 @@ export interface components {
             body: string;
             /** @default false */
             isInternal: boolean;
-        };
-        CreateWebhookDto: {
-            /** @example https://example.com/webhooks/saas */
-            targetUrl: string;
-            /** @example invoice.paid,ticket.sla_breached */
-            events?: string;
         };
         ServiceStatusResponse: {
             /** @example PostgreSQL */
@@ -3037,95 +3043,6 @@ export interface operations {
             };
         };
     };
-    SupportTicketsController_list: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                status?: "OPEN" | "IN_PROGRESS" | "WAITING_CUSTOMER" | "RESOLVED" | "CLOSED";
-                priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SupportTicketsController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSupportTicketRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SupportTicketsController_transition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransitionTicketStatusRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SupportTicketsController_comment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddTicketCommentRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     WebhooksController_list: {
         parameters: {
             query?: never;
@@ -3214,6 +3131,95 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                status?: "OPEN" | "IN_PROGRESS" | "WAITING_CUSTOMER" | "RESOLVED" | "CLOSED";
+                priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupportTicketRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_transition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionTicketStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTicketCommentRequest"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

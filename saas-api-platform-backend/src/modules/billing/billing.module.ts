@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhooksModule } from '../webhooks/webhooks.module';
 import { CatalogService } from './application/catalog.service';
 import { InvoicesService } from './application/invoices.service';
 import { PaymentsService } from './application/payments.service';
@@ -12,6 +13,7 @@ import {
 } from './presentation/http/billing.controllers';
 
 @Module({
+  imports: [WebhooksModule],
   controllers: [
     BillingEngineController,
     ProductsController,
