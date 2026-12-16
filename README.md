@@ -1,74 +1,156 @@
-# SaaS API Platform — Enterprise API Gateway, ITSM Support & Metered Billing
+# SaaS API Platform — multi-tenant API gateway with billing and support
 
 <p align="left">
   <img src="https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20" />
   <img src="https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white" alt="NestJS 10" />
   <img src="https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white" alt="Angular 18" />
-  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20Prisma-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/MongoDB-7%20%2B%20Mongoose-47A248?logo=mongodb&logoColor=white" alt="MongoDB" />
-  <img src="https://img.shields.io/badge/Redis-7%20%2B%20Bull-DC382D?logo=redis&logoColor=white" alt="Redis" />
-  <img src="https://img.shields.io/badge/Socket.IO-4-010101?logo=socketdotio&logoColor=white" alt="Socket.IO" />
+  <img src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white" alt="MongoDB" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker" />
 </p>
 
-## 1. Architecture Overview (Clean Architecture / Hexagonal)
-Built as a cohesive fullstack platform combining **NestJS 10 (Clean Architecture: `domain` -> `application/{ports, use-cases}` -> `infrastructure` -> `presentation`)** and **Angular 18 + Tailwind CSS**:
+A team registers its own backend APIs, issues API keys to its customers, and lets the
+platform sit in front of those APIs: it authenticates every call, enforces per-key rate
+limits, masks personal data in responses, caches GET requests, records traces, and bills
+for usage. Each team works inside its own **organization**, with roles for its members.
+
+## How a request flows
 
 ```text
-                       Nginx Reverse Proxy (:80)
-  ├── /                ──► Angular 18 Console (30+ Pages, Support SLA Desk, Billing Estimator, Live Logs)
-  ├── /api/v1/         ──► NestJS 10 Clean Architecture Core (:3000)
-  │                          ├── PostgreSQL 16 + Prisma 6 (23 tables)
-  │                          ├── MongoDB 7 + Mongoose (Compound Indexes, Aggregation, Z-Score Anomaly)
-  │                          └── Redis 7 (Rate Limit, Cache, JWT Blacklist, Bull Queue)
-  ├── /docs            ──► Swagger / OpenAPI UI
-  └── /socket.io/      ──► Socket.IO Realtime Gateway (/gateway)
+client ──► GET /gw/acme/fx-rates/rates   X-API-KEY: sk_live_…
+              │
+              ▼  NestJS gateway (data plane)
+   1. resolve org "acme" + API "fx-rates"      (Redis cache, 30 s, evicted on change)
+   2. IP firewall (org rules + platform rules, CIDR)
+   3. API key: SHA-256 lookup, scope, IP allow-list, expiry
+   4. token bucket per key+API                  (atomic Lua script in Redis)
+   5. GET cache hit?  → return, X-Cache: HIT
+   6. circuit breaker open? → 503
+   7. stream to upstream (undici), per-API timeout → 504
+   8. mask PII if an endpoint policy says so
+              │
+              ▼  after the response is sent
+   trace in PostgreSQL · telemetry in MongoDB · live event over Socket.IO
 ```
 
-## 2. Core Features & Deep Business Logic
-- **Clean Architecture Common Infrastructure (`src/common/`):** `AsyncLocalStorage` RequestContext (`correlationId`, `clientIp`, `locale`), Permission Matrix RBAC Guard (`@RequirePermission`, `@Public`), i18n Catalog (`vi`/`en`), and Winston JSON Logger.
-- **Support Tickets & SLA Desk (`support-tickets/` + Angular `/support-tickets`):** Priority-based Response & Resolution SLA deadlines (`URGENT=15m/2h`, `HIGH=1h/4h`, `MEDIUM=4h/12h`, `LOW=8h/24h`), strict workflow state-machine transitions, automated SLA breach checks, comments, and realtime Socket.IO updates.
-- **Tiered & Metered Billing Engine (`billing-engine/` + Angular `/billing-calculator`):** Strategy Pattern for `FIXED`, `METERED`, and `TIERED` volume pricing, coupon codes, 10% VAT, VietQR VND settlement, binary PDF invoices (`PDFKit`), and UTF-8 CSV export.
-- **Enterprise API Gateway (`gateway/`):** Real IPv4 **CIDR Firewall** subnet blocking (`CidrMatcherRules`), Endpoint Policy custom rate limiting & automatic **PII Masking**, Redis rate limiting (`X-RateLimit-*`), automatic **Usage Alert** threshold triggering, Distributed Request Tracing Waterfall, Bull Queue HMAC-SHA256 Webhooks, and MongoDB Telemetry Aggregation + Z-Score Latency Anomaly Detection.
+Design notes for each choice are in [`docs/adr/`](docs/adr/):
+[layering](docs/adr/0001-modular-monolith-and-layering.md),
+[migrations](docs/adr/0002-prisma-migrations-and-driver-adapter.md),
+[security baseline](docs/adr/0003-security-baseline.md),
+[gateway data plane](docs/adr/0004-gateway-data-plane.md).
 
-## 3. Repository Structure
-```text
-saas-api-platform/
-├── saas-api-platform-backend/     # NestJS 10 Clean Architecture + Prisma + Mongoose + Redis/Bull + Socket.IO + Jest/Supertest
-├── saas-api-platform-frontend/    # Angular 18 + Tailwind CSS + Socket.IO Client (30+ Developer & Admin Pages)
-├── nginx/default.conf             # Reverse proxy (HTTP + WebSocket upgrade)
-├── .github/workflows/ci-cd.yml    # GitHub Actions CI/CD
-├── docs/adr/                      # Architecture Decision Records
-└── docker-compose.yml             # PostgreSQL 16 + MongoDB 7 + Redis 7 + Backend + Frontend + Nginx
-```
+## What is in it
 
-## 4. Quick Start & Verification
+**Gateway** (`src/modules/gateway`)
+- Reverse proxy at `ANY /gw/{orgSlug}/{apiSlug}/*` with streaming bodies (no JSON parsing on this path)
+- API keys stored only as SHA-256 hashes; the full key is shown once at creation
+- Token-bucket rate limiting in Redis (Lua), `X-RateLimit-*` and `Retry-After` headers
+- Per-API timeout, GET cache, circuit breaker, PII masking by endpoint pattern (`/customers/**`)
+- SSRF protection: upstream URLs that resolve to private or link-local addresses are refused, checked again at connect time
+
+**Identity and tenancy** (`src/modules/identity`)
+- Organizations with roles `OWNER / ADMIN / DEVELOPER / SUPPORT / VIEWER` and a permission matrix
+- 15-minute access JWT, opaque refresh token in an httpOnly cookie, rotation with reuse detection
+- Invitations, role changes and member removal, all audited
+
+**Billing** (`src/modules/billing`): fixed / metered / tiered pricing, coupons, VAT,
+VietQR payment with signed callback and idempotent settlement, PDF and CSV invoices.
+
+**Support** (`src/modules/support`): tickets with SLA deadlines by priority and a strict status workflow.
+
+**Observability** (`src/modules/observability`): request traces with a timing waterfall,
+p95 latency and error rates per API, MongoDB telemetry with z-score latency anomaly detection,
+alerts and notifications in real time.
+
+**Console** (Angular 18, signals): upstream APIs, API keys, endpoint policies, IP firewall,
+playground that calls the gateway with an API key, live logs, team management with an
+organization switcher. Buttons and routes follow the member's permissions.
+
+`services/sample-upstream` is a small Express service (FX rates, CRM customers, a "lab" API
+with slow and failing endpoints) so the gateway can be tried end to end without external services.
+
+## Run it
+
 ### Docker Compose
+
 ```bash
 docker compose up -d --build
+docker compose exec backend npx prisma migrate deploy
+docker compose exec backend npm run prisma:seed     # prints a demo API key once
 ```
-- Web Console: `http://localhost`
-- API Base URL: `http://localhost:3000/api/v1`
-- Swagger UI: `http://localhost:3000/docs`
 
-### Local Development
+- Console: http://localhost
+- API: http://localhost/api/v1 · Swagger: http://localhost/docs
+- Gateway: http://localhost/gw/acme/fx-rates/rates
+
+### Local development
+
 ```bash
-# Backend
+# Backend (PostgreSQL, Redis and MongoDB running locally)
 cd saas-api-platform-backend
 cp .env.example .env
 npm ci && npx prisma generate
-npx prisma migrate deploy        # apply committed migrations
-npm run prisma:seed              # demo data
+npx prisma migrate deploy
+npm run prisma:seed
 npm run start:dev
 
-# Quality gates (same as CI)
-npm run lint && npm run typecheck
-npm test                         # unit tests
-npm run test:e2e                 # e2e against real PostgreSQL + Redis
+# Sample upstream used by the seeded APIs
+cd services/sample-upstream && npm ci && npm run dev
 
-# Frontend
-cd saas-api-platform-frontend
-npm ci && npm start
+# Console
+cd saas-api-platform-frontend && npm ci && npm start
 ```
-Default seeded accounts: `admin@saas-platform.com` / `Admin@123456` and `dev@saas-platform.com` / `Dev@123456`.
+
+### Try the gateway
+
+```bash
+KEY=sk_live_...   # printed by the seed, or create one on the API keys page
+
+curl -i http://localhost:3000/gw/acme/fx-rates/rates -H "X-API-KEY: $KEY"
+curl -i http://localhost:3000/gw/acme/crm/customers/1 -H "X-API-KEY: $KEY"   # email/phone masked
+curl -i http://localhost:3000/gw/acme/lab/slow?ms=3000 -H "X-API-KEY: $KEY"  # 504 after the API's timeout
+```
+
+### Demo accounts (from the seed)
+
+| Email | Password | Role |
+|---|---|---|
+| `admin@saas-platform.com` | `Admin@123456` | platform admin |
+| `dev@saas-platform.com` | `Dev@123456` | owner of the `acme` organization |
+| `viewer@saas-platform.com` | `Viewer@123456` | viewer in `acme` (read-only) |
+
+## Tests and quality gates
+
+```bash
+cd saas-api-platform-backend
+npm run lint && npm run format:check && npm run typecheck
+npm test            # unit tests: domain rules, token bucket under concurrency, SSRF guard
+npm run test:e2e    # HTTP tests against real PostgreSQL + Redis and a stub upstream
+```
+
+The e2e suite covers registration and refresh-token rotation, tenant isolation, the
+proxy pipeline (auth, rate limit 429, cache, PII masking, timeout 504, circuit breaker 503,
+IP block 403) and payment callbacks. CI (`.github/workflows/ci-cd.yml`) runs all of the
+above, checks that migrations match the Prisma schema, and builds both apps.
+Commits follow Conventional Commits (enforced by commitlint + husky).
+
+## Repository layout
+
+```text
+saas-api-platform/
+├── saas-api-platform-backend/     NestJS modular monolith, Prisma migrations, Jest + Supertest
+│   └── src/modules/{identity,gateway,billing,support,observability,webhooks,health}
+├── saas-api-platform-frontend/    Angular 18 console, Tailwind CSS (compiled at build time)
+├── services/sample-upstream/      Express demo upstream
+├── nginx/default.conf             Reverse proxy: /, /api, /gw, /socket.io
+├── docs/adr/                      Architecture decision records
+└── docker-compose.yml
+```
+
+## Roadmap
+
+- Customer-facing developer portal in Next.js (API catalogue, key self-service, usage)
+- OpenTelemetry export and Grafana dashboards
+- Deployment to a cloud provider with a public demo

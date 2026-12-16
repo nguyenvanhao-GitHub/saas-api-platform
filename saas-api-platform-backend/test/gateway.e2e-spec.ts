@@ -138,6 +138,36 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
     await http.get(url).set('X-API-KEY', keyA.apiKey).expect(401);
   });
 
+  it('serves repeated GETs from the cache without calling the upstream', async () => {
+    const owner = await register('cache@acme.test');
+    await createApi(owner, {
+      slug: 'echo',
+      name: 'Echo',
+      baseUrl: `${upstream.baseUrl}/lab`,
+      cacheTtlSeconds: 30,
+    }).expect(201);
+    const key = await createKey(owner);
+    const before = upstream.hits('/lab/echo');
+
+    const miss = await http
+      .get(`/gw/${owner.orgSlug}/echo/echo?q=1`)
+      .set('X-API-KEY', key.apiKey)
+      .expect(200);
+    expect(miss.headers['x-cache']).toBe('MISS');
+
+    const hit = await http
+      .get(`/gw/${owner.orgSlug}/echo/echo?q=1`)
+      .set('X-API-KEY', key.apiKey)
+      .expect(200);
+    expect(hit.headers['x-cache']).toBe('HIT');
+    expect(hit.body).toEqual(miss.body);
+    expect(upstream.hits('/lab/echo')).toBe(before + 1);
+
+    // POST is never cached.
+    await http.post(`/gw/${owner.orgSlug}/echo/echo?q=1`).set('X-API-KEY', key.apiKey).expect(200);
+    expect(upstream.hits('/lab/echo')).toBe(before + 2);
+  });
+
   it('masks personal data on routes covered by a policy', async () => {
     const owner = await register('pii@acme.test');
     const api = await createApi(owner, {

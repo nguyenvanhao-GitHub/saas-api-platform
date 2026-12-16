@@ -5,12 +5,15 @@ export interface UpstreamStub {
   baseUrl: string;
   /** Headers of the last request the stub received. */
   lastHeaders: () => IncomingMessage['headers'] | undefined;
+  /** Number of requests that reached the stub for a path. */
+  hits: (path: string) => number;
   close: () => Promise<void>;
 }
 
 /** Minimal upstream for e2e tests: real HTTP on 127.0.0.1, no mocks in the gateway. */
 export async function startUpstreamStub(): Promise<UpstreamStub> {
   let lastHeaders: IncomingMessage['headers'] | undefined;
+  const hits = new Map<string, number>();
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' });
@@ -21,6 +24,7 @@ export async function startUpstreamStub(): Promise<UpstreamStub> {
     lastHeaders = req.headers;
     const url = new URL(req.url ?? '/', 'http://stub');
     const path = url.pathname;
+    hits.set(path, (hits.get(path) ?? 0) + 1);
 
     if (path === '/fx/rates') return send(res, 200, { base: 'VND', rates: { USD: 25450 } });
     if (path === '/crm/customers/1') {
@@ -43,6 +47,7 @@ export async function startUpstreamStub(): Promise<UpstreamStub> {
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     lastHeaders: () => lastHeaders,
+    hits: (path) => hits.get(path) ?? 0,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();
