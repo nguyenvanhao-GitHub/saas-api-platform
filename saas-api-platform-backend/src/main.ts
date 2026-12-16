@@ -1,19 +1,42 @@
-import { ValidationPipe } from '@nestjs/common';
+import { INestApplication, Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import * as cookieParser from 'cookie-parser';
+import { json, Request, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './core/http/all-exceptions.filter';
-import { AppWinstonLogger } from './core/logger/winston.logger';
+import { ProblemDetailsFilter } from './shared/http/problem-details.filter';
+import { AppWinstonLogger } from './shared/logger/winston.logger';
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: new AppWinstonLogger(),
-  });
+/** Everything except the gateway data plane gets parsed bodies. */
+const NOT_GATEWAY = /^(?!\/gw\/).*/;
+
+/**
+ * Shared by main() and the e2e tests so both run the exact same pipeline.
+ * The app must be created with `bodyParser: false`: body parsing is set up
+ * here so that /gw/* requests keep their raw stream for proxying.
+ */
+export function configureApp(app: NestExpressApplication): INestApplication {
   const config = app.get(ConfigService);
 
+  // Number of reverse proxies (nginx/Caddy) in front of the API. Makes req.ip
+  // the real client address instead of trusting a spoofable header.
+  app.set('trust proxy', Number(config.get('TRUST_PROXY_HOPS', 1)));
   app.use(helmet());
+  app.use(cookieParser());
+  app.use(
+    NOT_GATEWAY,
+    json({
+      limit: '1mb',
+      // Keep the exact bytes: webhook signatures are computed over them.
+      verify: (req: Request & { rawBody?: Buffer }, _res, buffer) => {
+        req.rawBody = buffer;
+      },
+    }),
+    urlencoded({ extended: false, limit: '1mb' }),
+  );
   app.enableCors({
     origin: config.get<string>('CORS_ORIGIN', 'http://localhost:4200').split(','),
     credentials: true,
@@ -22,37 +45,43 @@ async function bootstrap() {
       'X-Request-Id',
       'X-RateLimit-Limit',
       'X-RateLimit-Remaining',
-      'X-RateLimit-Reset-Seconds',
+      'Retry-After',
+      'X-Cache',
+      'X-Gateway-Latency-Ms',
     ],
   });
-
-  app.setGlobalPrefix('api/v1');
-  app.useGlobalFilters(new AllExceptionsFilter());
+  app.setGlobalPrefix('api/v1', { exclude: [{ path: 'gw/(.*)', method: RequestMethod.ALL }] });
+  app.useGlobalFilters(new ProblemDetailsFilter());
   app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: false,
-      transform: true,
-    }),
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('SaaS API Platform — NestJS Enterprise Gateway')
-    .setDescription(
-      'Developer Marketplace, Metered Billing, Redis Rate Limiting, VietQR & Socket.IO Realtime APIs',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .addApiKey({ type: 'apiKey', name: 'X-API-KEY', in: 'header' }, 'X-API-KEY')
-    .build();
-
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
-
-  const port = Number(config.get<string>('PORT', '3000'));
-  await app.listen(port);
-  console.log(
-    `SaaS API Platform (NestJS) running on http://localhost:${port}/api/v1 (Swagger: /docs)`,
-  );
+  app.enableShutdownHooks();
+  return app;
 }
 
-bootstrap();
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: new AppWinstonLogger(),
+    bodyParser: false,
+  });
+  configureApp(app);
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('SaaS API Platform')
+    .setDescription(
+      'Control plane of a multi-tenant API gateway. Proxied traffic goes to ' +
+        '`/gw/{organizationSlug}/{apiSlug}/{path}` with an `X-API-KEY` header.',
+    )
+    .setVersion('2.0.0')
+    .addBearerAuth()
+    .build();
+  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+
+  const port = Number(app.get(ConfigService).get('PORT', 3000));
+  await app.listen(port);
+  new Logger('Bootstrap').log(`API listening on :${port} (Swagger: /docs, gateway: /gw)`);
+}
+
+if (require.main === module) {
+  void bootstrap();
+}

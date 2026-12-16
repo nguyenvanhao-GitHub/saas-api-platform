@@ -1,0 +1,245 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UserRole } from '@prisma/client';
+import { Response } from 'express';
+import { AuthUser } from '../../../../shared/auth/auth-user';
+import { CurrentUser, Public, Roles } from '../../../../shared/auth/decorators';
+import { ok } from '../../../../shared/http/api-response';
+import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
+import { I18nService } from '../../../../shared/i18n/i18n.service';
+import { CatalogService } from '../../application/catalog.service';
+import { InvoicesService } from '../../application/invoices.service';
+import { PaymentsService } from '../../application/payments.service';
+import {
+  CalculateQuoteDto,
+  CreateCouponDto,
+  UpsertProductDto,
+  ValidateCouponDto,
+  VietQrCallbackDto,
+} from './dto/billing.dto';
+import { PaymentSignatureGuard } from './guards/payment-signature.guard';
+
+@ApiTags('Billing Engine')
+@Controller('billing')
+export class BillingEngineController {
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly i18n: I18nService,
+  ) {}
+
+  @Public()
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Price quote for FIXED / METERED / TIERED plans, with coupon and VAT' })
+  async quote(@Body() dto: CalculateQuoteDto) {
+    return ok(await this.catalog.quote(dto), this.i18n.t('billing.calculated'));
+  }
+}
+
+@ApiTags('API Products')
+@Controller('products')
+export class ProductsController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Public()
+  @Get()
+  async list() {
+    return ok(await this.catalog.listProducts());
+  }
+
+  @Public()
+  @Get(':id')
+  async get(@Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.catalog.getProduct(id));
+  }
+
+  @Post()
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  async create(@Body() dto: UpsertProductDto) {
+    return ok(await this.catalog.createProduct(dto), 'Tạo gói API thành công');
+  }
+
+  @Put(':id')
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpsertProductDto) {
+    return ok(await this.catalog.updateProduct(id, dto), 'Cập nhật gói API thành công');
+  }
+
+  @Delete(':id')
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.catalog.deleteProduct(id);
+  }
+}
+
+@ApiTags('Subscriptions')
+@ApiBearerAuth()
+@Controller('subscriptions')
+export class SubscriptionsController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get('me')
+  async mine(@CurrentUser() user: AuthUser) {
+    return ok(await this.catalog.mySubscriptions(user));
+  }
+
+  @Get('admin')
+  @Roles(UserRole.ADMIN)
+  async all(@Query() query: PaginationQueryDto) {
+    return ok(await this.catalog.allSubscriptions(query));
+  }
+
+  @Post(':productId')
+  async subscribe(
+    @CurrentUser() user: AuthUser,
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ) {
+    return ok(await this.catalog.subscribe(user, productId), 'Đăng ký gói API thành công');
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.catalog.cancelSubscription(user, id);
+    return ok(null, 'Đã hủy gói đăng ký');
+  }
+}
+
+@ApiTags('Coupons')
+@ApiBearerAuth()
+@Controller('coupons')
+export class CouponsController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get()
+  @Roles(UserRole.ADMIN)
+  async list() {
+    return ok(await this.catalog.listCoupons());
+  }
+
+  @Post('validate')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async validate(@Body() dto: ValidateCouponDto) {
+    return ok(await this.catalog.validateCoupon(dto));
+  }
+
+  @Post()
+  @Roles(UserRole.ADMIN)
+  async create(@Body() dto: CreateCouponDto) {
+    return ok(await this.catalog.createCoupon(dto), 'Tạo mã giảm giá thành công');
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.catalog.deleteCoupon(id);
+  }
+}
+
+@ApiTags('Invoices')
+@ApiBearerAuth()
+@Controller('invoices')
+export class InvoicesController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Post('generate')
+  @ApiOperation({ summary: 'Issue an invoice from active subscriptions and metered usage' })
+  async generate(@CurrentUser() user: AuthUser) {
+    return ok(await this.invoices.generateFromUsage(user), 'Đã phát hành hóa đơn');
+  }
+
+  @Get('me')
+  async mine(@CurrentUser() user: AuthUser) {
+    return ok(await this.invoices.mine(user));
+  }
+
+  @Get('admin')
+  @Roles(UserRole.ADMIN)
+  async all(@Query() query: PaginationQueryDto) {
+    return ok(await this.invoices.all(query));
+  }
+
+  @Get('export/csv')
+  async exportCsv(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    res.set({
+      'Content-Type': 'text/csv; charset=UTF-8',
+      'Content-Disposition': 'attachment; filename="invoices.csv"',
+    });
+    return new StreamableFile(await this.invoices.exportCsv(user));
+  }
+
+  @Get(':id/pdf')
+  async pdf(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { fileName, buffer } = await this.invoices.renderPdf(user, id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${fileName}"`,
+    });
+    return new StreamableFile(buffer);
+  }
+}
+
+@ApiTags('Payments (VietQR)')
+@Controller('payments')
+export class PaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Get('vietqr/:invoiceId')
+  @ApiBearerAuth()
+  async vietQr(
+    @CurrentUser() user: AuthUser,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+  ) {
+    return ok(await this.payments.vietQrInfo(user, invoiceId));
+  }
+
+  @Public()
+  @Post('vietqr/callback')
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'X-Signature', description: 'hex HMAC-SHA256 of the raw body' })
+  @ApiOperation({ summary: 'Bank transfer webhook (HMAC-signed, idempotent)' })
+  @UseGuards(PaymentSignatureGuard)
+  async callback(@Body() dto: VietQrCallbackDto) {
+    return ok(await this.payments.settleVerifiedCallback(dto));
+  }
+
+  @Post('sandbox/vietqr/:invoiceId/simulate')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Sandbox only: simulate the customer completing the transfer' })
+  async simulate(
+    @CurrentUser() user: AuthUser,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+  ) {
+    return ok(
+      await this.payments.simulateTransfer(user, invoiceId),
+      'Đã ghi nhận thanh toán (sandbox)',
+    );
+  }
+}

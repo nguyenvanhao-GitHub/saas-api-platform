@@ -5,7 +5,10 @@
     "ng": "ng",
     "start": "ng serve --port 4200",
     "build": "ng build",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "lint": "eslint \"src/**/*.{ts,html}\"",
+    "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
+    "build:prod": "ng build --configuration production"
   },
   "private": true,
   "dependencies": {
@@ -26,7 +29,16 @@
     "@angular-devkit/build-angular": "^18.2.0",
     "@angular/cli": "^18.2.0",
     "@angular/compiler-cli": "^18.2.0",
+    "@eslint/js": "^9.39.5",
     "@types/node": "^18.18.0",
-    "typescript": "~5.5.2"
+    "angular-eslint": "^18.4.3",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^9.1.2",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.5.2",
+    "typescript-eslint": "^8.76.0"
   }
 }

@@ -1,127 +1,202 @@
-import { PrismaClient } from '@prisma/client';
+/* eslint-disable no-console -- CLI script: console output is the interface */
+import { PrismaPg } from '@prisma/adapter-pg';
+import { MemberRole, MemberStatus, PrismaClient, User, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'crypto';
 
-const prisma = new PrismaClient();
+/**
+ * Demo data. Idempotent: safe to run on every deploy of the demo environment.
+ *
+ *   admin@saas-platform.com / Admin@123456   platform admin
+ *   dev@saas-platform.com   / Dev@123456     owner of the "acme" organization
+ *   viewer@saas-platform.com / Viewer@123456 read-only member of "acme"
+ */
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+const SAMPLE_UPSTREAM_URL = (process.env.SAMPLE_UPSTREAM_URL ?? 'http://localhost:4000').replace(
+  /\/$/,
+  '',
+);
+
+async function upsertUser(
+  email: string,
+  password: string,
+  fullName: string,
+  role: UserRole,
+): Promise<User> {
+  const passwordHash = await bcrypt.hash(password, 12);
+  return prisma.user.upsert({
+    where: { email },
+    update: { passwordHash, role, status: 'ACTIVE', isDeleted: false },
+    create: { email, passwordHash, fullName, role, createdBy: 'SEED' },
+  });
+}
+
+async function upsertOrganization(slug: string, name: string, owner: User) {
+  const org = await prisma.organization.upsert({
+    where: { slug },
+    update: { name, isDeleted: false },
+    create: { slug, name, ownerId: owner.id, createdBy: 'SEED' },
+  });
+  await upsertMember(org.id, owner, MemberRole.OWNER);
+  return org;
+}
+
+async function upsertMember(organizationId: string, user: User, role: MemberRole) {
+  await prisma.teamMember.upsert({
+    where: { organizationId_invitedEmail: { organizationId, invitedEmail: user.email } },
+    update: { userId: user.id, role, status: MemberStatus.ACTIVE, isDeleted: false },
+    create: {
+      organizationId,
+      userId: user.id,
+      invitedEmail: user.email,
+      role,
+      status: MemberStatus.ACTIVE,
+    },
+  });
+}
 
 async function main() {
-  const adminHash = await bcrypt.hash('Admin@123456', 10);
-  const devHash = await bcrypt.hash('Dev@123456', 10);
+  const admin = await upsertUser(
+    'admin@saas-platform.com',
+    'Admin@123456',
+    'Platform Administrator',
+    UserRole.ADMIN,
+  );
+  const dev = await upsertUser(
+    'dev@saas-platform.com',
+    'Dev@123456',
+    'Nguyễn Văn Dev',
+    UserRole.USER,
+  );
+  const viewer = await upsertUser(
+    'viewer@saas-platform.com',
+    'Viewer@123456',
+    'Trần Thị Viewer',
+    UserRole.USER,
+  );
 
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@saas-platform.com' },
-    update: { passwordHash: adminHash, status: 'ACTIVE', isDeleted: false },
+  await upsertOrganization('platform-ops', 'Platform Operations', admin);
+  const acme = await upsertOrganization('acme', 'Acme Fintech', dev);
+  await upsertMember(acme.id, viewer, MemberRole.VIEWER);
+
+  // Two upstream APIs served by services/sample-upstream.
+  const fx = await prisma.upstreamApi.upsert({
+    where: { organizationId_slug: { organizationId: acme.id, slug: 'fx-rates' } },
+    update: { baseUrl: `${SAMPLE_UPSTREAM_URL}/fx`, isActive: true, isDeleted: false },
     create: {
-      email: 'admin@saas-platform.com',
-      passwordHash: adminHash,
-      fullName: 'Platform Administrator',
-      role: 'ROLE_ADMIN',
-      apiKey: 'sk_live_admin_master_key_999',
-      status: 'ACTIVE',
+      organizationId: acme.id,
+      slug: 'fx-rates',
+      name: 'Tỷ giá ngoại tệ',
+      description: 'VND exchange rates and currency conversion',
+      baseUrl: `${SAMPLE_UPSTREAM_URL}/fx`,
+      cacheTtlSeconds: 30,
+      rateLimitPerMinute: 600,
       createdBy: 'SEED',
     },
   });
-
-  const dev = await prisma.user.upsert({
-    where: { email: 'dev@saas-platform.com' },
-    update: { passwordHash: devHash, status: 'ACTIVE', isDeleted: false },
+  const crm = await prisma.upstreamApi.upsert({
+    where: { organizationId_slug: { organizationId: acme.id, slug: 'crm' } },
+    update: { baseUrl: `${SAMPLE_UPSTREAM_URL}/crm`, isActive: true, isDeleted: false },
     create: {
-      email: 'dev@saas-platform.com',
-      passwordHash: devHash,
-      fullName: 'Senior Developer',
-      role: 'ROLE_DEVELOPER',
-      apiKey: 'sk_live_developer_test_key_888',
-      status: 'ACTIVE',
+      organizationId: acme.id,
+      slug: 'crm',
+      name: 'Customer directory',
+      description: 'Customer records containing personal data (masked by policy)',
+      baseUrl: `${SAMPLE_UPSTREAM_URL}/crm`,
+      timeoutMs: 3000,
+      rateLimitPerMinute: 300,
       createdBy: 'SEED',
     },
   });
-
-  for (const u of [admin, dev]) {
-    if (u.apiKey) {
-      await prisma.apiKey.upsert({
-        where: { apiKey: u.apiKey },
-        update: { isActive: true, isDeleted: false },
-        create: {
-          userId: u.id,
-          keyName: 'Primary Production Key',
-          apiKey: u.apiKey,
-          scopes: 'read:all,write:all',
-          rateLimitPerMinute: u.role === 'ROLE_ADMIN' ? 300 : 60,
-          isActive: true,
-        },
-      });
-    }
+  await prisma.upstreamApi.upsert({
+    where: { organizationId_slug: { organizationId: acme.id, slug: 'lab' } },
+    update: { baseUrl: `${SAMPLE_UPSTREAM_URL}/lab`, isActive: true, isDeleted: false },
+    create: {
+      organizationId: acme.id,
+      slug: 'lab',
+      name: 'Failure lab',
+      description: 'Slow and failing endpoints to demo timeouts and the circuit breaker',
+      baseUrl: `${SAMPLE_UPSTREAM_URL}/lab`,
+      timeoutMs: 1500,
+      createdBy: 'SEED',
+    },
+  });
+  if ((await prisma.endpointPolicy.count({ where: { upstreamApiId: crm.id } })) === 0) {
+    await prisma.endpointPolicy.create({
+      data: {
+        organizationId: acme.id,
+        upstreamApiId: crm.id,
+        endpointPath: '/customers/**',
+        httpMethod: '*',
+        isPiiMaskingEnabled: true,
+      },
+    });
   }
 
+  // A demo API key. Only its hash is stored; the plaintext is printed once here.
+  let demoKey: string | null = null;
+  if ((await prisma.apiKey.count({ where: { organizationId: acme.id, isDeleted: false } })) === 0) {
+    demoKey = process.env.DEMO_API_KEY ?? `sk_live_${randomBytes(24).toString('base64url')}`;
+    if (!/^sk_live_[A-Za-z0-9_-]{32}$/.test(demoKey)) {
+      throw new Error(
+        'DEMO_API_KEY must look like sk_live_ followed by 32 characters [A-Za-z0-9_-]',
+      );
+    }
+    await prisma.apiKey.create({
+      data: {
+        organizationId: acme.id,
+        userId: dev.id,
+        keyName: 'Demo key',
+        keyPrefix: demoKey.slice(0, 12),
+        keyHash: createHash('sha256').update(demoKey).digest('hex'),
+        rateLimitPerMinute: 120,
+        createdBy: 'SEED',
+      },
+    });
+  }
+
+  // Billing catalogue.
   const products = [
     {
-      code: 'BUSINESS_DATA_API',
-      name: 'Business Tax & NAPAS Bank Lookup API',
-      description: 'Enterprise tax code & VietQR bank BIN lookup suite.',
-      basePrice: 29.0,
+      code: 'STARTER',
+      name: 'Starter',
+      description: 'Up to 10k requests / month',
+      basePrice: 0,
       planType: 'METERED',
-      rateLimitPerMinute: 120,
+      rateLimitPerMinute: 60,
     },
     {
-      code: 'AI_VISION_OCR_PRO',
-      name: 'AI OCR & Sentiment Analysis Pro',
-      description: 'High-accuracy ID OCR, sentiment analysis and SEO content APIs.',
-      basePrice: 79.0,
-      planType: 'METERED',
-      rateLimitPerMinute: 180,
+      code: 'GROWTH',
+      name: 'Growth',
+      description: 'Tiered pricing, priority support',
+      basePrice: 49,
+      planType: 'TIERED',
+      rateLimitPerMinute: 600,
     },
     {
-      code: 'FINANCE_MARKET_FEED',
-      name: 'Realtime FX, SJC Gold & Crypto Feed',
-      description: 'Low-latency financial market rates and telemetry streaming.',
-      basePrice: 49.0,
+      code: 'ENTERPRISE',
+      name: 'Enterprise',
+      description: 'Fixed monthly price, custom limits',
+      basePrice: 299,
       planType: 'FIXED',
-      rateLimitPerMinute: 240,
-    },
-    {
-      code: 'TELECOM_OTP_GATEWAY',
-      name: 'SMS Brandname & OTP Delivery Gateway',
-      description: 'Reliable OTP and transactional notification gateway.',
-      basePrice: 39.0,
-      planType: 'METERED',
-      rateLimitPerMinute: 100,
+      rateLimitPerMinute: 6000,
     },
   ];
-
-  const createdProducts: any[] = [];
-  for (const p of products) {
-    const rec = await prisma.apiProduct.upsert({
-      where: { code: p.code },
-      update: p,
-      create: p,
+  for (const product of products) {
+    await prisma.apiProduct.upsert({
+      where: { code: product.code },
+      update: product,
+      create: product,
     });
-    createdProducts.push(rec);
   }
-
+  const growth = await prisma.apiProduct.findUniqueOrThrow({ where: { code: 'GROWTH' } });
   await prisma.subscription.upsert({
-    where: {
-      userId_productId: { userId: dev.id, productId: createdProducts[0].id },
-    },
+    where: { userId_productId: { userId: dev.id, productId: growth.id } },
     update: { status: 'ACTIVE', isDeleted: false },
-    create: {
-      userId: dev.id,
-      productId: createdProducts[0].id,
-      status: 'ACTIVE',
-      totalRequestsUsed: 1420n,
-    },
+    create: { userId: dev.id, productId: growth.id },
   });
-
-  await prisma.invoice.upsert({
-    where: { invoiceNumber: 'INV-2026-0001' },
-    update: {},
-    create: {
-      invoiceNumber: 'INV-2026-0001',
-      userId: dev.id,
-      amount: 49.5,
-      s3PdfUrl: '/api/v1/invoices/INV-2026-0001/pdf',
-      status: 'PENDING',
-    },
-  });
-
   await prisma.coupon.upsert({
     where: { code: 'WELCOME50' },
     update: {},
@@ -130,72 +205,22 @@ async function main() {
       discountType: 'PERCENTAGE',
       discountValue: 50,
       maxUses: 1000,
-      timesUsed: 5,
       expiresAt: new Date('2027-12-31T23:59:59Z'),
-      status: 'ACTIVE',
     },
   });
 
-  const existingProbes = await prisma.slaProbe.count();
-  if (existingProbes === 0) {
-    await prisma.slaProbe.createMany({
-      data: [
-        {
-          name: 'NestJS API Gateway Health',
-          targetUrl: 'http://localhost:3000/api/v1/health',
-          httpMethod: 'GET',
-          expectedStatus: 200,
-          checkIntervalSeconds: 30,
-          lastLatencyMs: 18n,
-          uptimePercentage: 99.99,
-          status: 'HEALTHY',
-        },
-        {
-          name: 'Public Status Endpoint',
-          targetUrl: 'http://localhost:3000/api/v1/public/status',
-          httpMethod: 'GET',
-          expectedStatus: 200,
-          checkIntervalSeconds: 60,
-          lastLatencyMs: 24n,
-          uptimePercentage: 99.97,
-          status: 'HEALTHY',
-        },
-      ],
-    });
+  console.log('Seed completed.');
+  console.log(`  Gateway routes: /gw/acme/${fx.slug}/rates  and  /gw/acme/${crm.slug}/customers/1`);
+  if (demoKey) {
+    console.log(`  Demo API key (shown once, store it now): ${demoKey}`);
+  } else {
+    console.log('  Demo API key already exists (create a new one in the console if you lost it).');
   }
-
-  const existingPolicies = await prisma.endpointPolicy.count();
-  if (existingPolicies === 0) {
-    await prisma.endpointPolicy.createMany({
-      data: [
-        {
-          endpointPath: '/api/v1/payments/card/pay',
-          httpMethod: 'POST',
-          rateLimitPerMin: 15,
-          burstCapacity: 5,
-          isPiiMaskingEnabled: true,
-          isActive: true,
-        },
-        {
-          endpointPath: '/api/v1/gateway/execute',
-          httpMethod: 'POST',
-          rateLimitPerMin: 60,
-          burstCapacity: 20,
-          isPiiMaskingEnabled: true,
-          isActive: true,
-        },
-      ],
-    });
-  }
-
-  console.log('Seed completed: admin@saas-platform.com / dev@saas-platform.com');
 }
 
 main()
-  .catch((err) => {
-    console.error(err);
+  .catch((error) => {
+    console.error(error);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());

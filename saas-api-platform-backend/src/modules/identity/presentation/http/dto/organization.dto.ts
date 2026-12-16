@@ -1,0 +1,36 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MemberRole } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+
+export class CreateOrganizationDto {
+  @ApiProperty({ example: 'Acme Payments' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 120)
+  name!: string;
+}
+
+export class SwitchOrganizationDto {
+  @ApiProperty()
+  @IsUUID()
+  organizationId!: string;
+}
+
+export class InviteMemberDto {
+  @ApiProperty({ example: 'teammate@example.com' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEmail()
+  email!: string;
+
+  @ApiPropertyOptional({ enum: MemberRole, default: MemberRole.DEVELOPER })
+  @IsOptional()
+  @IsEnum(MemberRole)
+  role: MemberRole = MemberRole.DEVELOPER;
+}
+
+export class UpdateMemberRoleDto {
+  @ApiProperty({ enum: MemberRole })
+  @IsEnum(MemberRole)
+  role!: MemberRole;
+}

@@ -1,0 +1,53 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AuthUser } from '../../../../shared/auth/auth-user';
+import { CurrentUser } from '../../../../shared/auth/decorators';
+import { ok } from '../../../../shared/http/api-response';
+import { WebhooksService } from '../../application/webhooks.service';
+import { CreateWebhookDto } from './dto/webhook.dto';
+
+@ApiTags('Webhooks')
+@ApiBearerAuth()
+@Controller('webhooks')
+export class WebhooksController {
+  constructor(private readonly webhooks: WebhooksService) {}
+
+  @Get('me')
+  async list(@CurrentUser() user: AuthUser) {
+    return ok(await this.webhooks.list(user));
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Register an endpoint. Internal / private addresses are rejected.' })
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateWebhookDto) {
+    return ok(await this.webhooks.create(user, dto), 'Đăng ký webhook thành công');
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.webhooks.remove(user, id);
+  }
+
+  @Post(':id/test')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send a real HMAC-signed ping and return the delivery result' })
+  async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.webhooks.sendTest(user, id), 'Đã gửi sự kiện kiểm thử');
+  }
+
+  @Get(':id/logs')
+  async logs(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.webhooks.logs(user, id));
+  }
+}

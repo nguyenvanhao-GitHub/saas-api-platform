@@ -1,9 +1,9 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 export type Language = 'vi' | 'en';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class TranslationService {
   public currentLang = signal<Language>(this.getStoredLang());
@@ -15,7 +15,7 @@ export class TranslationService {
       'app.subtitle': 'Nền Tảng Quản Lý API & Subscription Metered Billing',
       'nav.section_core': 'Cổng Developer Chính',
       'nav.section_billing': 'Thanh Toán & Hạn Mức',
-      'nav.section_tools': 'Công Cụ & Trợ Lý AI',
+      'nav.section_tools': 'Công Cụ',
       'nav.section_observability': 'Giám Sát & Vận Hành',
       'nav.section_admin': 'Quản Trị Hệ Thống Enterprise',
       'nav.developer_portal': 'Developer Portal',
@@ -26,7 +26,7 @@ export class TranslationService {
       'nav.webhooks': 'Webhooks Dispatcher',
       'nav.invoices': 'Hóa Đơn & Thanh Toán',
       'nav.docs_explorer': 'Tài Liệu API Explorer',
-      'nav.profile': 'Tài Khoản & API Key',
+      'nav.profile': 'Tài Khoản',
       'nav.admin_dashboard': 'Admin Dashboard',
       'nav.admin_users': 'Quản Trị Users',
       'nav.admin_products': 'Quản Lý Gói API',
@@ -60,7 +60,8 @@ export class TranslationService {
 
       // Dashboard
       'dashboard.welcome': 'Xin chào',
-      'dashboard.subtitle': 'Tổng quan hoạt động API, hạn mức Rate Limit và gói dịch vụ đang kích hoạt',
+      'dashboard.subtitle':
+        'Tổng quan hoạt động API, hạn mức Rate Limit và gói dịch vụ đang kích hoạt',
       'dashboard.api_key_title': 'SECRET API KEY (PRODUCTION)',
       'dashboard.stat_total_requests': 'Tổng Request Đã Dùng',
       'dashboard.stat_requests_min': 'Lưu Lượng Phút Hiện Tại',
@@ -74,7 +75,8 @@ export class TranslationService {
 
       // Marketplace
       'market.title': 'Gói Dịch Vụ API Marketplace',
-      'market.subtitle': 'Lựa chọn gói dịch vụ phù hợp với quy mô dự án và nhu cầu lưu lượng của bạn',
+      'market.subtitle':
+        'Lựa chọn gói dịch vụ phù hợp với quy mô dự án và nhu cầu lưu lượng của bạn',
       'market.coupon_title': 'Bạn có mã giảm giá (Promo Code)?',
       'market.coupon_hint': 'Nhập mã WELCOME50 để được giảm ngay 50%!',
       'market.apply': 'Áp Dụng',
@@ -111,7 +113,8 @@ export class TranslationService {
 
       // Invoices & Payment
       'inv.title': 'Hóa Đơn & Lịch Sử Thanh Toán',
-      'inv.subtitle': 'Tra cứu hóa đơn dịch vụ API, thanh toán trực tuyến và tải PDF lưu trữ AWS S3',
+      'inv.subtitle':
+        'Tra cứu hóa đơn dịch vụ API, thanh toán trực tuyến và tải PDF lưu trữ AWS S3',
       'inv.auto_btn': '⚡ Tự Động Kết Toán Hóa Đơn Ngay',
       'inv.th_number': 'Mã Hóa Đơn',
       'inv.th_date': 'Ngày Tạo',
@@ -141,7 +144,8 @@ export class TranslationService {
 
       // Docs Explorer
       'docs.title': 'API Documentation & Swagger Explorer',
-      'docs.subtitle': 'Tài liệu tương tác, cấu trúc Request/Response và tích hợp hệ thống API Gateway',
+      'docs.subtitle':
+        'Tài liệu tương tác, cấu trúc Request/Response và tích hợp hệ thống API Gateway',
       'docs.open_swagger': 'Mở Swagger UI Gốc',
       'docs.all': 'Tất Cả',
       'docs.collapse': '▲ Thu gọn',
@@ -205,7 +209,8 @@ export class TranslationService {
 
       // Multi API Keys
       'keys.title': 'Quản Lý Multi-API Keys',
-      'keys.subtitle': 'Tạo nhiều API Key phân quyền theo Scopes, giới hạn IP Whitelist và Rate Limit tùy chỉnh',
+      'keys.subtitle':
+        'Tạo nhiều API Key phân quyền theo Scopes, giới hạn IP Whitelist và Rate Limit tùy chỉnh',
       'keys.create_btn': '+ Tạo API Key Mới',
       'keys.th_name': 'Tên Khóa',
       'keys.th_key': 'API Key',
@@ -247,11 +252,12 @@ export class TranslationService {
 
       // System Status Page
       'status_page.title': 'Trạng Thái Hệ Thống SaaS',
-      'status_page.subtitle': 'Theo dõi trực tiếp hiệu năng, độ trễ và độ sẵn sàng 99.99% của API Gateway',
+      'status_page.subtitle':
+        'Trạng thái thời gian thực của API Gateway và các thành phần phụ thuộc',
       'status_page.all_operational': 'Tất cả các dịch vụ đang hoạt động bình thường',
       'status_page.degraded': 'Một số dịch vụ đang bị suy giảm hiệu năng',
       'status_page.system_metrics': 'Chỉ Số Thời Gian Thực',
-      'status_page.overall_uptime': 'Độ Sẵn Sàng (90 Ngày)',
+      'status_page.overall_uptime': 'Thời gian chạy',
       'status_page.gateway_latency': 'Độ Trễ Trung Bình',
       'status_page.active_nodes': 'Số Cụm Gateway Active',
       'status_page.services_title': 'Trạng Thái Các Phân Hệ & Dịch Vụ API',
@@ -272,7 +278,8 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Cảnh Báo Hạn Mức Tự Động (Usage Alerts & Quotas)',
-      'alerts.subtitle': 'Thiết lập cảnh báo lưu lượng tự động gửi qua In-App, Email, Slack và Discord',
+      'alerts.subtitle':
+        'Thiết lập cảnh báo lưu lượng tự động gửi qua In-App, Email, Slack và Discord',
       'alerts.create_btn': '+ Thiết Lập Cảnh Báo',
       'alerts.field_threshold': 'Ngưỡng Kích Hoạt Cảnh Báo (% Quota)',
       'alerts.field_channel': 'Kênh Gửi Thông Báo',
@@ -280,7 +287,8 @@ export class TranslationService {
 
       // Teams Workspace
       'teams.title': 'Quản Lý Nhóm & Tổ Chức (Team Workspace)',
-      'teams.subtitle': 'Mời các thành viên trong nhóm, phân quyền vai trò Admin, Developer, Viewer',
+      'teams.subtitle':
+        'Mời các thành viên trong nhóm, phân quyền vai trò Admin, Developer, Viewer',
       'teams.invite_btn': '+ Mời Thành Viên Mới',
       'teams.field_email': 'Địa Chỉ Email Thành Viên',
       'teams.field_role': 'Vai Trò (Role)',
@@ -298,7 +306,8 @@ export class TranslationService {
 
       // Tier 3 Mock APIs
       'mock.title': 'Dynamic Custom Mock API Engine',
-      'mock.subtitle': 'Tự tạo API ảo không cần viết code, hỗ trợ biến động và gọi thực tế qua Gateway',
+      'mock.subtitle':
+        'Tự tạo API ảo không cần viết code, hỗ trợ biến động và gọi thực tế qua Gateway',
       'mock.create_btn': '+ Tạo Mock API Mới',
       'mock.field_name': 'Tên Endpoint Mock',
       'mock.field_path': 'Đường Dẫn Path (VD: /orders/recent)',
@@ -306,13 +315,16 @@ export class TranslationService {
 
       // Tier 3 AI Copilot
       'copilot.title': 'AI-Powered API Copilot',
-      'copilot.subtitle': 'Trợ lý AI phân tích tài liệu API, sinh mã nguồn đa ngôn ngữ và giải thích mã lỗi',
+      'copilot.subtitle':
+        'Trợ lý AI phân tích tài liệu API, sinh mã nguồn đa ngôn ngữ và giải thích mã lỗi',
       'copilot.starters_title': 'Bắt Đầu Với Các Câu Hỏi Mẫu',
-      'copilot.starters_sub': 'Bấm vào câu hỏi gợi ý bên dưới hoặc nhập câu hỏi bất kỳ để trò chuyện cùng AI Copilot',
+      'copilot.starters_sub':
+        'Bấm vào câu hỏi gợi ý bên dưới hoặc nhập câu hỏi bất kỳ để trò chuyện cùng AI Copilot',
 
       // Tier 3 IP Firewall
       'firewall.title': 'Tường Lửa Gateway & Quản Trị IP CIDR',
-      'firewall.subtitle': 'Quản lý danh sách IP Blacklist / Whitelist theo chuẩn mạng CIDR và ngăn chặn tấn công',
+      'firewall.subtitle':
+        'Quản lý danh sách IP Blacklist / Whitelist theo chuẩn mạng CIDR và ngăn chặn tấn công',
       'firewall.create_btn': '+ Thêm Quy Tắc Tường Lửa',
       'firewall.empty': 'Chưa có quy tắc tường lửa nào được thiết lập.',
 
@@ -326,16 +338,20 @@ export class TranslationService {
       'nav.live_logs': 'Real-time Live Logs',
 
       'sdk.title': 'Bộ Sinh Mã Client SDK Tự Động',
-      'sdk.subtitle': 'Tự động tạo mã nguồn SDK chuẩn hóa cho Python, TypeScript, Java và cURL từ tài liệu API',
+      'sdk.subtitle':
+        'Tự động tạo mã nguồn SDK chuẩn hóa cho Python, TypeScript, Java và cURL từ tài liệu API',
       'sdk.download_zip': 'Tải Gói SDK ZIP',
 
       'tracing.title': 'Distributed Request Tracing',
-      'tracing.subtitle': 'Theo dõi và đo lường độ trễ chi tiết qua từng middleware và microservice bằng biểu đồ thác nước Waterfall',
+      'tracing.subtitle':
+        'Theo dõi và đo lường độ trễ chi tiết qua từng middleware và microservice bằng biểu đồ thác nước Waterfall',
       'tracing.recent_traces': 'Danh Sách Traces Gần Đây',
-      'tracing.select_trace_prompt': 'Chọn một trace trong danh sách để xem chi tiết biểu đồ độ trễ thác nước',
+      'tracing.select_trace_prompt':
+        'Chọn một trace trong danh sách để xem chi tiết biểu đồ độ trễ thác nước',
 
       'replay.title': 'API Traffic Shadowing & Replay',
-      'replay.subtitle': 'Ghi nhận và mô phỏng bắn lại traffic thật vào môi trường Staging/Canary để kiểm thử tải',
+      'replay.subtitle':
+        'Ghi nhận và mô phỏng bắn lại traffic thật vào môi trường Staging/Canary để kiểm thử tải',
       'replay.new_job': '+ Tạo Job Replay Mới',
       'replay.job_name': 'Tên Job Kiểm Thử',
       'replay.target_url': 'Endpoint Môi Trường Mục Tiêu',
@@ -346,16 +362,20 @@ export class TranslationService {
       'replay.start_replay': 'Bắt Đầu Chạy Replay',
 
       'compliance.title': 'GDPR Compliance & Quản Trị Quyền Riêng Tư',
-      'compliance.subtitle': 'Xuất báo cáo dữ liệu cá nhân theo chuẩn GDPR Article 20 và thực hiện quyền yêu cầu xóa dữ liệu Article 17',
+      'compliance.subtitle':
+        'Xuất báo cáo dữ liệu cá nhân theo chuẩn GDPR Article 20 và thực hiện quyền yêu cầu xóa dữ liệu Article 17',
       'compliance.export_title': 'Xuất Trọn Gói Dữ Liệu Cá Nhân (Data Portability)',
-      'compliance.export_desc': 'Tải về toàn bộ hồ sơ cá nhân, API keys đã cấp, lịch sử giao dịch và nhật ký đồng thuận dưới dạng JSON.',
+      'compliance.export_desc':
+        'Tải về toàn bộ hồ sơ cá nhân, API keys đã cấp, lịch sử giao dịch và nhật ký đồng thuận dưới dạng JSON.',
       'compliance.download_json': 'Tải Dữ Liệu GDPR (JSON)',
       'compliance.delete_title': 'Yêu Cầu Xóa Dữ Liệu & Hủy Tài Khoản (Right to Erasure)',
-      'compliance.delete_desc': 'Gửi yêu cầu ẩn danh hóa và xóa vĩnh viễn thông tin cá nhân theo chuẩn GDPR Article 17.',
+      'compliance.delete_desc':
+        'Gửi yêu cầu ẩn danh hóa và xóa vĩnh viễn thông tin cá nhân theo chuẩn GDPR Article 17.',
       'compliance.submit_deletion_req': 'Gửi Yêu Cầu Hủy Dữ Liệu',
 
       'policy.title': 'Chính Sách Điều Phối Traffic & Rate Limit Từng Endpoint',
-      'policy.subtitle': 'Cài đặt giới hạn tốc độ linh hoạt, xác thực JSON Schema và tự động che giấu dữ liệu PII cho từng URL',
+      'policy.subtitle':
+        'Cài đặt giới hạn tốc độ linh hoạt, xác thực JSON Schema và tự động che giấu dữ liệu PII cho từng URL',
       'policy.add_policy': '+ Thêm Chính Sách Endpoint',
       'policy.path': 'Đường Dẫn Endpoint',
       'policy.method': 'Phương Thức',
@@ -367,17 +387,19 @@ export class TranslationService {
       'policy.enable_pii': 'Kích hoạt che giấu thông tin nhạy cảm (Email, Thẻ TD)',
 
       'sla.title': 'Giám Sát SLA Uptime & Probes Định Kỳ',
-      'sla.subtitle': 'Hệ thống Synthetic Health Probes tự động đo thời gian phản hồi và tính toán cam kết SLA 99.99%',
+      'sla.subtitle':
+        'Hệ thống Synthetic Health Probes tự động đo thời gian phản hồi và tính toán cam kết SLA 99.99%',
       'sla.add_probe': '+ Thêm Probe Giám Sát',
       'sla.probe_name': 'Tên Dịch Vụ Probe',
       'sla.target_url': 'URL Kiểm Tra Sức Khỏe',
       'sla.create_title': 'Thêm Synthetic Probe Mới',
 
       'logs.title': 'Real-time Live Gateway Log Stream',
-      'logs.subtitle': 'Theo dõi trực tiếp dòng log request và response đi qua API Gateway theo thời gian thực',
+      'logs.subtitle':
+        'Theo dõi trực tiếp dòng log request và response đi qua API Gateway theo thời gian thực',
       'logs.streaming_active': 'Đang Stream Trực Tiếp',
       'logs.streaming_paused': 'Đang Tạm Dừng Stream',
-      'logs.clear_terminal': 'Xóa Màn Hình'
+      'logs.clear_terminal': 'Xóa Màn Hình',
     },
     en: {
       // Common & Layout
@@ -385,7 +407,7 @@ export class TranslationService {
       'app.subtitle': 'API Management & Subscription Metered Billing Platform',
       'nav.section_core': 'Core Developer Portal',
       'nav.section_billing': 'Billing & Usage Quotas',
-      'nav.section_tools': 'Developer Tools & AI',
+      'nav.section_tools': 'Developer Tools',
       'nav.section_observability': 'Observability & Traffic',
       'nav.section_admin': 'Enterprise Administration',
       'nav.developer_portal': 'Developer Portal',
@@ -396,7 +418,7 @@ export class TranslationService {
       'nav.webhooks': 'Webhooks Dispatcher',
       'nav.invoices': 'Billing & Invoices',
       'nav.docs_explorer': 'API Docs Explorer',
-      'nav.profile': 'Account & API Keys',
+      'nav.profile': 'Account',
       'nav.admin_dashboard': 'Admin Dashboard',
       'nav.admin_users': 'User Management',
       'nav.admin_products': 'API Catalog Manager',
@@ -430,7 +452,8 @@ export class TranslationService {
 
       // Dashboard
       'dashboard.welcome': 'Welcome back',
-      'dashboard.subtitle': 'Overview of API activity, real-time Rate Limits, and active subscriptions',
+      'dashboard.subtitle':
+        'Overview of API activity, real-time Rate Limits, and active subscriptions',
       'dashboard.api_key_title': 'SECRET API KEY (PRODUCTION)',
       'dashboard.stat_total_requests': 'Total Requests Consumed',
       'dashboard.stat_requests_min': 'Current Minute Traffic',
@@ -444,7 +467,8 @@ export class TranslationService {
 
       // Marketplace
       'market.title': 'API Products Marketplace',
-      'market.subtitle': 'Choose the ideal API subscription plan tailored for your project and scaling needs',
+      'market.subtitle':
+        'Choose the ideal API subscription plan tailored for your project and scaling needs',
       'market.coupon_title': 'Have a Promo Code?',
       'market.coupon_hint': 'Enter WELCOME50 to get an instant 50% discount!',
       'market.apply': 'Apply',
@@ -454,7 +478,8 @@ export class TranslationService {
 
       // Playground
       'play.title': 'SaaS API Gateway Playground',
-      'play.subtitle': 'Live interactive API caller with integrated Redis Rate Limiting & Telemetry',
+      'play.subtitle':
+        'Live interactive API caller with integrated Redis Rate Limiting & Telemetry',
       'play.catalog_title': 'Catalog of 10 Real Commercial API Services:',
       'play.cat_all': 'All (10)',
       'play.cat_business': '🏢 Enterprise',
@@ -464,7 +489,8 @@ export class TranslationService {
       'play.cat_telecom': '📲 Telecom',
       'play.req_config': 'Request Configuration',
       'play.burst_title': 'Rate Limit Stress Test (> 60 req/min):',
-      'play.burst_hint': 'Click below to fire 10 concurrent requests to test traffic spike handling.',
+      'play.burst_hint':
+        'Click below to fire 10 concurrent requests to test traffic spike handling.',
       'play.burst_btn': '⚡ Send 10 Burst Requests (Stress Test)',
       'play.send_btn': 'Send Request to Gateway',
       'play.console_title': 'Response Console',
@@ -481,7 +507,8 @@ export class TranslationService {
 
       // Invoices & Payment
       'inv.title': 'Invoices & Billing History',
-      'inv.subtitle': 'Inspect API service invoices, online payment settlements, and AWS S3 PDF downloads',
+      'inv.subtitle':
+        'Inspect API service invoices, online payment settlements, and AWS S3 PDF downloads',
       'inv.auto_btn': '⚡ Settle Monthly Usage Now',
       'inv.th_number': 'Invoice #',
       'inv.th_date': 'Issue Date',
@@ -575,7 +602,8 @@ export class TranslationService {
 
       // Multi API Keys
       'keys.title': 'Multi-API Key Management',
-      'keys.subtitle': 'Create and manage multiple API keys with granular scopes, IP whitelisting, and custom rate limits',
+      'keys.subtitle':
+        'Create and manage multiple API keys with granular scopes, IP whitelisting, and custom rate limits',
       'keys.create_btn': '+ Create New API Key',
       'keys.th_name': 'Key Name',
       'keys.th_key': 'API Key',
@@ -617,11 +645,11 @@ export class TranslationService {
 
       // System Status Page
       'status_page.title': 'SaaS System Status',
-      'status_page.subtitle': 'Live metrics, latency monitoring, and 99.99% uptime guarantee',
+      'status_page.subtitle': 'Live status of the API gateway and its dependencies',
       'status_page.all_operational': 'All Systems Operational',
       'status_page.degraded': 'Degraded System Performance',
       'status_page.system_metrics': 'Real-Time Metrics',
-      'status_page.overall_uptime': 'Overall Uptime (90 Days)',
+      'status_page.overall_uptime': 'Uptime',
       'status_page.gateway_latency': 'Avg Gateway Latency',
       'status_page.active_nodes': 'Active Gateway Nodes',
       'status_page.services_title': 'Component & Service Status',
@@ -642,7 +670,8 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Automated Usage Alerts & Budget Quotas',
-      'alerts.subtitle': 'Configure usage thresholds and dispatch automated notifications via In-App, Email, Slack, and Discord',
+      'alerts.subtitle':
+        'Configure usage thresholds and dispatch automated notifications via In-App, Email, Slack, and Discord',
       'alerts.create_btn': '+ New Alert Rule',
       'alerts.field_threshold': 'Alert Trigger Threshold (% Quota)',
       'alerts.field_channel': 'Notification Channel',
@@ -650,7 +679,8 @@ export class TranslationService {
 
       // Teams Workspace
       'teams.title': 'Organization & Team Workspace',
-      'teams.subtitle': 'Invite team members and manage granular access roles (Admin, Developer, Viewer)',
+      'teams.subtitle':
+        'Invite team members and manage granular access roles (Admin, Developer, Viewer)',
       'teams.invite_btn': '+ Invite Team Member',
       'teams.field_email': 'Member Email Address',
       'teams.field_role': 'Role',
@@ -668,7 +698,8 @@ export class TranslationService {
 
       // Tier 3 Mock APIs
       'mock.title': 'Dynamic Custom Mock API Engine',
-      'mock.subtitle': 'Create custom mock API endpoints with dynamic tags without writing backend code',
+      'mock.subtitle':
+        'Create custom mock API endpoints with dynamic tags without writing backend code',
       'mock.create_btn': '+ Create Mock API',
       'mock.field_name': 'Mock Endpoint Name',
       'mock.field_path': 'Endpoint Path (e.g. /orders/recent)',
@@ -676,13 +707,15 @@ export class TranslationService {
 
       // Tier 3 AI Copilot
       'copilot.title': 'AI-Powered API Copilot',
-      'copilot.subtitle': 'Intelligent AI Assistant for interactive API exploration, multi-language code generation, and error debugging',
+      'copilot.subtitle':
+        'Intelligent AI Assistant for interactive API exploration, multi-language code generation, and error debugging',
       'copilot.starters_title': 'Quick Starters & Examples',
       'copilot.starters_sub': 'Click on a starter query or type any question to ask AI Copilot',
 
       // Tier 3 IP Firewall
       'firewall.title': 'Gateway Firewall & CIDR Subnet Rules',
-      'firewall.subtitle': 'Manage IP Blacklist / Whitelist using CIDR notation to secure API Gateway',
+      'firewall.subtitle':
+        'Manage IP Blacklist / Whitelist using CIDR notation to secure API Gateway',
       'firewall.create_btn': '+ Add Firewall Rule',
       'firewall.empty': 'No firewall rules configured.',
 
@@ -696,16 +729,20 @@ export class TranslationService {
       'nav.live_logs': 'Real-time Live Logs',
 
       'sdk.title': 'Automated Client SDK Generator',
-      'sdk.subtitle': 'Automatically generate standardized SDK source code for Python, TypeScript, Java, and cURL from OpenAPI specs',
+      'sdk.subtitle':
+        'Automatically generate standardized SDK source code for Python, TypeScript, Java, and cURL from OpenAPI specs',
       'sdk.download_zip': 'Download SDK ZIP',
 
       'tracing.title': 'Distributed Request Tracing',
-      'tracing.subtitle': 'Trace and measure latency breakdown across middlewares and microservices with interactive Waterfall graphs',
+      'tracing.subtitle':
+        'Trace and measure latency breakdown across middlewares and microservices with interactive Waterfall graphs',
       'tracing.recent_traces': 'Recent Request Traces',
-      'tracing.select_trace_prompt': 'Select a trace from the left panel to inspect latency breakdown waterfall',
+      'tracing.select_trace_prompt':
+        'Select a trace from the left panel to inspect latency breakdown waterfall',
 
       'replay.title': 'API Traffic Shadowing & Replay',
-      'replay.subtitle': 'Record and replay live production traffic to Staging/Canary clusters for stress and regression testing',
+      'replay.subtitle':
+        'Record and replay live production traffic to Staging/Canary clusters for stress and regression testing',
       'replay.new_job': '+ Create Replay Job',
       'replay.job_name': 'Job Name',
       'replay.target_url': 'Target Cluster URL',
@@ -716,16 +753,20 @@ export class TranslationService {
       'replay.start_replay': 'Start Replay',
 
       'compliance.title': 'GDPR Compliance & Privacy Management',
-      'compliance.subtitle': 'Export complete personal data packages under GDPR Article 20 and submit Article 17 Right to Erasure requests',
+      'compliance.subtitle':
+        'Export complete personal data packages under GDPR Article 20 and submit Article 17 Right to Erasure requests',
       'compliance.export_title': 'Export Personal Data Package (Data Portability)',
-      'compliance.export_desc': 'Download full JSON archive of your user profile, issued API keys, transaction history, and consent audit logs.',
+      'compliance.export_desc':
+        'Download full JSON archive of your user profile, issued API keys, transaction history, and consent audit logs.',
       'compliance.download_json': 'Download GDPR Data (JSON)',
       'compliance.delete_title': 'Request Account Deletion (Right to Erasure)',
-      'compliance.delete_desc': 'Submit an official request to permanently anonymize and purge your personal data under GDPR Article 17.',
+      'compliance.delete_desc':
+        'Submit an official request to permanently anonymize and purge your personal data under GDPR Article 17.',
       'compliance.submit_deletion_req': 'Submit Deletion Request',
 
       'policy.title': 'Endpoint Traffic Shaping & Granular Rate Limits',
-      'policy.subtitle': 'Configure granular per-endpoint rate limits, JSON Schema validation, and automated PII data masking',
+      'policy.subtitle':
+        'Configure granular per-endpoint rate limits, JSON Schema validation, and automated PII data masking',
       'policy.add_policy': '+ Add Endpoint Policy',
       'policy.path': 'Endpoint Path',
       'policy.method': 'HTTP Method',
@@ -737,18 +778,20 @@ export class TranslationService {
       'policy.enable_pii': 'Enable automated PII data masking (Emails, Credit Cards)',
 
       'sla.title': 'SLA Probes & Automated Uptime Monitor',
-      'sla.subtitle': 'Synthetic Health Probes automatically verify API availability and calculate 99.99% SLA commitment metrics',
+      'sla.subtitle':
+        'Synthetic Health Probes automatically verify API availability and calculate 99.99% SLA commitment metrics',
       'sla.add_probe': '+ Add Synthetic Probe',
       'sla.probe_name': 'Service Probe Name',
       'sla.target_url': 'Health Check Target URL',
       'sla.create_title': 'Add New Synthetic Probe',
 
       'logs.title': 'Real-time Live Gateway Log Stream',
-      'logs.subtitle': 'Live streaming tail of all incoming requests and outgoing responses flowing through the API Gateway',
+      'logs.subtitle':
+        'Live streaming tail of all incoming requests and outgoing responses flowing through the API Gateway',
       'logs.streaming_active': 'Live Streaming Active',
       'logs.streaming_paused': 'Stream Paused',
-      'logs.clear_terminal': 'Clear Terminal'
-    }
+      'logs.clear_terminal': 'Clear Terminal',
+    },
   };
 
   public t = (key: string): string => {
@@ -771,4 +814,3 @@ export class TranslationService {
     return saved === 'en' ? 'en' : 'vi';
   }
 }
-

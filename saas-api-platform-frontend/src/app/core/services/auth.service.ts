@@ -1,90 +1,118 @@
-import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
-import { ApiResponse, AuthResponse, SocialLoginRequest, User } from '../models';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { catchError, finalize, map, Observable, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ApiResponse, AuthSession, OrganizationSummary } from '../models';
 
-@Injectable({
-  providedIn: 'root'
-})
+/**
+ * Session state for the SPA.
+ *
+ * - The access token lives in memory only (a signal), never in localStorage,
+ *   so an XSS payload cannot read a long-lived credential from storage.
+ * - The refresh token is an httpOnly cookie set by the API; JavaScript never
+ *   sees it. On page load `restoreSession()` exchanges it for a new access
+ *   token, which is how a reload keeps the user logged in.
+ */
+@Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiBaseUrl}/auth`;
-  
-  // State management using Signals
-  public currentUser = signal<AuthResponse | null>(this.getStoredUser());
-  public isAuthenticated = computed(() => !!this.currentUser());
-  public isAdmin = computed(() => this.currentUser()?.role === 'ROLE_ADMIN');
+  private refreshInFlight$: Observable<string | null> | null = null;
 
-  constructor(private http: HttpClient) {}
+  private readonly session = signal<AuthSession | null>(null);
 
-  login(credentials: { email: string; password: string }): Observable<ApiResponse<AuthResponse>> {
-    return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/login`, credentials).pipe(
-      tap(res => {
-        if (res.data) {
-          this.setSession(res.data);
-        }
-      })
-    );
+  readonly currentUser = this.session.asReadonly();
+  readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly isAdmin = computed(() => this.session()?.role === 'ADMIN');
+  readonly organization = computed(() => this.session()?.organization ?? null);
+  readonly permissions = computed(() => new Set(this.session()?.permissions ?? []));
+
+  getToken(): string | null {
+    return this.session()?.accessToken ?? null;
   }
 
-  register(data: { email: string; password: string; fullName: string }): Observable<ApiResponse<AuthResponse>> {
-    return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/register`, data).pipe(
-      tap(res => {
-        if (res.data) {
-          this.setSession(res.data);
-        }
-      })
-    );
+  can(permission: string): boolean {
+    return this.permissions().has(permission);
   }
 
-  socialLogin(data: SocialLoginRequest): Observable<ApiResponse<AuthResponse>> {
-    return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/social-login`, data).pipe(
-      tap(res => {
-        if (res.data) {
-          this.setSession(res.data);
-        }
+  login(credentials: { email: string; password: string }): Observable<ApiResponse<AuthSession>> {
+    return this.http
+      .post<ApiResponse<AuthSession>>(`${this.apiUrl}/login`, credentials, {
+        withCredentials: true,
       })
-    );
+      .pipe(tap((res) => this.session.set(res.data)));
   }
 
-  refreshToken(): Observable<ApiResponse<AuthResponse>> {
-    const current = this.currentUser();
-    const token = current?.refreshToken || current?.accessToken;
-    return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/refresh-token`, {
-      refreshToken: token
-    }).pipe(
-      tap(res => {
-        if (res.data) {
-          this.setSession(res.data);
-        }
-      })
-    );
+  register(data: {
+    email: string;
+    password: string;
+    fullName: string;
+  }): Observable<ApiResponse<AuthSession>> {
+    return this.http
+      .post<ApiResponse<AuthSession>>(`${this.apiUrl}/register`, data, { withCredentials: true })
+      .pipe(tap((res) => this.session.set(res.data)));
+  }
+
+  /** Called once at startup (APP_INITIALIZER). Resolves even when there is no session. */
+  restoreSession(): Observable<void> {
+    return this.refreshAccessToken().pipe(map(() => undefined));
+  }
+
+  /**
+   * Exchanges the refresh cookie for a new access token. Concurrent callers
+   * share one request: when five API calls hit 401 at the same time, the
+   * token is refreshed once and all five are retried with it.
+   */
+  refreshAccessToken(): Observable<string | null> {
+    if (!this.refreshInFlight$) {
+      this.refreshInFlight$ = this.http
+        .post<ApiResponse<AuthSession>>(
+          `${this.apiUrl}/refresh-token`,
+          {},
+          { withCredentials: true },
+        )
+        .pipe(
+          tap((res) => this.session.set(res.data)),
+          map((res) => res.data.accessToken),
+          catchError(() => {
+            this.session.set(null);
+            return of(null);
+          }),
+          finalize(() => (this.refreshInFlight$ = null)),
+          shareReplay(1),
+        );
+    }
+    return this.refreshInFlight$;
+  }
+
+  listOrganizations(): Observable<OrganizationSummary[]> {
+    return this.http
+      .get<ApiResponse<OrganizationSummary[]>>(`${environment.apiBaseUrl}/organizations`)
+      .pipe(map((res) => res.data));
+  }
+
+  switchOrganization(organizationId: string): Observable<AuthSession> {
+    return this.http
+      .post<ApiResponse<AuthSession>>(
+        `${this.apiUrl}/switch-organization`,
+        { organizationId },
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => res.data),
+        tap((session) => this.session.set(session)),
+      );
   }
 
   logout(): void {
-    const token = this.getToken();
-    if (token) {
-      this.http.post(`${this.apiUrl}/logout`, {}).subscribe({
-        error: () => {} // ignore network error on logout
-      });
-    }
-    localStorage.removeItem('saas_auth_user');
-    localStorage.removeItem('saas_token');
-    this.currentUser.set(null);
+    this.http
+      .post(`${this.apiUrl}/logout`, {}, { withCredentials: true })
+      .subscribe({ error: () => undefined });
+    this.session.set(null);
   }
 
-  getToken(): string | null {
-    return localStorage.getItem('saas_token');
-  }
-
-  private setSession(authData: AuthResponse): void {
-    localStorage.setItem('saas_token', authData.accessToken);
-    localStorage.setItem('saas_auth_user', JSON.stringify(authData));
-    this.currentUser.set(authData);
-  }
-
-  private getStoredUser(): AuthResponse | null {
-    const userStr = localStorage.getItem('saas_auth_user');
-    return userStr ? JSON.parse(userStr) : null;
+  /** Local sign-out without calling the API (used when the session is already gone). */
+  clearSession(): void {
+    this.session.set(null);
   }
 }
