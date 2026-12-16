@@ -60,6 +60,22 @@ services:
     build: ./saas-api-platform-frontend
     restart: unless-stopped
 
+  # Public site in Next.js: landing, pricing with the estimator, docs, status.
+  portal:
+    build:
+      context: ./saas-api-platform-portal
+      args:
+        NEXT_PUBLIC_CONSOLE_URL: http://localhost
+        NEXT_PUBLIC_GATEWAY_ORIGIN: http://localhost
+        NEXT_PUBLIC_SITE_URL: http://localhost:3001
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://backend:3000/api/v1
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

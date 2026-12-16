@@ -90,6 +90,33 @@ jobs:
       - run: npm run lint
       - run: npm run build:prod
 
+  portal:
+    name: Portal (Next.js lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: saas-api-platform-portal
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: saas-api-platform-portal/package-lock.json
+      - run: npm ci
+      - name: API types match contracts/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code src/lib/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build (no API reachable, as in the Docker build)
+        run: npm run build
+
   sample-upstream:
     name: Sample upstream (build)
     runs-on: ubuntu-latest
@@ -108,7 +135,7 @@ jobs:
 
   deploy:
     name: Deploy to EC2
-    needs: [backend, frontend, sample-upstream]
+    needs: [backend, frontend, portal, sample-upstream]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:
