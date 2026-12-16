@@ -1,11 +1,15 @@
-import { PrismaClient } from '@prisma/client';
+/* eslint-disable no-console -- CLI script: console output is the interface */
+import { PrismaPg } from '@prisma/adapter-pg';
+import { ApiProduct, PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
 
 async function main() {
-  const adminHash = await bcrypt.hash('Admin@123456', 10);
-  const devHash = await bcrypt.hash('Dev@123456', 10);
+  const adminHash = await bcrypt.hash('Admin@123456', 12);
+  const devHash = await bcrypt.hash('Dev@123456', 12);
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@saas-platform.com' },
@@ -14,7 +18,7 @@ async function main() {
       email: 'admin@saas-platform.com',
       passwordHash: adminHash,
       fullName: 'Platform Administrator',
-      role: 'ROLE_ADMIN',
+      role: UserRole.ADMIN,
       apiKey: 'sk_live_admin_master_key_999',
       status: 'ACTIVE',
       createdBy: 'SEED',
@@ -28,7 +32,7 @@ async function main() {
       email: 'dev@saas-platform.com',
       passwordHash: devHash,
       fullName: 'Senior Developer',
-      role: 'ROLE_DEVELOPER',
+      role: UserRole.USER,
       apiKey: 'sk_live_developer_test_key_888',
       status: 'ACTIVE',
       createdBy: 'SEED',
@@ -45,7 +49,7 @@ async function main() {
           keyName: 'Primary Production Key',
           apiKey: u.apiKey,
           scopes: 'read:all,write:all',
-          rateLimitPerMinute: u.role === 'ROLE_ADMIN' ? 300 : 60,
+          rateLimitPerMinute: u.role === UserRole.ADMIN ? 300 : 60,
           isActive: true,
         },
       });
@@ -87,7 +91,7 @@ async function main() {
     },
   ];
 
-  const createdProducts: any[] = [];
+  const createdProducts: ApiProduct[] = [];
   for (const p of products) {
     const rec = await prisma.apiProduct.upsert({
       where: { code: p.code },
@@ -117,7 +121,6 @@ async function main() {
       invoiceNumber: 'INV-2026-0001',
       userId: dev.id,
       amount: 49.5,
-      s3PdfUrl: '/api/v1/invoices/INV-2026-0001/pdf',
       status: 'PENDING',
     },
   });
@@ -136,40 +139,12 @@ async function main() {
     },
   });
 
-  const existingProbes = await prisma.slaProbe.count();
-  if (existingProbes === 0) {
-    await prisma.slaProbe.createMany({
-      data: [
-        {
-          name: 'NestJS API Gateway Health',
-          targetUrl: 'http://localhost:3000/api/v1/health',
-          httpMethod: 'GET',
-          expectedStatus: 200,
-          checkIntervalSeconds: 30,
-          lastLatencyMs: 18n,
-          uptimePercentage: 99.99,
-          status: 'HEALTHY',
-        },
-        {
-          name: 'Public Status Endpoint',
-          targetUrl: 'http://localhost:3000/api/v1/public/status',
-          httpMethod: 'GET',
-          expectedStatus: 200,
-          checkIntervalSeconds: 60,
-          lastLatencyMs: 24n,
-          uptimePercentage: 99.97,
-          status: 'HEALTHY',
-        },
-      ],
-    });
-  }
-
   const existingPolicies = await prisma.endpointPolicy.count();
   if (existingPolicies === 0) {
     await prisma.endpointPolicy.createMany({
       data: [
         {
-          endpointPath: '/api/v1/payments/card/pay',
+          endpointPath: '/v1/customers/lookup',
           httpMethod: 'POST',
           rateLimitPerMin: 15,
           burstCapacity: 5,
@@ -177,7 +152,7 @@ async function main() {
           isActive: true,
         },
         {
-          endpointPath: '/api/v1/gateway/execute',
+          endpointPath: '/v1/finance/exchange-rates',
           httpMethod: 'POST',
           rateLimitPerMin: 60,
           burstCapacity: 20,

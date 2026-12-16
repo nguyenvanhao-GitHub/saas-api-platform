@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  engineType = "client"
 }
 
 datasource db {
@@ -7,19 +8,63 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  DEVELOPER
+  SUPPORT
+  VIEWER
+}
+
+enum MemberStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum FirewallRuleType {
+  ALLOW
+  DENY
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique @db.VarChar(64)
-  passwordHash String   @map("password_hash") @db.VarChar(128)
-  fullName     String   @map("full_name") @db.VarChar(100)
-  role         String   @default("ROLE_DEVELOPER") @db.VarChar(32)
-  apiKey       String?  @unique @map("api_key") @db.VarChar(64)
-  status       String   @default("ACTIVE") @db.VarChar(32)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    String?  @map("created_by") @db.VarChar(64)
-  updatedBy    String?  @map("updated_by") @db.VarChar(64)
-  isDeleted    Boolean  @default(false) @map("is_deleted")
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(64)
+  passwordHash String     @map("password_hash") @db.VarChar(128)
+  fullName     String     @map("full_name") @db.VarChar(100)
+  role         UserRole   @default(USER)
+  apiKey       String?    @unique @map("api_key") @db.VarChar(64)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?    @map("created_by") @db.VarChar(64)
+  updatedBy    String?    @map("updated_by") @db.VarChar(64)
+  isDeleted    Boolean    @default(false) @map("is_deleted")
 
   subscriptions   Subscription[]
   invoices        Invoice[]
@@ -30,8 +75,6 @@ model User {
   usageAlerts     UsageAlert[]
   organizations   Organization[]
   teamMemberships TeamMember[]
-  mockEndpoints   MockEndpoint[]
-  aiChatLogs      AiChatLog[]
   keyRotations    ApiKeyRotation[]
   supportTickets  SupportTicket[]
 
@@ -226,17 +269,17 @@ model Notification {
 }
 
 model ApiKeyRotation {
-  id               String   @id @default(uuid()) @db.Uuid
-  userId           String   @map("user_id") @db.Uuid
-  oldApiKeyMasked  String   @map("old_api_key_masked") @db.VarChar(64)
-  reason           String?  @default("User requested key rotation") @db.VarChar(255)
-  ipAddress        String?  @map("ip_address") @db.VarChar(45)
-  rotatedAt        DateTime @default(now()) @map("rotated_at") @db.Timestamptz(6)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy        String?  @map("created_by") @db.VarChar(64)
-  updatedBy        String?  @map("updated_by") @db.VarChar(64)
-  isDeleted        Boolean  @default(false) @map("is_deleted")
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  oldApiKeyMasked String   @map("old_api_key_masked") @db.VarChar(64)
+  reason          String?  @default("User requested key rotation") @db.VarChar(255)
+  ipAddress       String?  @map("ip_address") @db.VarChar(45)
+  rotatedAt       DateTime @default(now()) @map("rotated_at") @db.Timestamptz(6)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?  @map("created_by") @db.VarChar(64)
+  updatedBy       String?  @map("updated_by") @db.VarChar(64)
+  isDeleted       Boolean  @default(false) @map("is_deleted")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -304,17 +347,17 @@ model Organization {
 }
 
 model TeamMember {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  userId         String?  @map("user_id") @db.Uuid
-  invitedEmail   String   @map("invited_email") @db.VarChar(255)
-  role           String   @default("DEVELOPER") @db.VarChar(30)
-  status         String   @default("PENDING") @db.VarChar(30)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy      String?  @map("created_by") @db.VarChar(64)
-  updatedBy      String?  @map("updated_by") @db.VarChar(64)
-  isDeleted      Boolean  @default(false) @map("is_deleted")
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String?      @map("user_id") @db.Uuid
+  invitedEmail   String       @map("invited_email") @db.VarChar(255)
+  role           MemberRole   @default(DEVELOPER)
+  status         MemberStatus @default(PENDING)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?      @map("created_by") @db.VarChar(64)
+  updatedBy      String?      @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean      @default(false) @map("is_deleted")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -323,61 +366,20 @@ model TeamMember {
   @@map("team_members")
 }
 
-model MockEndpoint {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  name            String   @db.VarChar(150)
-  path            String   @db.VarChar(255)
-  httpMethod      String   @default("GET") @map("http_method") @db.VarChar(10)
-  responseStatus  Int      @default(200) @map("response_status")
-  responseBody    String   @default("{}") @map("response_body") @db.Text
-  responseHeaders String?  @default("{\"Content-Type\": \"application/json\"}") @map("response_headers") @db.Text
-  isActive        Boolean  @default(true) @map("is_active")
-  callCount       BigInt   @default(0) @map("call_count")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy       String?  @map("created_by") @db.VarChar(64)
-  updatedBy       String?  @map("updated_by") @db.VarChar(64)
-  isDeleted       Boolean  @default(false) @map("is_deleted")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, path, httpMethod], map: "uq_user_path_method")
-  @@map("mock_endpoints")
-}
-
 model IpFirewallRule {
-  id          String   @id @default(uuid()) @db.Uuid
-  ruleType    String   @default("DENY") @map("rule_type") @db.VarChar(20)
-  cidrIp      String   @map("cidr_ip") @db.VarChar(50)
-  description String?  @db.VarChar(255)
-  isActive    Boolean  @default(true) @map("is_active")
-  blockedHits BigInt   @default(0) @map("blocked_hits")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy   String?  @map("created_by") @db.VarChar(64)
-  updatedBy   String?  @map("updated_by") @db.VarChar(64)
-  isDeleted   Boolean  @default(false) @map("is_deleted")
+  id          String           @id @default(uuid()) @db.Uuid
+  ruleType    FirewallRuleType @default(DENY) @map("rule_type")
+  cidrIp      String           @map("cidr_ip") @db.VarChar(50)
+  description String?          @db.VarChar(255)
+  isActive    Boolean          @default(true) @map("is_active")
+  blockedHits BigInt           @default(0) @map("blocked_hits")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?          @map("created_by") @db.VarChar(64)
+  updatedBy   String?          @map("updated_by") @db.VarChar(64)
+  isDeleted   Boolean          @default(false) @map("is_deleted")
 
   @@map("ip_firewall_rules")
-}
-
-model AiChatLog {
-  id           String   @id @default(uuid()) @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  prompt       String   @db.Text
-  responseText String   @map("response_text") @db.Text
-  languageUsed String?  @default("JAVASCRIPT") @map("language_used") @db.VarChar(30)
-  tokensUsed   Int      @default(0) @map("tokens_used")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    String?  @map("created_by") @db.VarChar(64)
-  updatedBy    String?  @map("updated_by") @db.VarChar(64)
-  isDeleted    Boolean  @default(false) @map("is_deleted")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("ai_chat_logs")
 }
 
 model EndpointPolicy {
@@ -416,53 +418,24 @@ model RequestTrace {
   @@map("request_traces")
 }
 
-model TrafficReplayJob {
-  id                    String   @id @default(uuid()) @db.Uuid
-  name                  String   @db.VarChar(255)
-  targetEnvUrl          String   @map("target_env_url") @db.VarChar(500)
-  recordedRequestsCount Int      @default(0) @map("recorded_requests_count")
-  successCount          Int      @default(0) @map("success_count")
-  failedCount           Int      @default(0) @map("failed_count")
-  status                String   @default("PENDING") @db.VarChar(50)
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("traffic_replay_jobs")
-}
-
-model SlaProbe {
-  id                   String   @id @default(uuid()) @db.Uuid
-  name                 String   @db.VarChar(255)
-  targetUrl            String   @map("target_url") @db.VarChar(500)
-  httpMethod           String   @default("GET") @map("http_method") @db.VarChar(10)
-  expectedStatus       Int      @default(200) @map("expected_status")
-  checkIntervalSeconds Int      @default(60) @map("check_interval_seconds")
-  lastLatencyMs        BigInt   @default(0) @map("last_latency_ms")
-  uptimePercentage     Decimal  @default(99.99) @map("uptime_percentage") @db.Decimal(5, 2)
-  status               String   @default("HEALTHY") @db.VarChar(50)
-  lastCheckedAt        DateTime @default(now()) @map("last_checked_at") @db.Timestamptz(6)
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("sla_probes")
-}
-
 model SupportTicket {
-  id                  String    @id @default(uuid()) @db.Uuid
-  code                String    @unique @db.VarChar(32)
-  userId              String    @map("user_id") @db.Uuid
-  title               String    @db.VarChar(200)
-  description         String    @db.Text
-  category            String    @default("API_GATEWAY") @db.VarChar(64)
-  priority            String    @default("MEDIUM") @db.VarChar(16)
-  status              String    @default("OPEN") @db.VarChar(32)
-  assigneeEmail       String?   @map("assignee_email") @db.VarChar(64)
-  slaResponseDueAt    DateTime  @map("sla_response_due_at") @db.Timestamptz(6)
-  slaResolutionDueAt  DateTime  @map("sla_resolution_due_at") @db.Timestamptz(6)
-  firstRespondedAt    DateTime? @map("first_responded_at") @db.Timestamptz(6)
-  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz(6)
-  slaBreached         Boolean   @default(false) @map("sla_breached")
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  isDeleted           Boolean   @default(false) @map("is_deleted")
+  id                 String         @id @default(uuid()) @db.Uuid
+  code               String         @unique @db.VarChar(32)
+  userId             String         @map("user_id") @db.Uuid
+  title              String         @db.VarChar(200)
+  description        String         @db.Text
+  category           String         @default("API_GATEWAY") @db.VarChar(64)
+  priority           TicketPriority @default(MEDIUM)
+  status             TicketStatus   @default(OPEN)
+  assigneeEmail      String?        @map("assignee_email") @db.VarChar(64)
+  slaResponseDueAt   DateTime       @map("sla_response_due_at") @db.Timestamptz(6)
+  slaResolutionDueAt DateTime       @map("sla_resolution_due_at") @db.Timestamptz(6)
+  firstRespondedAt   DateTime?      @map("first_responded_at") @db.Timestamptz(6)
+  resolvedAt         DateTime?      @map("resolved_at") @db.Timestamptz(6)
+  slaBreached        Boolean        @default(false) @map("sla_breached")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted          Boolean        @default(false) @map("is_deleted")
 
   user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments SupportTicketComment[]
