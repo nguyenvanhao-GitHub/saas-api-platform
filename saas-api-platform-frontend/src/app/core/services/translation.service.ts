@@ -25,14 +25,17 @@ export class TranslationService {
       'nav.playground': 'API Playground',
       'nav.webhooks': 'Webhooks Dispatcher',
       'nav.invoices': 'Hóa Đơn & Thanh Toán',
-      'nav.docs_explorer': 'Tài Liệu API Explorer',
+      'nav.docs_explorer': 'Tài liệu developer ↗',
       'nav.profile': 'Tài Khoản',
       'nav.admin_dashboard': 'Admin Dashboard',
       'nav.admin_users': 'Quản Trị Users',
       'nav.admin_products': 'Quản Lý Gói API',
       'nav.admin_coupons': 'Quản Lý Mã Giảm Giá',
       'nav.admin_audit': 'Nhật Ký An Ninh (Audit)',
-      'status.operational': 'API Gateway: Hoạt Động Ổn Định',
+      'status.operational': 'API Gateway: Hoạt động ổn định',
+      'status.degraded': 'API Gateway: Một số dịch vụ suy giảm',
+      'status.outage': 'API Gateway: Đang có sự cố',
+      'status.unknown': 'API Gateway: Đang kiểm tra…',
       'btn.docs': 'Tài Liệu API Swagger',
       'btn.logout': 'Đăng xuất',
       'btn.refresh': 'Làm Mới Số Liệu',
@@ -113,8 +116,7 @@ export class TranslationService {
 
       // Invoices & Payment
       'inv.title': 'Hóa Đơn & Lịch Sử Thanh Toán',
-      'inv.subtitle':
-        'Tra cứu hóa đơn dịch vụ API, thanh toán trực tuyến và tải PDF lưu trữ AWS S3',
+      'inv.subtitle': 'Tra cứu hóa đơn, thanh toán bằng VietQR và tải hóa đơn PDF',
       'inv.auto_btn': '⚡ Tự Động Kết Toán Hóa Đơn Ngay',
       'inv.th_number': 'Mã Hóa Đơn',
       'inv.th_date': 'Ngày Tạo',
@@ -132,7 +134,7 @@ export class TranslationService {
       'inv.bank_holder': 'Chủ tài khoản:',
       'inv.bank_amount': 'Số tiền thanh toán:',
       'inv.bank_memo': 'Nội dung chuyển khoản (Bắt buộc):',
-      'inv.bank_confirmed_btn': '✅ Tôi Đã Chuyển Khoản Thành Công',
+      'inv.bank_confirmed_btn': 'Giả lập ngân hàng xác nhận (sandbox)',
       'inv.card_title': 'Thanh Toán Thẻ Quốc Tế',
       'inv.card_sub': 'Hỗ trợ Visa, Mastercard, AMEX qua Stripe Gateway',
       'inv.card_number': 'Số Thẻ (Card Number)',
@@ -162,7 +164,7 @@ export class TranslationService {
 
       // Profile
       'profile.title': 'Hồ Sơ & Bảo Mật Tài Khoản',
-      'profile.subtitle': 'Cập nhật thông tin cá nhân, xoay vòng API Key và thay đổi mật khẩu',
+      'profile.subtitle': 'Cập nhật thông tin cá nhân và đổi mật khẩu',
       'profile.info_title': 'Thông Tin Tài Khoản',
       'profile.pass_title': 'Đổi Mật Khẩu',
       'profile.current_pass': 'Mật Khẩu Hiện Tại',
@@ -251,6 +253,22 @@ export class TranslationService {
       'wh.no_logs': 'Chưa có bản ghi gửi webhook nào.',
 
       // System Status Page
+      'status_page.all_operational_desc':
+        'Kết quả kiểm tra thật tới cơ sở dữ liệu, Redis, MongoDB và gateway',
+      'status_page.avg_latency': 'Độ trễ kiểm tra trung bình',
+      'status_page.global_edge': 'Thời gian các health check phản hồi',
+      'status_page.active_services': 'Dịch vụ hoạt động',
+      'status_page.fully_monitored': 'Trên tổng số dịch vụ được kiểm tra',
+      'status_page.service_status_breakdown': 'Trạng thái từng dịch vụ',
+      'status_page.powered_by': 'Dữ liệu từ GET /api/v1/public/status',
+      'status_page.auto_refreshed': 'Tự động cập nhật mỗi 30 giây',
+      'profile.status': 'Trạng thái',
+      'profile.active_status': 'Đang hoạt động',
+      'profile.joined_date': 'Ngày tham gia',
+      'profile.registered_email': 'Email đăng ký',
+      'profile.full_name': 'Họ và tên',
+      'profile.confirm_pass': 'Nhập lại mật khẩu mới',
+      'profile.change_pass_btn': 'Đổi mật khẩu',
       'status_page.title': 'Trạng Thái Hệ Thống SaaS',
       'status_page.subtitle':
         'Trạng thái thời gian thực của API Gateway và các thành phần phụ thuộc',
@@ -278,8 +296,7 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Cảnh Báo Hạn Mức Tự Động (Usage Alerts & Quotas)',
-      'alerts.subtitle':
-        'Thiết lập cảnh báo lưu lượng tự động gửi qua In-App, Email, Slack và Discord',
+      'alerts.subtitle': 'Đặt ngưỡng cảnh báo hạn mức; cảnh báo hiển thị trong ứng dụng',
       'alerts.create_btn': '+ Thiết Lập Cảnh Báo',
       'alerts.field_threshold': 'Ngưỡng Kích Hoạt Cảnh Báo (% Quota)',
       'alerts.field_channel': 'Kênh Gửi Thông Báo',
@@ -343,8 +360,7 @@ export class TranslationService {
       'sdk.download_zip': 'Tải Gói SDK ZIP',
 
       'tracing.title': 'Distributed Request Tracing',
-      'tracing.subtitle':
-        'Theo dõi và đo lường độ trễ chi tiết qua từng middleware và microservice bằng biểu đồ thác nước Waterfall',
+      'tracing.subtitle': 'Thời gian của từng request qua gateway, chia theo các bước xử lý',
       'tracing.recent_traces': 'Danh Sách Traces Gần Đây',
       'tracing.select_trace_prompt':
         'Chọn một trace trong danh sách để xem chi tiết biểu đồ độ trễ thác nước',
@@ -417,7 +433,7 @@ export class TranslationService {
       'nav.playground': 'API Playground',
       'nav.webhooks': 'Webhooks Dispatcher',
       'nav.invoices': 'Billing & Invoices',
-      'nav.docs_explorer': 'API Docs Explorer',
+      'nav.docs_explorer': 'Developer docs ↗',
       'nav.profile': 'Account',
       'nav.admin_dashboard': 'Admin Dashboard',
       'nav.admin_users': 'User Management',
@@ -425,6 +441,9 @@ export class TranslationService {
       'nav.admin_coupons': 'Promo Codes & Coupons',
       'nav.admin_audit': 'Security Audit Logs',
       'status.operational': 'API Gateway: Operational',
+      'status.degraded': 'API Gateway: Degraded performance',
+      'status.outage': 'API Gateway: Major outage',
+      'status.unknown': 'API Gateway: Checking…',
       'btn.docs': 'Swagger OpenAPI Docs',
       'btn.logout': 'Logout',
       'btn.refresh': 'Refresh Data',
@@ -507,8 +526,7 @@ export class TranslationService {
 
       // Invoices & Payment
       'inv.title': 'Invoices & Billing History',
-      'inv.subtitle':
-        'Inspect API service invoices, online payment settlements, and AWS S3 PDF downloads',
+      'inv.subtitle': 'Look up invoices, pay with VietQR and download PDF invoices',
       'inv.auto_btn': '⚡ Settle Monthly Usage Now',
       'inv.th_number': 'Invoice #',
       'inv.th_date': 'Issue Date',
@@ -526,7 +544,7 @@ export class TranslationService {
       'inv.bank_holder': 'Account Holder:',
       'inv.bank_amount': 'Amount to Pay:',
       'inv.bank_memo': 'Transfer Memo (Required):',
-      'inv.bank_confirmed_btn': '✅ I Have Completed The Transfer',
+      'inv.bank_confirmed_btn': 'Simulate bank confirmation (sandbox)',
       'inv.card_title': 'International Credit Card Payment',
       'inv.card_sub': 'Supports Visa, Mastercard, AMEX via Stripe Gateway',
       'inv.card_number': 'Card Number',
@@ -555,7 +573,7 @@ export class TranslationService {
 
       // Profile
       'profile.title': 'Profile & Security',
-      'profile.subtitle': 'Manage personal credentials, rotate API keys, and update passwords',
+      'profile.subtitle': 'Update your details and change your password',
       'profile.info_title': 'Account Information',
       'profile.pass_title': 'Change Password',
       'profile.current_pass': 'Current Password',
@@ -644,6 +662,22 @@ export class TranslationService {
       'wh.no_logs': 'No delivery logs recorded for this endpoint.',
 
       // System Status Page
+      'status_page.all_operational_desc':
+        'Live checks against the database, Redis, MongoDB and the gateway',
+      'status_page.avg_latency': 'Average check latency',
+      'status_page.global_edge': 'Time the health checks took to answer',
+      'status_page.active_services': 'Services operational',
+      'status_page.fully_monitored': 'Out of all checked services',
+      'status_page.service_status_breakdown': 'Status by service',
+      'status_page.powered_by': 'Data from GET /api/v1/public/status',
+      'status_page.auto_refreshed': 'Refreshes every 30 seconds',
+      'profile.status': 'Status',
+      'profile.active_status': 'Active',
+      'profile.joined_date': 'Joined',
+      'profile.registered_email': 'Registered email',
+      'profile.full_name': 'Full name',
+      'profile.confirm_pass': 'Confirm new password',
+      'profile.change_pass_btn': 'Change password',
       'status_page.title': 'SaaS System Status',
       'status_page.subtitle': 'Live status of the API gateway and its dependencies',
       'status_page.all_operational': 'All Systems Operational',
@@ -670,8 +704,7 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Automated Usage Alerts & Budget Quotas',
-      'alerts.subtitle':
-        'Configure usage thresholds and dispatch automated notifications via In-App, Email, Slack, and Discord',
+      'alerts.subtitle': 'Set usage thresholds; alerts are shown in the app',
       'alerts.create_btn': '+ New Alert Rule',
       'alerts.field_threshold': 'Alert Trigger Threshold (% Quota)',
       'alerts.field_channel': 'Notification Channel',
@@ -734,8 +767,7 @@ export class TranslationService {
       'sdk.download_zip': 'Download SDK ZIP',
 
       'tracing.title': 'Distributed Request Tracing',
-      'tracing.subtitle':
-        'Trace and measure latency breakdown across middlewares and microservices with interactive Waterfall graphs',
+      'tracing.subtitle': 'Time spent by each gateway request, split by processing stage',
       'tracing.recent_traces': 'Recent Request Traces',
       'tracing.select_trace_prompt':
         'Select a trace from the left panel to inspect latency breakdown waterfall',

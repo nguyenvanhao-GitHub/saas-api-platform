@@ -1,4 +1,6 @@
-import { Component, computed, OnInit, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { StatusService } from '../../../core/services/status.service';
@@ -171,6 +173,7 @@ import { PublicStatusData } from '../../../core/models';
 export class PublicStatusComponent implements OnInit {
   private statusService = inject(StatusService);
   public i18n = inject(TranslationService);
+  private destroyRef = inject(DestroyRef);
 
   public statusData = signal<PublicStatusData | null>(null);
   public isOperational = computed(
@@ -198,8 +201,12 @@ export class PublicStatusComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.statusService.getPublicStatus().subscribe({
-      next: (res) => this.statusData.set(res.data),
-    });
+    // The footer promises a 30-second refresh, so poll for real.
+    timer(0, 30_000)
+      .pipe(
+        switchMap(() => this.statusService.getPublicStatus()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({ next: (res) => this.statusData.set(res.data) });
   }
 }

@@ -122,13 +122,6 @@ export const routes: Routes = [
           import('./pages/developer/tracing/tracing.component').then((m) => m.TracingComponent),
       },
       {
-        path: 'docs-explorer',
-        loadComponent: () =>
-          import('./pages/docs-explorer/docs-explorer.component').then(
-            (m) => m.DocsExplorerComponent,
-          ),
-      },
-      {
         path: 'support-tickets',
         loadComponent: () =>
           import('./pages/developer/support-tickets/support-tickets.component').then(
