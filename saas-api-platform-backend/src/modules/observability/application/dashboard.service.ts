@@ -1,16 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { RedisService } from '../../../shared/redis/redis.service';
 
 const PUBLIC_USER_FIELDS = { id: true, email: true, fullName: true } as const;
 
 @Injectable()
 export class DashboardService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async admin() {
     const [totalUsers, activeSubs, totalProducts, revenue] = await Promise.all([
@@ -46,36 +42,36 @@ export class DashboardService {
   }
 
   async developer(current: AuthUser) {
-    const [user, activeSubscriptions, recentInvoices] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: current.userId }, select: { apiKey: true } }),
-      this.prisma.subscription.findMany({
-        where: { userId: current.userId, status: 'ACTIVE', isDeleted: false },
-        include: { product: true, user: { select: PUBLIC_USER_FIELDS } },
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.invoice.findMany({
-        where: { userId: current.userId, isDeleted: false },
-        include: { user: { select: PUBLIC_USER_FIELDS } },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
-    ]);
-
-    const currentMinute = Math.floor(Date.now() / 60000);
-    const [minuteCount, totalCount] = await Promise.all([
-      this.redis.get(`ratelimit:${current.userId}:${currentMinute}`),
-      this.redis.get(`telemetry:total:${current.userId}`),
-    ]);
-    const subscriptionTotal = activeSubscriptions.reduce(
-      (sum, sub) => sum + Number(sub.totalRequestsUsed),
-      0,
-    );
+    const since = new Date(Date.now() - 30 * 24 * 3600_000);
+    const minuteAgo = new Date(Date.now() - 60_000);
+    const [activeSubscriptions, recentInvoices, monthRequests, lastMinute, activeKeys] =
+      await Promise.all([
+        this.prisma.subscription.findMany({
+          where: { userId: current.userId, status: 'ACTIVE', isDeleted: false },
+          include: { product: true, user: { select: PUBLIC_USER_FIELDS } },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.invoice.findMany({
+          where: { userId: current.userId, isDeleted: false },
+          include: { user: { select: PUBLIC_USER_FIELDS } },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        }),
+        this.prisma.requestTrace.count({
+          where: { organizationId: current.orgId, timestamp: { gte: since } },
+        }),
+        this.prisma.requestTrace.count({
+          where: { organizationId: current.orgId, timestamp: { gte: minuteAgo } },
+        }),
+        this.prisma.apiKey.count({
+          where: { organizationId: current.orgId, isDeleted: false, isActive: true },
+        }),
+      ]);
 
     return {
-      apiKey: user?.apiKey ?? '',
-      totalRequestsUsed: Math.max(Number(totalCount ?? 0), subscriptionTotal),
-      requestsThisMinute: Number(minuteCount ?? 0),
-      rateLimitPerMinute: 60,
+      activeApiKeys: activeKeys,
+      totalRequestsUsed: monthRequests,
+      requestsThisMinute: lastMinute,
       totalSpent: recentInvoices
         .filter((invoice) => invoice.status === 'PAID')
         .reduce((sum, invoice) => sum + Number(invoice.amount), 0),

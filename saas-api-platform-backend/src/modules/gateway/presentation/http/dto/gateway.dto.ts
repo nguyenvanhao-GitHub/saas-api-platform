@@ -1,15 +1,19 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { FirewallRuleType } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
   IsInt,
-  IsNotEmpty,
   IsOptional,
   IsString,
+  IsUrl,
+  IsUUID,
+  Length,
   Matches,
   Max,
   MaxLength,
@@ -17,49 +21,108 @@ import {
 } from 'class-validator';
 
 const CIDR_V4 = /^(\d{1,3}\.){3}\d{1,3}(\/(3[0-2]|[12]?\d))?$/;
-const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const HTTP_METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-export class ExecuteQueryDto {
-  @ApiPropertyOptional({ example: '/v1/finance/exchange-rates', default: '/v1/data/query' })
+// ---- Upstream APIs -----------------------------------------------------------
+
+export class CreateUpstreamApiDto {
+  @ApiProperty({ example: 'fx-rates', description: 'URL segment: /gw/{org}/{slug}/...' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @Matches(SLUG, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
+  @Length(2, 64)
+  slug!: string;
+
+  @ApiProperty({ example: 'Tỷ giá ngoại tệ' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 120)
+  name!: string;
+
+  @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(255)
-  @Matches(/^\/[A-Za-z0-9/_.-]*$/)
-  endpoint: string = '/v1/data/query';
+  @MaxLength(2000)
+  description?: string;
+
+  @ApiProperty({ example: 'https://api.example.com/v1' })
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  @MaxLength(500)
+  baseUrl!: string;
+
+  @ApiPropertyOptional({ default: 5000, minimum: 100, maximum: 30000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(100)
+  @Max(30_000)
+  timeoutMs: number = 5000;
+
+  @ApiPropertyOptional({
+    default: 0,
+    description: 'Cache successful GET responses (seconds, 0 = off)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(86_400)
+  cacheTtlSeconds: number = 0;
+
+  @ApiPropertyOptional({ default: 600 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  rateLimitPerMinute: number = 600;
 }
+
+export class UpdateUpstreamApiDto extends PartialType(CreateUpstreamApiDto) {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+// ---- API keys ------------------------------------------------------------------
 
 export class CreateApiKeyDto {
   @ApiProperty({ example: 'Production backend' })
+  @Transform(trim)
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+  @Length(1, 100)
   keyName!: string;
 
-  @ApiPropertyOptional({ example: 'read:all,write:all' })
+  @ApiPropertyOptional({ type: [String], example: ['fx-rates'], description: 'Empty = every API' })
   @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  scopes?: string;
+  @IsArray()
+  @ArrayMaxSize(50)
+  @Matches(SLUG, { each: true })
+  allowedApis: string[] = [];
 
-  @ApiPropertyOptional({ example: '203.0.113.0/24' })
+  @ApiPropertyOptional({ example: '203.0.113.0/24, 198.51.100.7' })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
   ipWhitelist?: string;
 
-  @ApiPropertyOptional({ default: 60, minimum: 1, maximum: 10000 })
+  @ApiPropertyOptional({ default: 60, minimum: 1, maximum: 100000 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(10000)
-  rateLimitPerMinute?: number;
+  @Max(100_000)
+  rateLimitPerMinute: number = 60;
 
   @ApiPropertyOptional({ example: '2027-12-31T00:00:00.000Z' })
   @IsOptional()
   @IsDateString()
   expiresAt?: string;
 }
+
+// ---- Firewall ------------------------------------------------------------------
 
 export class CreateFirewallRuleDto {
   @ApiProperty({ enum: FirewallRuleType })
@@ -68,7 +131,7 @@ export class CreateFirewallRuleDto {
   ruleType!: FirewallRuleType;
 
   @ApiProperty({ example: '203.0.113.0/24' })
-  @IsString()
+  @Transform(trim)
   @Matches(CIDR_V4, { message: 'cidrIp phải là địa chỉ IPv4 hoặc dải CIDR hợp lệ' })
   cidrIp!: string;
 
@@ -79,49 +142,40 @@ export class CreateFirewallRuleDto {
   description?: string;
 }
 
+// ---- Endpoint policies ---------------------------------------------------------------
+
 export class CreateEndpointPolicyDto {
-  @ApiProperty({ example: '/v1/finance/exchange-rates' })
-  @IsString()
-  @Matches(/^\/[A-Za-z0-9/_.:*-]*$/)
+  @ApiProperty()
+  @IsUUID()
+  upstreamApiId!: string;
+
+  @ApiProperty({ example: '/customers/*', description: '`*` = one segment, `**` = the rest' })
+  @Matches(/^\/[A-Za-z0-9/_.*-]*$/)
   @MaxLength(255)
   endpointPath!: string;
 
-  @ApiPropertyOptional({ enum: HTTP_METHODS, default: 'GET' })
+  @ApiPropertyOptional({ enum: HTTP_METHODS, default: '*' })
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.toUpperCase() : value))
   @IsIn(HTTP_METHODS)
-  httpMethod: string = 'GET';
+  httpMethod: string = '*';
 
-  @ApiPropertyOptional({ default: 60 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100000)
-  rateLimitPerMin: number = 60;
-
-  @ApiPropertyOptional({ default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100000)
-  burstCapacity: number = 10;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  jsonSchemaValidation?: string;
-
-  @ApiPropertyOptional({ default: false })
+  @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
-  isPiiMaskingEnabled: boolean = false;
+  isPiiMaskingEnabled: boolean = true;
+}
+
+export class ListPoliciesQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  upstreamApiId?: string;
 }
 
 export class MaskPreviewDto {
   @ApiProperty({ example: '{"email":"nguyenvana@gmail.com","phone":"0988123456"}' })
   @IsString()
-  @MaxLength(20000)
+  @MaxLength(20_000)
   payload!: string;
 }

@@ -2,22 +2,24 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthService } from './application/auth.service';
-import { TeamsService } from './application/teams.service';
+import { OrganizationsService } from './application/organizations.service';
 import { UsersService } from './application/users.service';
+import { RefreshTokenStore } from './infrastructure/refresh-token.store';
 import { AuthController } from './presentation/http/auth.controller';
-import { TeamsController } from './presentation/http/teams.controller';
+import {
+  OrganizationsController,
+  TeamsController,
+} from './presentation/http/organizations.controller';
 import { UsersController } from './presentation/http/users.controller';
 
 @Module({
   imports: [
     JwtModule.registerAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.getOrThrow<string>('JWT_SECRET'),
-      }),
+      useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET') }),
     }),
   ],
-  controllers: [AuthController, UsersController, TeamsController],
-  providers: [AuthService, UsersService, TeamsService],
+  controllers: [AuthController, UsersController, OrganizationsController, TeamsController],
+  providers: [AuthService, UsersService, OrganizationsService, RefreshTokenStore],
 })
 export class IdentityModule {}

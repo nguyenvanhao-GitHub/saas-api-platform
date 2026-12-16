@@ -7,21 +7,19 @@ describe('TelemetryMongoService (aggregation pipeline)', () => {
     const service = new TelemetryMongoService(new ConfigService());
 
     await service.recordEvent({
-      userId: 'u1',
-      userEmail: 'dev@saas-platform.com',
+      organizationId: 'org-1',
       endpoint: '/api/v1/business/tax-lookup',
       statusCode: 200,
       latencyMs: 20,
     });
     await service.recordEvent({
-      userId: 'u1',
-      userEmail: 'dev@saas-platform.com',
+      organizationId: 'org-1',
       endpoint: '/api/v1/business/tax-lookup',
       statusCode: 429,
       latencyMs: 10,
     });
 
-    const summary = await service.getAggregationSummary();
+    const summary = await service.getAggregationSummary('org-1');
     expect(summary.byEndpoint).toHaveLength(1);
     expect(summary.byEndpoint[0]).toEqual({
       endpoint: '/api/v1/business/tax-lookup',

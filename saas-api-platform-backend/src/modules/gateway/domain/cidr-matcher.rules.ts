@@ -41,15 +41,23 @@ export class CidrMatcherRules {
     return (ipInt & mask) === (netInt & mask);
   }
 
+  /**
+   * DENY rules win. If at least one ALLOW rule exists the list becomes an
+   * allow-list: an IP that matches no ALLOW rule is rejected too.
+   */
   static evaluate(
     clientIp: string,
     rules: FirewallRuleSpec[],
-  ): { allowed: boolean; matchedRuleId?: string } {
+  ): { allowed: boolean; matchedRuleId?: string; reason?: 'DENIED' | 'NOT_ALLOWLISTED' } {
     const active = rules.filter((r) => r.isActive);
-    for (const rule of active) {
-      if (rule.ruleType === 'DENY' && this.matchesCidr(clientIp, rule.cidrIp)) {
-        return { allowed: false, matchedRuleId: rule.id };
-      }
+    const denied = active.find(
+      (r) => r.ruleType === 'DENY' && this.matchesCidr(clientIp, r.cidrIp),
+    );
+    if (denied) return { allowed: false, matchedRuleId: denied.id, reason: 'DENIED' };
+
+    const allowRules = active.filter((r) => r.ruleType === 'ALLOW');
+    if (allowRules.length > 0 && !allowRules.some((r) => this.matchesCidr(clientIp, r.cidrIp))) {
+      return { allowed: false, reason: 'NOT_ALLOWLISTED' };
     }
     return { allowed: true };
   }

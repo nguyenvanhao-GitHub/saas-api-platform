@@ -1,0 +1,232 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import { AuthUser } from '../../../../shared/auth/auth-user';
+import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
+import { ok } from '../../../../shared/http/api-response';
+import { maskPiiData } from '../../../../shared/utils/crypto.util';
+import { ApiKeysService } from '../../application/api-keys.service';
+import { GatewayPoliciesService } from '../../application/gateway-policies.service';
+import { UpstreamApisService } from '../../application/upstream-apis.service';
+import { UsageService } from '../../application/usage.service';
+import {
+  CreateApiKeyDto,
+  CreateEndpointPolicyDto,
+  CreateFirewallRuleDto,
+  CreateUpstreamApiDto,
+  ListPoliciesQuery,
+  MaskPreviewDto,
+  UpdateUpstreamApiDto,
+} from './dto/gateway.dto';
+
+@ApiTags('Gateway: upstream APIs')
+@ApiBearerAuth()
+@Controller('upstream-apis')
+export class UpstreamApisController {
+  constructor(private readonly apis: UpstreamApisService) {}
+
+  @Get()
+  @RequirePermission('upstream:read')
+  async list(@CurrentUser() user: AuthUser) {
+    return ok(await this.apis.list(user));
+  }
+
+  @Get(':id')
+  @RequirePermission('upstream:read')
+  async get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.apis.get(user, id));
+  }
+
+  @Post()
+  @RequirePermission('upstream:write')
+  @ApiOperation({ summary: 'Register an upstream API. Private / internal addresses are refused.' })
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateUpstreamApiDto) {
+    return ok(await this.apis.create(user, dto), 'Đã thêm API upstream');
+  }
+
+  @Patch(':id')
+  @RequirePermission('upstream:write')
+  async update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUpstreamApiDto,
+  ) {
+    return ok(await this.apis.update(user, id, dto), 'Đã cập nhật API upstream');
+  }
+
+  @Delete(':id')
+  @RequirePermission('upstream:write')
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.apis.remove(user, id);
+    return ok(null, 'Đã xóa API upstream');
+  }
+}
+
+@ApiTags('Gateway: API keys')
+@ApiBearerAuth()
+@Controller('api-keys')
+export class ApiKeysController {
+  constructor(private readonly keys: ApiKeysService) {}
+
+  @Get()
+  @RequirePermission('apikey:read')
+  async list(@CurrentUser() user: AuthUser) {
+    return ok(await this.keys.list(user));
+  }
+
+  @Post()
+  @RequirePermission('apikey:write')
+  @ApiOperation({ summary: 'Create a key. The full key is returned once and never stored.' })
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateApiKeyDto) {
+    return ok(await this.keys.create(user, dto), 'Đã tạo API key, hãy lưu lại ngay');
+  }
+
+  @Patch(':id/toggle')
+  @RequirePermission('apikey:write')
+  async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.keys.toggle(user, id));
+  }
+
+  @Delete(':id')
+  @RequirePermission('apikey:write')
+  async revoke(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.keys.revoke(user, id);
+    return ok(null, 'Đã thu hồi API key');
+  }
+}
+
+@ApiTags('Gateway: firewall')
+@ApiBearerAuth()
+@Controller('firewall')
+export class FirewallController {
+  constructor(private readonly policies: GatewayPoliciesService) {}
+
+  @Get()
+  @RequirePermission('firewall:read')
+  async list(@CurrentUser() user: AuthUser) {
+    return ok(await this.policies.listFirewallRules({ organizationId: user.orgId }));
+  }
+
+  @Post()
+  @RequirePermission('firewall:write')
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateFirewallRuleDto) {
+    return ok(
+      await this.policies.createFirewallRule(user, { organizationId: user.orgId }, dto),
+      'Đã thêm quy tắc tường lửa',
+    );
+  }
+
+  @Patch(':id/toggle')
+  @RequirePermission('firewall:write')
+  async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.policies.toggleFirewallRule(user, { organizationId: user.orgId }, id));
+  }
+
+  @Delete(':id')
+  @RequirePermission('firewall:write')
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.policies.deleteFirewallRule(user, { organizationId: user.orgId }, id);
+    return ok(null, 'Đã xóa quy tắc tường lửa');
+  }
+}
+
+/** Rules that apply to every organization. Platform admins only. */
+@ApiTags('Platform admin')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('platform/firewall')
+export class PlatformFirewallController {
+  private readonly scope = { organizationId: null };
+
+  constructor(private readonly policies: GatewayPoliciesService) {}
+
+  @Get()
+  async list() {
+    return ok(await this.policies.listFirewallRules(this.scope));
+  }
+
+  @Post()
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateFirewallRuleDto) {
+    return ok(
+      await this.policies.createFirewallRule(user, this.scope, dto),
+      'Đã thêm quy tắc toàn hệ thống',
+    );
+  }
+
+  @Patch(':id/toggle')
+  async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.policies.toggleFirewallRule(user, this.scope, id));
+  }
+
+  @Delete(':id')
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.policies.deleteFirewallRule(user, this.scope, id);
+    return ok(null, 'Đã xóa quy tắc tường lửa');
+  }
+}
+
+@ApiTags('Gateway: endpoint policies')
+@ApiBearerAuth()
+@Controller('endpoint-policies')
+export class EndpointPoliciesController {
+  constructor(private readonly policies: GatewayPoliciesService) {}
+
+  @Get()
+  @RequirePermission('upstream:read')
+  async list(@CurrentUser() user: AuthUser, @Query() query: ListPoliciesQuery) {
+    return ok(await this.policies.listPolicies(user, query.upstreamApiId));
+  }
+
+  @Post()
+  @RequirePermission('upstream:write')
+  @ApiOperation({ summary: 'Mask personal data (email, phone, card numbers) on matching paths' })
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateEndpointPolicyDto) {
+    return ok(await this.policies.createPolicy(user, dto));
+  }
+
+  @Patch(':id/toggle')
+  @RequirePermission('upstream:write')
+  async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.policies.togglePolicy(user, id));
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('upstream:write')
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.policies.deletePolicy(user, id);
+  }
+
+  @Post('mask-preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Preview the PII masking applied by a policy' })
+  maskPreview(@Body() dto: MaskPreviewDto) {
+    return ok({ raw: dto.payload, masked: maskPiiData(dto.payload) });
+  }
+}
+
+@ApiTags('Gateway: usage')
+@ApiBearerAuth()
+@Controller('usage')
+export class UsageController {
+  constructor(private readonly usage: UsageService) {}
+
+  @Get('summary')
+  @RequirePermission('usage:read')
+  @ApiOperation({ summary: 'Traffic of the active organization over the last 24 hours' })
+  async summary(@CurrentUser() user: AuthUser) {
+    return ok(await this.usage.summary(user));
+  }
+}

@@ -1,7 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
-import { Request } from 'express';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
@@ -33,16 +32,6 @@ export class UsersController {
   async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     await this.users.changePassword(user, dto);
     return ok(null, 'Đổi mật khẩu thành công');
-  }
-
-  @Post('regenerate-api-key')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rotate the primary API key' })
-  async rotateApiKey(@CurrentUser() user: AuthUser, @Req() req: Request) {
-    return ok(
-      await this.users.rotatePrimaryApiKey(user, req.ip ?? 'unknown'),
-      'Đã xoay vòng API key mới',
-    );
   }
 
   @Get()

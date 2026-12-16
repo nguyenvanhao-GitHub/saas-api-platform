@@ -28,7 +28,7 @@ interface EndpointRow {
 export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async overview(windowHours = 24) {
+  async overview(organizationId: string, windowHours = 24) {
     const since = new Date(Date.now() - windowHours * 3600_000);
 
     const [hourly, endpoints] = await Promise.all([
@@ -41,13 +41,13 @@ export class AnalyticsService {
                count(*) FILTER (WHERE http_status = 429)               AS rate_limited,
                avg(duration_ms)::float                                 AS avg_latency
         FROM request_traces
-        WHERE "timestamp" >= ${since}
+        WHERE organization_id = ${organizationId}::uuid AND "timestamp" >= ${since}
         GROUP BY 1
         ORDER BY 1`),
       this.prisma.$queryRaw<EndpointRow[]>(Prisma.sql`
         SELECT endpoint, http_method, count(*) AS calls, avg(duration_ms)::float AS avg_latency
         FROM request_traces
-        WHERE "timestamp" >= ${since}
+        WHERE organization_id = ${organizationId}::uuid AND "timestamp" >= ${since}
         GROUP BY endpoint, http_method
         ORDER BY calls DESC
         LIMIT 5`),
@@ -80,17 +80,21 @@ export class AnalyticsService {
         callCount: Number(row.calls),
         percentage: total > 0 ? Number(((Number(row.calls) / total) * 100).toFixed(1)) : 0,
         avgLatencyMs: Math.round(row.avg_latency ?? 0),
-        category: (row.endpoint.split('/').filter(Boolean)[1] ?? 'general').toUpperCase(),
+        category: (row.endpoint.split('/').filter(Boolean)[0] ?? 'general').toUpperCase(),
       })),
     };
   }
 
-  recentTraces(limit = 50) {
-    return this.prisma.requestTrace.findMany({ orderBy: { timestamp: 'desc' }, take: limit });
+  recentTraces(organizationId: string, limit = 50) {
+    return this.prisma.requestTrace.findMany({
+      where: { organizationId },
+      orderBy: { timestamp: 'desc' },
+      take: limit,
+    });
   }
 
-  async waterfall(traceId: string) {
-    const trace = await this.prisma.requestTrace.findFirst({ where: { traceId } });
+  async waterfall(organizationId: string, traceId: string) {
+    const trace = await this.prisma.requestTrace.findFirst({ where: { traceId, organizationId } });
     if (!trace) return null;
 
     const total = Math.max(1, Number(trace.durationMs));

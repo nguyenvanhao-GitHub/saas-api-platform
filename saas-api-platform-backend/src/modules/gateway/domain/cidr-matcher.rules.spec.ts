@@ -16,9 +16,24 @@ describe('CidrMatcherRules (Domain)', () => {
     expect(CidrMatcherRules.evaluate('203.0.113.88', rules)).toEqual({
       allowed: false,
       matchedRuleId: 'r1',
+      reason: 'DENIED',
     });
     expect(CidrMatcherRules.evaluate('127.0.0.1', rules)).toEqual({
       allowed: true,
     });
+  });
+
+  it('switches to allow-list mode as soon as one ALLOW rule exists', () => {
+    const rules = [
+      { id: 'office', ruleType: 'ALLOW', cidrIp: '198.51.100.0/24', isActive: true },
+      { id: 'bad-host', ruleType: 'DENY', cidrIp: '198.51.100.66/32', isActive: true },
+    ];
+    expect(CidrMatcherRules.evaluate('198.51.100.10', rules)).toEqual({ allowed: true });
+    expect(CidrMatcherRules.evaluate('8.8.8.8', rules)).toEqual({
+      allowed: false,
+      reason: 'NOT_ALLOWLISTED',
+    });
+    // DENY beats ALLOW for the same address.
+    expect(CidrMatcherRules.evaluate('198.51.100.66', rules).allowed).toBe(false);
   });
 });

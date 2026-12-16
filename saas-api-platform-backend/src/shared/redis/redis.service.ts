@@ -1,6 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
 import Redis from 'ioredis';
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 interface MemoryEntry {
   value: string;
@@ -148,12 +151,21 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return (await client.ping().catch(() => '')) === 'PONG';
   }
 
-  async blacklistToken(token: string, ttlSeconds = 86400): Promise<void> {
-    await this.set(`jwt:blacklist:${token}`, '1', ttlSeconds);
+  async del(...keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    if (this.client && this.ready) {
+      await this.client.del(...keys);
+      return;
+    }
+    for (const key of keys) this.memory.delete(key);
+  }
+
+  /** Keys are a hash of the token, so no usable credential ever sits in Redis. */
+  async blacklistToken(token: string, ttlSeconds = 900): Promise<void> {
+    await this.set(`jwt:blacklist:${sha256(token)}`, '1', ttlSeconds);
   }
 
   async isTokenBlacklisted(token: string): Promise<boolean> {
-    const val = await this.get(`jwt:blacklist:${token}`);
-    return val === '1';
+    return (await this.get(`jwt:blacklist:${sha256(token)}`)) === '1';
   }
 }

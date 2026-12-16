@@ -36,16 +36,25 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:-local-compose-secret-change-me-local-compose}
-      JWT_TTL_SECONDS: 86400
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-compose-payment-secret}
       PAYMENTS_SANDBOX: "true"
       NODE_ENV: development
+      JWT_ACCESS_TTL_SECONDS: 900
+      # Docker-internal hostnames the gateway may call although they resolve to private IPs.
+      OUTBOUND_ALLOW_PRIVATE_HOSTS: sample-upstream
+      SAMPLE_UPSTREAM_URL: http://sample-upstream:4000
     ports:
       - "3000:3000"
     depends_on:
       - postgres
       - mongo
       - redis
+      - sample-upstream
+
+  # Demo upstream behind the gateway (services/sample-upstream, plain Express).
+  sample-upstream:
+    build: ./services/sample-upstream
+    restart: unless-stopped
 
   frontend:
     build: ./saas-api-platform-frontend

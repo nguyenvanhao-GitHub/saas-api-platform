@@ -15,7 +15,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { AuthUser } from '../../../../shared/auth/auth-user';
-import { CurrentUser, Roles } from '../../../../shared/auth/decorators';
+import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import {
@@ -31,6 +31,7 @@ import { CreateUsageAlertDto, DetectAnomaliesDto } from './dto/observability.dto
 
 @ApiTags('Analytics')
 @ApiBearerAuth()
+@RequirePermission('usage:read')
 @Controller('analytics')
 export class AnalyticsController {
   constructor(
@@ -40,14 +41,14 @@ export class AnalyticsController {
 
   @Get('overview')
   @ApiOperation({ summary: 'Traffic overview for the last 24 hours (SQL aggregation)' })
-  async overview() {
-    return ok(await this.analytics.overview());
+  async overview(@CurrentUser() user: AuthUser) {
+    return ok(await this.analytics.overview(user.orgId));
   }
 
   @Get('mongo-summary')
   @ApiOperation({ summary: 'Per-endpoint statistics from the MongoDB aggregation pipeline' })
-  async mongoSummary() {
-    return ok(await this.telemetry.getAggregationSummary());
+  async mongoSummary(@CurrentUser() user: AuthUser) {
+    return ok(await this.telemetry.getAggregationSummary(user.orgId));
   }
 
   @Post('anomalies/detect')
@@ -60,18 +61,19 @@ export class AnalyticsController {
 
 @ApiTags('Distributed Tracing')
 @ApiBearerAuth()
+@RequirePermission('usage:read')
 @Controller('traces')
 export class TracesController {
   constructor(private readonly analytics: AnalyticsService) {}
 
   @Get()
-  async recent() {
-    return ok(await this.analytics.recentTraces());
+  async recent(@CurrentUser() user: AuthUser) {
+    return ok(await this.analytics.recentTraces(user.orgId));
   }
 
   @Get(':traceId/waterfall')
-  async waterfall(@Param('traceId') traceId: string) {
-    const result = await this.analytics.waterfall(traceId);
+  async waterfall(@CurrentUser() user: AuthUser, @Param('traceId') traceId: string) {
+    const result = await this.analytics.waterfall(user.orgId, traceId);
     if (!result) throw new NotFoundException(`Không tìm thấy trace ${traceId}`);
     return ok(result);
   }

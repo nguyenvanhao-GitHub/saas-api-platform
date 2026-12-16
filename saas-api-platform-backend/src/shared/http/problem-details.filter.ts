@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
+import { AppException } from './app-exception';
 
 /**
  * RFC 7807 "problem details" body. `message` is kept as an extension member so
@@ -78,7 +79,12 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       message: mapped.detail,
     };
 
-    if (res.headersSent) return;
+    if (res.headersSent) {
+      // A streamed proxy response already started; all we can do is cut it.
+      res.end();
+      return;
+    }
+    if (exception instanceof AppException) res.set(exception.headers);
     res.status(mapped.status).type('application/problem+json').json(body);
   }
 

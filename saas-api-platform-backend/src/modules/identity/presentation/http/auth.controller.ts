@@ -1,49 +1,118 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { Request } from 'express';
+import { CookieOptions, Request, Response } from 'express';
 import { ExtractJwt } from 'passport-jwt';
-import { Public } from '../../../../shared/auth/decorators';
+import { AuthUser } from '../../../../shared/auth/auth-user';
+import { CurrentUser, Public } from '../../../../shared/auth/decorators';
+import { permissionsFor } from '../../../../shared/auth/permissions';
 import { ok } from '../../../../shared/http/api-response';
-import { AuthService } from '../../application/auth.service';
-import { LoginDto, RefreshTokenDto, RegisterDto } from './dto/auth.dto';
+import { AuthService, IssuedSession } from '../../application/auth.service';
+import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { SwitchOrganizationDto } from './dto/organization.dto';
 
+export const REFRESH_COOKIE = 'refresh_token';
+
+/**
+ * The refresh token lives only in an httpOnly cookie scoped to /api/v1/auth:
+ * JavaScript (and therefore an XSS payload) can never read it, and the
+ * browser only sends it to the endpoints that need it.
+ */
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  private readonly cookieOptions: CookieOptions;
+
+  constructor(
+    private readonly auth: AuthService,
+    config: ConfigService,
+  ) {
+    this.cookieOptions = {
+      httpOnly: true,
+      secure: config.get('NODE_ENV') === 'production',
+      sameSite: 'strict',
+      path: '/api/v1/auth',
+    };
+  }
 
   @Public()
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Register a new developer account' })
-  async register(@Body() dto: RegisterDto) {
-    return ok(await this.auth.register(dto), 'Đăng ký tài khoản thành công');
+  @ApiOperation({ summary: 'Create an account and a personal organization' })
+  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
+    return ok(this.respond(res, await this.auth.register(dto)), 'Đăng ký tài khoản thành công');
   }
 
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Authenticate and obtain access & refresh tokens' })
-  async login(@Body() dto: LoginDto) {
-    return ok(await this.auth.login(dto), 'Đăng nhập thành công');
+  @ApiOperation({ summary: 'Log in; the refresh token is set as an httpOnly cookie' })
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    return ok(this.respond(res, await this.auth.login(dto)), 'Đăng nhập thành công');
   }
 
   @Public()
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange a refresh token for a new token pair' })
-  async refresh(@Body() dto: RefreshTokenDto) {
-    return ok(await this.auth.refresh(dto.refreshToken), 'Làm mới token thành công');
+  @ApiOperation({ summary: 'Rotate the refresh cookie and get a new access token' })
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    try {
+      return ok(this.respond(res, await this.auth.refresh(this.cookie(req))));
+    } catch (error) {
+      res.clearCookie(REFRESH_COOKIE, this.cookieOptions);
+      throw error;
+    }
   }
 
-  @Post('logout')
+  @Post('switch-organization')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Revoke the current access token' })
-  async logout(@Req() req: Request) {
-    await this.auth.logout(ExtractJwt.fromAuthHeaderAsBearerToken()(req) ?? undefined);
+  @ApiOperation({ summary: 'Continue the session inside another organization' })
+  async switchOrganization(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SwitchOrganizationDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.switchOrganization(
+      user.userId,
+      dto.organizationId,
+      this.cookie(req),
+    );
+    return ok(this.respond(res, session), 'Đã chuyển tổ chức');
+  }
+
+  @Get('me')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Claims of the current access token and its permissions' })
+  me(@CurrentUser() user: AuthUser) {
+    return ok({ ...user, permissions: permissionsFor(user) });
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Revoke the access token and the refresh token family' })
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.auth.logout(
+      ExtractJwt.fromAuthHeaderAsBearerToken()(req) ?? undefined,
+      this.cookie(req),
+    );
+    res.clearCookie(REFRESH_COOKIE, this.cookieOptions);
     return ok(null, 'Đăng xuất thành công');
+  }
+
+  private cookie(req: Request): string | undefined {
+    return (req.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE];
+  }
+
+  private respond(res: Response, session: IssuedSession) {
+    res.cookie(REFRESH_COOKIE, session.refreshToken, {
+      ...this.cookieOptions,
+      maxAge: this.auth.refreshCookieMaxAgeMs,
+    });
+    return session.view;
   }
 }

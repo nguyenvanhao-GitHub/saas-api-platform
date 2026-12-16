@@ -1,0 +1,123 @@
+import { ApiKeyRules } from './api-key.rules';
+import { CircuitBreaker } from './circuit-breaker';
+import {
+  buildUpstreamUrl,
+  InvalidPathError,
+  matchesPathPattern,
+  normalizeProxyPath,
+  pickPolicy,
+} from './path.rules';
+import { bucketForLimit, BucketState, takeToken } from './token-bucket.rules';
+
+describe('ApiKeyRules', () => {
+  it('generates keys that pass validation and hashes deterministically', () => {
+    const key = ApiKeyRules.generate();
+    expect(ApiKeyRules.looksValid(key)).toBe(true);
+    expect(ApiKeyRules.hash(key)).toHaveLength(64);
+    expect(ApiKeyRules.hash(key)).toBe(ApiKeyRules.hash(key));
+    expect(ApiKeyRules.prefix(key)).toBe(key.slice(0, 12));
+    expect(ApiKeyRules.looksValid('sk_live_short')).toBe(false);
+  });
+
+  it('applies scopes, IP whitelist and expiry', () => {
+    expect(ApiKeyRules.allowsApi([], 'fx-rates')).toBe(true);
+    expect(ApiKeyRules.allowsApi(['weather'], 'fx-rates')).toBe(false);
+    expect(ApiKeyRules.allowsIp('10.0.0.0/8, 203.0.113.5', '203.0.113.5')).toBe(true);
+    expect(ApiKeyRules.allowsIp('10.0.0.0/8', '8.8.8.8')).toBe(false);
+    expect(ApiKeyRules.allowsIp(null, '8.8.8.8')).toBe(true);
+    expect(ApiKeyRules.isExpired(new Date(Date.now() - 1000))).toBe(true);
+    expect(ApiKeyRules.isExpired(null)).toBe(false);
+  });
+});
+
+describe('token bucket', () => {
+  const params = bucketForLimit(60); // 60 req/min = 1 token per second, burst 60
+
+  it('allows a full burst, then rejects with a precise retry delay', () => {
+    let state: BucketState | null = null;
+    for (let i = 0; i < 60; i++) {
+      const decision = takeToken(state, 0, params);
+      expect(decision.allowed).toBe(true);
+      state = decision.state;
+    }
+    const rejected = takeToken(state, 0, params);
+    expect(rejected.allowed).toBe(false);
+    expect(rejected.retryAfterMs).toBe(1000);
+  });
+
+  it('refills continuously instead of resetting at a window boundary', () => {
+    let state = takeToken(null, 0, { capacity: 2, refillPerMs: 1 / 1000 }).state;
+    state = takeToken(state, 0, { capacity: 2, refillPerMs: 1 / 1000 }).state;
+    expect(takeToken(state, 500, { capacity: 2, refillPerMs: 1 / 1000 }).allowed).toBe(false);
+    expect(takeToken(state, 1000, { capacity: 2, refillPerMs: 1 / 1000 }).allowed).toBe(true);
+  });
+
+  it('never refills beyond capacity', () => {
+    const decision = takeToken({ tokens: 0, updatedAtMs: 0 }, 10 * 60_000, params);
+    expect(decision.remaining).toBe(59);
+  });
+});
+
+describe('path rules', () => {
+  it('normalises paths and blocks traversal', () => {
+    expect(normalizeProxyPath('v1//rates/')).toBe('/v1/rates');
+    expect(normalizeProxyPath('')).toBe('/');
+    expect(() => normalizeProxyPath('v1/../admin')).toThrow(InvalidPathError);
+    expect(() => normalizeProxyPath('v1/%2e%2e/admin')).toThrow(InvalidPathError);
+    expect(() => normalizeProxyPath('%E0%A4%A')).toThrow(InvalidPathError);
+  });
+
+  it('keeps the upstream host whatever the caller sends', () => {
+    const url = buildUpstreamUrl(
+      'https://api.example.com/base/',
+      normalizeProxyPath('//evil.com/x'),
+      '?a=1',
+    );
+    expect(url.toString()).toBe('https://api.example.com/base/evil.com/x?a=1');
+  });
+
+  it('matches glob patterns and picks the most specific policy', () => {
+    expect(matchesPathPattern('/customers/*', '/customers/42')).toBe(true);
+    expect(matchesPathPattern('/customers/*', '/customers/42/orders')).toBe(false);
+    expect(matchesPathPattern('/customers/**', '/customers/42/orders')).toBe(true);
+
+    const policies = [
+      { id: 'any', endpointPath: '/**', httpMethod: '*', isActive: true },
+      { id: 'get-customer', endpointPath: '/customers/*', httpMethod: 'GET', isActive: true },
+      { id: 'off', endpointPath: '/customers/42', httpMethod: 'GET', isActive: false },
+    ];
+    expect(pickPolicy(policies, 'GET', '/customers/42')?.id).toBe('get-customer');
+    expect(pickPolicy(policies, 'POST', '/customers/42')?.id).toBe('any');
+  });
+});
+
+describe('CircuitBreaker', () => {
+  it('opens after repeated failures, probes once, then closes on success', () => {
+    let now = 0;
+    const breaker = new CircuitBreaker({ failureThreshold: 3, openMs: 10_000 }, () => now);
+
+    for (let i = 0; i < 3; i++) {
+      expect(breaker.tryAcquire().allowed).toBe(true);
+      breaker.onFailure();
+    }
+    expect(breaker.currentState).toBe('OPEN');
+    expect(breaker.tryAcquire()).toEqual({ allowed: false, retryAfterMs: 10_000 });
+
+    now = 10_000;
+    expect(breaker.tryAcquire().allowed).toBe(true); // the single probe
+    expect(breaker.tryAcquire().allowed).toBe(false); // others wait for it
+    breaker.onSuccess();
+    expect(breaker.currentState).toBe('CLOSED');
+  });
+
+  it('re-opens immediately when the probe fails', () => {
+    let now = 0;
+    const breaker = new CircuitBreaker({ failureThreshold: 1, openMs: 1000 }, () => now);
+    breaker.tryAcquire();
+    breaker.onFailure();
+    now = 1000;
+    breaker.tryAcquire();
+    breaker.onFailure();
+    expect(breaker.currentState).toBe('OPEN');
+  });
+});

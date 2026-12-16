@@ -5,11 +5,14 @@ export type GatewayEventLogDocument = HydratedDocument<GatewayEventLog>;
 
 @Schema({ collection: 'gateway_event_logs', timestamps: true })
 export class GatewayEventLog {
-  @Prop({ type: String, required: true })
-  userId: string;
+  @Prop({ type: String, required: true, index: true })
+  organizationId: string;
 
-  @Prop({ type: String, required: true })
-  userEmail: string;
+  @Prop({ type: String })
+  upstreamApiId?: string;
+
+  @Prop({ type: String })
+  apiKeyId?: string;
 
   @Prop({ type: String, required: true })
   endpoint: string;
@@ -32,7 +35,7 @@ export const GatewayEventLogSchema = SchemaFactory.createForClass(GatewayEventLo
 // Compound indexes for high-throughput analytics queries
 GatewayEventLogSchema.index({ endpoint: 1, createdAt: -1 });
 GatewayEventLogSchema.index({ statusCode: 1, createdAt: -1 });
-GatewayEventLogSchema.index({ userId: 1, createdAt: -1 });
+GatewayEventLogSchema.index({ organizationId: 1, createdAt: -1 });
 // Raw request logs are only useful for a limited window: MongoDB deletes
 // documents automatically 30 days after creation.
 GatewayEventLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });

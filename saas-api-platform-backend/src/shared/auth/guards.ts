@@ -58,7 +58,7 @@ export class PermissionsGuard implements CanActivate {
     ]);
     if (!required?.length) return true;
     const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
-    if (user && hasPermissions(user.role, required)) return true;
+    if (user && hasPermissions(user, required)) return true;
     throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này');
   }
 }

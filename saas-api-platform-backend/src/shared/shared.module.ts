@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
+import { AuditService } from './audit/audit.service';
 import { JwtStrategy } from './auth/jwt.strategy';
 import { I18nService } from './i18n/i18n.service';
 import { PrismaService } from './prisma/prisma.service';
@@ -14,7 +15,7 @@ import { RedisService } from './redis/redis.service';
 @Global()
 @Module({
   imports: [PassportModule],
-  providers: [PrismaService, RedisService, RealtimeGateway, I18nService, JwtStrategy],
-  exports: [PrismaService, RedisService, RealtimeGateway, I18nService],
+  providers: [PrismaService, RedisService, RealtimeGateway, I18nService, AuditService, JwtStrategy],
+  exports: [PrismaService, RedisService, RealtimeGateway, I18nService, AuditService],
 })
 export class SharedModule {}

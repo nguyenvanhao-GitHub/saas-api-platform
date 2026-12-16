@@ -53,12 +53,15 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
   });
 
   describe('identity', () => {
-    it('never exposes password hashes and rejects refresh tokens as access tokens', async () => {
+    it('never exposes password hashes; refresh token only travels in an httpOnly cookie', async () => {
       const reg = await http
         .post('/api/v1/auth/register')
         .send({ email: 'Dev@Test.local', password: 'Secret123', fullName: 'Dev' })
         .expect(201);
-      const { accessToken, refreshToken } = reg.body.data;
+      const { accessToken } = reg.body.data;
+      expect(reg.body.data.refreshToken).toBeUndefined();
+      const cookie = String(reg.headers['set-cookie']).split(';')[0];
+      expect(cookie).toMatch(/^refresh_token=/);
 
       const me = await http
         .get('/api/v1/users/me')
@@ -67,11 +70,15 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
       expect(me.body.data.email).toBe('dev@test.local');
       expect(me.body.data.passwordHash).toBeUndefined();
 
-      await http.get('/api/v1/users/me').set('Authorization', `Bearer ${refreshToken}`).expect(401);
+      // The opaque refresh token is useless as a bearer token.
+      await http
+        .get('/api/v1/users/me')
+        .set('Authorization', `Bearer ${cookie.split('=')[1]}`)
+        .expect(401);
 
       const refreshed = await http
         .post('/api/v1/auth/refresh-token')
-        .send({ refreshToken })
+        .set('Cookie', cookie)
         .expect(200);
       expect(refreshed.body.data.accessToken).toEqual(expect.any(String));
     });

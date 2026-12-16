@@ -83,9 +83,25 @@ jobs:
       - run: npm run lint
       - run: npm run build:prod
 
+  sample-upstream:
+    name: Sample upstream (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/sample-upstream
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: services/sample-upstream/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
   deploy:
     name: Deploy to EC2
-    needs: [backend, frontend]
+    needs: [backend, frontend, sample-upstream]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:

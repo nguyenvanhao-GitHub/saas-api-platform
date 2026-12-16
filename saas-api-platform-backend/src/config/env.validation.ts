@@ -21,7 +21,13 @@ export const envSchema = z
     REDIS_PORT: z.coerce.number().int().positive().default(6379),
 
     JWT_SECRET: z.string().min(32).default(DEV_JWT_SECRET),
-    JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86400),
+    /** Access tokens are short-lived; sessions continue through refresh-token rotation. */
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    JWT_REFRESH_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(7 * 24 * 3600),
 
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
     PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('true'),

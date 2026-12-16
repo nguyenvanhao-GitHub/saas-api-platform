@@ -39,10 +39,3 @@ export class LoginDto {
   @MaxLength(72)
   password!: string;
 }
-
-export class RefreshTokenDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  refreshToken!: string;
-}

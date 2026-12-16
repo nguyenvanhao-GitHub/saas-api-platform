@@ -58,7 +58,6 @@ model User {
   passwordHash String     @map("password_hash") @db.VarChar(128)
   fullName     String     @map("full_name") @db.VarChar(100)
   role         UserRole   @default(USER)
-  apiKey       String?    @unique @map("api_key") @db.VarChar(64)
   status       UserStatus @default(ACTIVE)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -75,11 +74,9 @@ model User {
   usageAlerts     UsageAlert[]
   organizations   Organization[]
   teamMemberships TeamMember[]
-  keyRotations    ApiKeyRotation[]
   supportTickets  SupportTicket[]
 
   @@index([email], map: "idx_users_email")
-  @@index([apiKey], map: "idx_users_api_key")
   @@map("users")
 }
 
@@ -229,22 +226,24 @@ model Coupon {
 }
 
 model AuditLog {
-  id           String   @id @default(uuid()) @db.Uuid
-  userId       String?  @map("user_id") @db.Uuid
-  userEmail    String?  @map("user_email") @db.VarChar(64)
-  action       String   @db.VarChar(64)
-  resourceType String   @map("resource_type") @db.VarChar(64)
-  resourceId   String?  @map("resource_id") @db.VarChar(64)
-  clientIp     String?  @map("client_ip") @db.VarChar(45)
-  userAgent    String?  @map("user_agent") @db.VarChar(255)
-  description  String?  @db.Text
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    String?  @map("created_by") @db.VarChar(64)
-  updatedBy    String?  @map("updated_by") @db.VarChar(64)
-  isDeleted    Boolean  @default(false) @map("is_deleted")
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  userEmail      String?  @map("user_email") @db.VarChar(64)
+  action         String   @db.VarChar(64)
+  resourceType   String   @map("resource_type") @db.VarChar(64)
+  resourceId     String?  @map("resource_id") @db.VarChar(64)
+  clientIp       String?  @map("client_ip") @db.VarChar(45)
+  userAgent      String?  @map("user_agent") @db.VarChar(255)
+  description    String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.VarChar(64)
+  updatedBy      String?  @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean  @default(false) @map("is_deleted")
 
   @@index([userId, action, createdAt(sort: Desc)], map: "idx_audit_user_action")
+  @@index([organizationId, createdAt(sort: Desc)], map: "idx_audit_org")
   @@map("audit_logs")
 }
 
@@ -268,30 +267,18 @@ model Notification {
   @@map("notifications")
 }
 
-model ApiKeyRotation {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  oldApiKeyMasked String   @map("old_api_key_masked") @db.VarChar(64)
-  reason          String?  @default("User requested key rotation") @db.VarChar(255)
-  ipAddress       String?  @map("ip_address") @db.VarChar(45)
-  rotatedAt       DateTime @default(now()) @map("rotated_at") @db.Timestamptz(6)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy       String?  @map("created_by") @db.VarChar(64)
-  updatedBy       String?  @map("updated_by") @db.VarChar(64)
-  isDeleted       Boolean  @default(false) @map("is_deleted")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("api_key_rotations")
-}
-
 model ApiKey {
   id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  /// Creator of the key. Keys belong to the organization, not to the person.
   userId             String    @map("user_id") @db.Uuid
   keyName            String    @map("key_name") @db.VarChar(100)
-  apiKey             String    @unique @map("api_key") @db.VarChar(64)
-  scopes             String?   @default("read:all,write:all") @db.VarChar(255)
+  /// First characters of the key, safe to display ("sk_live_a1b2").
+  keyPrefix          String    @map("key_prefix") @db.VarChar(16)
+  /// SHA-256 of the full key. The key itself is never stored.
+  keyHash            String    @unique @map("key_hash") @db.Char(64)
+  /// Upstream API slugs this key may call. Empty = every API of the organization.
+  allowedApis        String[]  @default([]) @map("allowed_apis")
   ipWhitelist        String?   @map("ip_whitelist") @db.Text
   rateLimitPerMinute Int       @default(60) @map("rate_limit_per_minute")
   isActive           Boolean   @default(true) @map("is_active")
@@ -303,9 +290,10 @@ model ApiKey {
   updatedBy          String?   @map("updated_by") @db.VarChar(64)
   isDeleted          Boolean   @default(false) @map("is_deleted")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, isActive, isDeleted], map: "idx_api_keys_user")
+  @@index([organizationId, isDeleted], map: "idx_api_keys_org")
   @@map("api_keys")
 }
 
@@ -340,8 +328,12 @@ model Organization {
   updatedBy String?  @map("updated_by") @db.VarChar(64)
   isDeleted Boolean  @default(false) @map("is_deleted")
 
-  owner   User         @relation(fields: [ownerId], references: [id])
-  members TeamMember[]
+  owner            User             @relation(fields: [ownerId], references: [id])
+  members          TeamMember[]
+  upstreamApis     UpstreamApi[]
+  apiKeys          ApiKey[]
+  firewallRules    IpFirewallRule[]
+  endpointPolicies EndpointPolicy[]
 
   @@map("organizations")
 }
@@ -367,39 +359,78 @@ model TeamMember {
 }
 
 model IpFirewallRule {
-  id          String           @id @default(uuid()) @db.Uuid
-  ruleType    FirewallRuleType @default(DENY) @map("rule_type")
-  cidrIp      String           @map("cidr_ip") @db.VarChar(50)
-  description String?          @db.VarChar(255)
-  isActive    Boolean          @default(true) @map("is_active")
-  blockedHits BigInt           @default(0) @map("blocked_hits")
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy   String?          @map("created_by") @db.VarChar(64)
-  updatedBy   String?          @map("updated_by") @db.VarChar(64)
-  isDeleted   Boolean          @default(false) @map("is_deleted")
+  id             String           @id @default(uuid()) @db.Uuid
+  /// Null = platform-wide rule managed by platform admins.
+  organizationId String?          @map("organization_id") @db.Uuid
+  ruleType       FirewallRuleType @default(DENY) @map("rule_type")
+  cidrIp         String           @map("cidr_ip") @db.VarChar(50)
+  description    String?          @db.VarChar(255)
+  isActive       Boolean          @default(true) @map("is_active")
+  blockedHits    BigInt           @default(0) @map("blocked_hits")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?          @map("created_by") @db.VarChar(64)
+  updatedBy      String?          @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean          @default(false) @map("is_deleted")
 
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, isActive], map: "idx_firewall_org")
   @@map("ip_firewall_rules")
 }
 
 model EndpointPolicy {
-  id                   String   @id @default(uuid()) @db.Uuid
-  endpointPath         String   @map("endpoint_path") @db.VarChar(255)
-  httpMethod           String   @map("http_method") @db.VarChar(10)
-  rateLimitPerMin      Int      @default(60) @map("rate_limit_per_min")
-  burstCapacity        Int      @default(10) @map("burst_capacity")
-  jsonSchemaValidation String?  @map("json_schema_validation") @db.Text
-  isPiiMaskingEnabled  Boolean  @default(false) @map("is_pii_masking_enabled")
-  isActive             Boolean  @default(true) @map("is_active")
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String   @id @default(uuid()) @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  upstreamApiId       String   @map("upstream_api_id") @db.Uuid
+  /// Path inside the upstream API, `*` matches one segment, `**` the rest ("/customers/*").
+  endpointPath        String   @map("endpoint_path") @db.VarChar(255)
+  /// HTTP method or `*` for any.
+  httpMethod          String   @default("*") @map("http_method") @db.VarChar(10)
+  isPiiMaskingEnabled Boolean  @default(false) @map("is_pii_masking_enabled")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([endpointPath, httpMethod], map: "idx_endpoint_policies_path_method")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  upstreamApi  UpstreamApi  @relation(fields: [upstreamApiId], references: [id], onDelete: Cascade)
+
+  @@index([upstreamApiId, isActive], map: "idx_endpoint_policies_api")
   @@map("endpoint_policies")
+}
+
+model UpstreamApi {
+  id                 String   @id @default(uuid()) @db.Uuid
+  organizationId     String   @map("organization_id") @db.Uuid
+  /// URL segment: /gw/{orgSlug}/{slug}/...
+  slug               String   @db.VarChar(64)
+  name               String   @db.VarChar(120)
+  description        String?  @db.Text
+  baseUrl            String   @map("base_url") @db.VarChar(500)
+  timeoutMs          Int      @default(5000) @map("timeout_ms")
+  /// Seconds to cache successful GET responses. 0 disables caching.
+  cacheTtlSeconds    Int      @default(0) @map("cache_ttl_seconds")
+  /// Ceiling applied on top of each key's own limit.
+  rateLimitPerMinute Int      @default(600) @map("rate_limit_per_minute")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          String?  @map("created_by") @db.VarChar(64)
+  isDeleted          Boolean  @default(false) @map("is_deleted")
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policies     EndpointPolicy[]
+
+  @@unique([organizationId, slug], map: "uq_upstream_api_org_slug")
+  @@map("upstream_apis")
 }
 
 model RequestTrace {
   id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String?  @map("organization_id") @db.Uuid
+  upstreamApiId     String?  @map("upstream_api_id") @db.Uuid
+  apiKeyId          String?  @map("api_key_id") @db.Uuid
+  clientIp          String?  @map("client_ip") @db.VarChar(45)
   traceId           String   @map("trace_id") @db.VarChar(64)
   spanId            String   @map("span_id") @db.VarChar(64)
   parentSpanId      String?  @map("parent_span_id") @db.VarChar(64)
@@ -415,6 +446,7 @@ model RequestTrace {
 
   @@index([traceId], map: "idx_request_traces_trace_id")
   @@index([timestamp], map: "idx_request_traces_timestamp")
+  @@index([organizationId, timestamp(sort: Desc)], map: "idx_request_traces_org_time")
   @@map("request_traces")
 }
 

@@ -4,8 +4,9 @@ import mongoose, { Connection, Model } from 'mongoose';
 import { GatewayEventLog, GatewayEventLogSchema } from './schemas/gateway-event-log.schema';
 
 export interface TelemetryEventInput {
-  userId: string;
-  userEmail: string;
+  organizationId: string;
+  upstreamApiId?: string;
+  apiKeyId?: string;
   endpoint: string;
   method?: string;
   statusCode: number;
@@ -81,10 +82,11 @@ export class TelemetryMongoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async getAggregationSummary() {
+  async getAggregationSummary(organizationId: string) {
     if (this.model) {
       const [byEndpoint, byStatus] = await Promise.all([
         this.model.aggregate([
+          { $match: { organizationId } },
           {
             $group: {
               _id: '$endpoint',
@@ -99,6 +101,7 @@ export class TelemetryMongoService implements OnModuleInit, OnModuleDestroy {
           { $limit: 10 },
         ]),
         this.model.aggregate([
+          { $match: { organizationId } },
           { $group: { _id: '$statusCode', count: { $sum: 1 } } },
           { $sort: { _id: 1 } },
         ]),
@@ -125,7 +128,7 @@ export class TelemetryMongoService implements OnModuleInit, OnModuleDestroy {
     >();
     const statusMap = new Map<number, number>();
 
-    for (const ev of this.memoryEvents) {
+    for (const ev of this.memoryEvents.filter((e) => e.organizationId === organizationId)) {
       const ep = endpointMap.get(ev.endpoint) || {
         totalCalls: 0,
         latencySum: 0,

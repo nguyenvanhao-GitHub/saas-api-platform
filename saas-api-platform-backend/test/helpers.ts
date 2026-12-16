@@ -12,7 +12,7 @@ export async function createTestApp(): Promise<{
   prisma: PrismaService;
 }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   configureApp(app);
   await app.init();
   return { app, prisma: app.get(PrismaService) };
