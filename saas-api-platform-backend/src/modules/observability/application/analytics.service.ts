@@ -1,0 +1,130 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../../shared/prisma/prisma.service';
+
+interface HourlyRow {
+  bucket: Date;
+  total: bigint;
+  success: bigint;
+  client_errors: bigint;
+  server_errors: bigint;
+  rate_limited: bigint;
+  avg_latency: number | null;
+}
+
+interface EndpointRow {
+  endpoint: string;
+  http_method: string;
+  calls: bigint;
+  avg_latency: number | null;
+}
+
+/**
+ * Gateway traffic analytics computed with plain SQL over `request_traces`.
+ * Aggregation happens in PostgreSQL (`date_trunc`, `FILTER`), so the API only
+ * moves a few dozen rows regardless of traffic volume.
+ */
+@Injectable()
+export class AnalyticsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async overview(windowHours = 24) {
+    const since = new Date(Date.now() - windowHours * 3600_000);
+
+    const [hourly, endpoints] = await Promise.all([
+      this.prisma.$queryRaw<HourlyRow[]>(Prisma.sql`
+        SELECT date_trunc('hour', "timestamp")                         AS bucket,
+               count(*)                                                AS total,
+               count(*) FILTER (WHERE http_status < 400)               AS success,
+               count(*) FILTER (WHERE http_status BETWEEN 400 AND 499) AS client_errors,
+               count(*) FILTER (WHERE http_status >= 500)              AS server_errors,
+               count(*) FILTER (WHERE http_status = 429)               AS rate_limited,
+               avg(duration_ms)::float                                 AS avg_latency
+        FROM request_traces
+        WHERE "timestamp" >= ${since}
+        GROUP BY 1
+        ORDER BY 1`),
+      this.prisma.$queryRaw<EndpointRow[]>(Prisma.sql`
+        SELECT endpoint, http_method, count(*) AS calls, avg(duration_ms)::float AS avg_latency
+        FROM request_traces
+        WHERE "timestamp" >= ${since}
+        GROUP BY endpoint, http_method
+        ORDER BY calls DESC
+        LIMIT 5`),
+    ]);
+
+    const total = hourly.reduce((sum, row) => sum + Number(row.total), 0);
+    const success = hourly.reduce((sum, row) => sum + Number(row.success), 0);
+    const rateLimited = hourly.reduce((sum, row) => sum + Number(row.rate_limited), 0);
+    const weightedLatency = hourly.reduce(
+      (sum, row) => sum + (row.avg_latency ?? 0) * Number(row.total),
+      0,
+    );
+
+    return {
+      totalRequests24h: total,
+      successRate: total > 0 ? Number(((success / total) * 100).toFixed(2)) : 0,
+      avgLatencyMs: total > 0 ? Math.round(weightedLatency / total) : 0,
+      rateLimitBlocks: rateLimited,
+      timeSeries: hourly.map((row) => ({
+        timeLabel: row.bucket.toISOString().slice(11, 16),
+        totalRequests: Number(row.total),
+        successRequests: Number(row.success),
+        clientErrors: Number(row.client_errors),
+        serverErrors: Number(row.server_errors),
+        avgLatencyMs: Math.round(row.avg_latency ?? 0),
+      })),
+      topEndpoints: endpoints.map((row) => ({
+        endpoint: row.endpoint,
+        method: row.http_method,
+        callCount: Number(row.calls),
+        percentage: total > 0 ? Number(((Number(row.calls) / total) * 100).toFixed(1)) : 0,
+        avgLatencyMs: Math.round(row.avg_latency ?? 0),
+        category: (row.endpoint.split('/').filter(Boolean)[1] ?? 'general').toUpperCase(),
+      })),
+    };
+  }
+
+  recentTraces(limit = 50) {
+    return this.prisma.requestTrace.findMany({ orderBy: { timestamp: 'desc' }, take: limit });
+  }
+
+  async waterfall(traceId: string) {
+    const trace = await this.prisma.requestTrace.findFirst({ where: { traceId } });
+    if (!trace) return null;
+
+    const total = Math.max(1, Number(trace.durationMs));
+    const segments = [
+      { key: 'gw', name: 'Gateway: firewall & rate limit', ms: Number(trace.gatewayLatencyMs) },
+      { key: 'auth', name: 'API key authentication', ms: Number(trace.authLatencyMs) },
+      { key: 'upstream', name: 'Upstream service', ms: Number(trace.upstreamLatencyMs) },
+    ];
+    let offset = 0;
+    const spans = segments.map((segment) => {
+      const widthPercent = Math.max(1, Math.round((segment.ms / total) * 100));
+      const span = {
+        spanId: `${trace.spanId}-${segment.key}`,
+        name: segment.name,
+        durationMs: segment.ms,
+        offsetPercent: Math.min(99, offset),
+        widthPercent,
+        status: segment.key === 'upstream' && trace.httpStatus >= 400 ? 'ERROR' : 'OK',
+      };
+      offset += widthPercent;
+      return span;
+    });
+
+    return {
+      traceId: trace.traceId,
+      endpoint: trace.endpoint,
+      httpMethod: trace.httpMethod,
+      httpStatus: trace.httpStatus,
+      totalDurationMs: total,
+      gatewayLatencyMs: Number(trace.gatewayLatencyMs),
+      authLatencyMs: Number(trace.authLatencyMs),
+      upstreamLatencyMs: Number(trace.upstreamLatencyMs),
+      timestamp: trace.timestamp.toISOString(),
+      spans,
+    };
+  }
+}

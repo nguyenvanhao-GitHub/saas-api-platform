@@ -1,95 +1,45 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { CommonModule } from './common/common.module';
-import { RequestContextMiddleware } from './common/context/request-context.middleware';
-import { GatewayEventsModule } from './core/events/gateway-events.module';
-import { PrismaModule } from './core/prisma/prisma.module';
-import { WebhookQueueModule } from './core/queue/webhook-queue.module';
-import { RedisModule } from './core/redis/redis.module';
-import { BillingEngineModule } from './modules/billing-engine/billing-engine.module';
-import { SupportTicketsModule } from './modules/support-tickets/support-tickets.module';
-import { TelemetryModule } from './modules/telemetry/telemetry.module';
-import {
-  AlertsController,
-  TeamsController,
-} from './modules/alerts/alerts-teams.controller';
-import { AuditLogsController } from './modules/audit/audit.controller';
-import { AuthModule } from './modules/auth/auth.module';
-import { CouponsController } from './modules/coupons/coupons.controller';
-import {
-  ComplianceController,
-  EndpointPolicyController,
-  SdkGeneratorController,
-  SlaProbeController,
-  TraceController,
-  TrafficReplayController,
-} from './modules/enterprise/enterprise.controller';
-import {
-  AiCopilotController,
-  FirewallController,
-  StorageController,
-} from './modules/firewall/firewall-ai-storage.controller';
-import { GatewayController } from './modules/gateway/gateway.controller';
-import { GatewayService } from './modules/gateway/gateway.service';
-import { HealthController } from './modules/health/health.controller';
-import { InvoicesController } from './modules/invoices/invoices.controller';
-import { MockApisController } from './modules/mock-apis/mock-apis.controller';
-import { NotificationsController } from './modules/notifications/notifications.controller';
-import { PaymentsController } from './modules/payments/payments.controller';
-import { ProductsController } from './modules/products/products.controller';
-import { ReportsController } from './modules/reports/reports.controller';
-import { SubscriptionsController } from './modules/subscriptions/subscriptions.controller';
-import { UsersController } from './modules/users/users.controller';
-import { WebhooksController } from './modules/webhooks/webhooks.controller';
+import { validateEnv } from './config/env.validation';
+import { BillingModule } from './modules/billing/billing.module';
+import { GatewayModule } from './modules/gateway/gateway.module';
+import { HealthModule } from './modules/health/health.module';
+import { IdentityModule } from './modules/identity/identity.module';
+import { ObservabilityModule } from './modules/observability/observability.module';
+import { SupportModule } from './modules/support/support.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { JwtAuthGuard, PermissionsGuard, RolesGuard } from './shared/auth/guards';
+import { RequestContextMiddleware } from './shared/http/request-context.middleware';
+import { SharedModule } from './shared/shared.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
-    CommonModule,
-    PrismaModule,
-    RedisModule,
-    WebhookQueueModule,
-    TelemetryModule,
-    GatewayEventsModule,
-    AuthModule,
-    SupportTicketsModule,
-    BillingEngineModule,
-  ],
-  controllers: [
-    HealthController,
-    UsersController,
-    ProductsController,
-    SubscriptionsController,
-    InvoicesController,
-    PaymentsController,
-    CouponsController,
-    NotificationsController,
-    AuditLogsController,
-    GatewayController,
-    WebhooksController,
-    ReportsController,
-    AlertsController,
-    TeamsController,
-    MockApisController,
-    FirewallController,
-    AiCopilotController,
-    StorageController,
-    EndpointPolicyController,
-    TraceController,
-    TrafficReplayController,
-    SlaProbeController,
-    SdkGeneratorController,
-    ComplianceController,
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [{ ttl: 60_000, limit: 300 }],
+        // Login/register limits would make the e2e suite flaky; they stay on everywhere else.
+        skipIf: () => config.get('THROTTLE_ENABLED') === 'false',
+      }),
+    }),
+    SharedModule,
+    IdentityModule,
+    GatewayModule,
+    ObservabilityModule,
+    BillingModule,
+    SupportModule,
+    WebhooksModule,
+    HealthModule,
   ],
   providers: [
-    GatewayService,
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
+    // Order matters: authenticate first, then authorise, then rate-limit.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule implements NestModule {

@@ -1,0 +1,65 @@
+import { z } from 'zod';
+
+const DEV_JWT_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me';
+
+/**
+ * Environment contract. The app refuses to boot when a required variable is
+ * missing or malformed, instead of failing later on the first request.
+ */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    CORS_ORIGIN: z.string().default('http://localhost:4200'),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+    THROTTLE_ENABLED: z.enum(['true', 'false']).default('true'),
+
+    DATABASE_URL: z.string().url(),
+    DATABASE_POOL_SIZE: z.coerce.number().int().positive().default(10),
+    MONGODB_URI: z.string().optional(),
+    REDIS_HOST: z.string().default('localhost'),
+    REDIS_PORT: z.coerce.number().int().positive().default(6379),
+
+    JWT_SECRET: z.string().min(32).default(DEV_JWT_SECRET),
+    JWT_TTL_SECONDS: z.coerce.number().int().positive().default(86400),
+
+    PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
+    PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('true'),
+    USD_VND_RATE: z.coerce.number().positive().default(25450),
+    VIETQR_BANK_ID: z.string().default('vietcombank'),
+    VIETQR_BANK_NAME: z.string().default('Vietcombank'),
+    VIETQR_ACCOUNT_NO: z.string().default('0000000000'),
+    VIETQR_ACCOUNT_NAME: z.string().default('SAAS API PLATFORM'),
+
+    /** Comma-separated hostnames allowed to resolve to private IPs (docker services in dev). */
+    OUTBOUND_ALLOW_PRIVATE_HOSTS: z.string().default(''),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.JWT_SECRET === DEV_JWT_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be set explicitly in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_WEBHOOK_SECRET.startsWith('dev-only')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['PAYMENT_WEBHOOK_SECRET'],
+        message: 'PAYMENT_WEBHOOK_SECRET must be set explicitly in production',
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${issues}`);
+  }
+  return parsed.data;
+}

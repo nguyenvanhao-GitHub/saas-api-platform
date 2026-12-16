@@ -1,0 +1,38 @@
+import { Module } from '@nestjs/common';
+import {
+  AlertsService,
+  AuditLogService,
+  NotificationsService,
+} from './application/alerts-notifications.service';
+import { AnalyticsService } from './application/analytics.service';
+import { DashboardService } from './application/dashboard.service';
+import {
+  AlertsController,
+  AnalyticsController,
+  AuditLogsController,
+  DashboardsController,
+  NotificationsController,
+  TracesController,
+} from './presentation/http/observability.controllers';
+import { TelemetryMongoService } from './telemetry/telemetry-mongo.service';
+
+@Module({
+  controllers: [
+    AnalyticsController,
+    TracesController,
+    DashboardsController,
+    AlertsController,
+    NotificationsController,
+    AuditLogsController,
+  ],
+  providers: [
+    TelemetryMongoService,
+    AnalyticsService,
+    DashboardService,
+    AlertsService,
+    NotificationsService,
+    AuditLogService,
+  ],
+  exports: [TelemetryMongoService],
+})
+export class ObservabilityModule {}

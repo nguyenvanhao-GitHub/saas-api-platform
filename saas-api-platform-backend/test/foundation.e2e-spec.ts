@@ -1,0 +1,223 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import * as request from 'supertest';
+import { VietQrRules } from '../src/modules/billing/domain/vietqr.rules';
+import { PrismaService } from '../src/shared/prisma/prisma.service';
+import { createAdminAndLogin, createTestApp, registerAndLogin, resetDatabase } from './helpers';
+
+describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let http: ReturnType<typeof request>;
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    http = request(app.getHttpServer());
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('platform', () => {
+    it('reports real dependency health', async () => {
+      const res = await http.get('/api/v1/health').expect(200);
+      const db = res.body.data.components.find(
+        (c: { category: string }) => c.category === 'DATABASE',
+      );
+      expect(db.status).toBe('OPERATIONAL');
+    });
+
+    it('is secure by default: routes without @Public need a token', async () => {
+      const res = await http.get('/api/v1/users/me').expect(401);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.body).toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    });
+
+    it('returns RFC 7807 validation errors and rejects unknown fields', async () => {
+      const weak = await http
+        .post('/api/v1/auth/register')
+        .send({ email: 'weak@test.local', password: '123', fullName: 'Weak' })
+        .expect(400);
+      expect(weak.body.code).toBe('VALIDATION_FAILED');
+      expect(weak.body.errors.join(' ')).toContain('Mật khẩu');
+
+      await http
+        .post('/api/v1/auth/register')
+        .send({ email: 'x@test.local', password: 'Secret123', fullName: 'X', role: 'ADMIN' })
+        .expect(400);
+    });
+  });
+
+  describe('identity', () => {
+    it('never exposes password hashes and rejects refresh tokens as access tokens', async () => {
+      const reg = await http
+        .post('/api/v1/auth/register')
+        .send({ email: 'Dev@Test.local', password: 'Secret123', fullName: 'Dev' })
+        .expect(201);
+      const { accessToken, refreshToken } = reg.body.data;
+
+      const me = await http
+        .get('/api/v1/users/me')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      expect(me.body.data.email).toBe('dev@test.local');
+      expect(me.body.data.passwordHash).toBeUndefined();
+
+      await http.get('/api/v1/users/me').set('Authorization', `Bearer ${refreshToken}`).expect(401);
+
+      const refreshed = await http
+        .post('/api/v1/auth/refresh-token')
+        .send({ refreshToken })
+        .expect(200);
+      expect(refreshed.body.data.accessToken).toEqual(expect.any(String));
+    });
+
+    it('revokes the access token on logout', async () => {
+      const token = await registerAndLogin(app, 'logout@test.local');
+      await http.post('/api/v1/auth/logout').set('Authorization', `Bearer ${token}`).expect(200);
+      await http.get('/api/v1/users/me').set('Authorization', `Bearer ${token}`).expect(401);
+    });
+
+    it('prevents a user from changing members of another organization (IDOR)', async () => {
+      const owner = await registerAndLogin(app, 'owner@test.local');
+      const outsider = await registerAndLogin(app, 'outsider@test.local');
+
+      const invited = await http
+        .post('/api/v1/teams/invite')
+        .set('Authorization', `Bearer ${owner}`)
+        .send({ email: 'member@test.local', role: 'VIEWER' })
+        .expect(201);
+
+      await http
+        .patch(`/api/v1/teams/members/${invited.body.data.id}/role`)
+        .set('Authorization', `Bearer ${outsider}`)
+        .send({ role: 'ADMIN' })
+        .expect(404);
+
+      await http
+        .patch(`/api/v1/teams/members/${invited.body.data.id}/role`)
+        .set('Authorization', `Bearer ${owner}`)
+        .send({ role: 'DEVELOPER' })
+        .expect(200);
+    });
+  });
+
+  describe('support tickets', () => {
+    it('enforces workflow permissions, ownership and valid transitions', async () => {
+      const customer = await registerAndLogin(app, 'customer@test.local');
+      const stranger = await registerAndLogin(app, 'stranger@test.local');
+      const admin = await createAdminAndLogin(app, prisma);
+
+      const created = await http
+        .post('/api/v1/support-tickets')
+        .set('Authorization', `Bearer ${customer}`)
+        .send({
+          title: 'Gateway returns 429',
+          description: 'Burst limit too low',
+          priority: 'URGENT',
+        })
+        .expect(201);
+      const ticketId = created.body.data.id;
+      expect(new Date(created.body.data.slaResponseDueAt).getTime()).toBeGreaterThan(Date.now());
+
+      await http
+        .patch(`/api/v1/support-tickets/${ticketId}/transition`)
+        .set('Authorization', `Bearer ${customer}`)
+        .send({ status: 'IN_PROGRESS' })
+        .expect(403);
+
+      await http
+        .post(`/api/v1/support-tickets/${ticketId}/comments`)
+        .set('Authorization', `Bearer ${stranger}`)
+        .send({ body: 'Not my ticket' })
+        .expect(404);
+
+      await http
+        .patch(`/api/v1/support-tickets/${ticketId}/transition`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ status: 'IN_PROGRESS' })
+        .expect(200);
+
+      const invalid = await http
+        .patch(`/api/v1/support-tickets/${ticketId}/transition`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ status: 'OPEN' })
+        .expect(422);
+      expect(invalid.body.code).toBe('TICKET_INVALID_TRANSITION');
+
+      const list = await http
+        .get('/api/v1/support-tickets')
+        .set('Authorization', `Bearer ${stranger}`)
+        .expect(200);
+      expect(list.body.data.totalElements).toBe(0);
+    });
+  });
+
+  describe('payments', () => {
+    it('only settles signed bank callbacks, exactly once', async () => {
+      const token = await registerAndLogin(app, 'payer@test.local');
+      const product = await prisma.apiProduct.create({
+        data: { code: 'FX_PRO', name: 'FX Pro', basePrice: 19.99, planType: 'FIXED' },
+      });
+      await http
+        .post(`/api/v1/subscriptions/${product.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(201);
+      const invoice = await http
+        .post('/api/v1/invoices/generate')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(201);
+      const { invoiceNumber, amount } = invoice.body.data;
+
+      const payload = {
+        transactionReference: 'FT26349000001',
+        amount: VietQrRules.usdToVnd(Number(amount), 25450),
+        content: `Thanh toan ${invoiceNumber}`,
+      };
+      const body = JSON.stringify(payload);
+
+      await http
+        .post('/api/v1/payments/vietqr/callback')
+        .set('Content-Type', 'application/json')
+        .send(body)
+        .expect(401);
+
+      const signature = VietQrRules.sign(body, process.env.PAYMENT_WEBHOOK_SECRET!);
+      const first = await http
+        .post('/api/v1/payments/vietqr/callback')
+        .set('Content-Type', 'application/json')
+        .set('X-Signature', signature)
+        .send(body)
+        .expect(200);
+      expect(first.body.data).toMatchObject({ status: 'SUCCESS', duplicate: false });
+
+      const replay = await http
+        .post('/api/v1/payments/vietqr/callback')
+        .set('Content-Type', 'application/json')
+        .set('X-Signature', signature)
+        .send(body)
+        .expect(200);
+      expect(replay.body.data.duplicate).toBe(true);
+
+      expect(await prisma.paymentTransaction.count()).toBe(1);
+      const paid = await prisma.invoice.findUniqueOrThrow({ where: { invoiceNumber } });
+      expect(paid.status).toBe('PAID');
+    });
+  });
+
+  describe('webhooks', () => {
+    it('refuses targets that point at internal addresses (SSRF)', async () => {
+      const token = await registerAndLogin(app, 'hooks@test.local');
+      const res = await http
+        .post('/api/v1/webhooks')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ targetUrl: 'http://169.254.169.254/latest/meta-data' })
+        .expect(400);
+      expect(res.body.detail).toContain('nội bộ');
+    });
+  });
+});
