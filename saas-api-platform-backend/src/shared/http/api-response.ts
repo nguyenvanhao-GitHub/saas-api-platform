@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 export interface ApiResponse<T> {
   code: number;
   message: string;
@@ -20,14 +22,20 @@ export interface PageResponse<T> {
   hasPrevious: boolean;
 }
 
+/**
+ * Makes Prisma values JSON-friendly: BigInt and Decimal become numbers.
+ *
+ * JSON.stringify calls a value's toJSON() before the replacer sees it, and
+ * Decimal.toJSON() returns a string, so the replacer must look at the original
+ * value on the holder (`this[key]`), not at the already converted `value`.
+ */
 export function normalizeJson<T>(value: T): T {
   return JSON.parse(
-    JSON.stringify(value, (_key, v) => {
-      if (typeof v === 'bigint') return Number(v);
-      if (v && typeof v === 'object' && typeof v.toNumber === 'function') {
-        return v.toNumber();
-      }
-      return v;
+    JSON.stringify(value, function (this: Record<string, unknown>, key: string, converted) {
+      const original = this[key];
+      if (typeof original === 'bigint') return Number(original);
+      if (Prisma.Decimal.isDecimal(original)) return original.toNumber();
+      return converted;
     }),
   ) as T;
 }
