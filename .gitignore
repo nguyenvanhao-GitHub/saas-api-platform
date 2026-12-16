@@ -42,3 +42,6 @@ prisma.local.config.ts
 
 # Test coverage reports
 **/coverage/
+
+# Local Redis snapshots
+dump.rdb

@@ -1,0 +1,79 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { OrganizationSummary } from '../models';
+import { AuthService } from '../services/auth.service';
+import { ToastService } from '../services/toast.service';
+
+/** Header dropdown to move the session into another organization the user belongs to. */
+@Component({
+  selector: 'app-org-switcher',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="relative">
+      <button
+        (click)="toggle()"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
+      >
+        <span
+          class="w-5 h-5 rounded-md bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-[10px] font-bold text-white"
+        >
+          {{ auth.organization()?.name?.charAt(0) ?? '?' }}
+        </span>
+        <span class="max-w-[140px] truncate">{{ auth.organization()?.name }}</span>
+        <span class="text-[10px] text-slate-400">{{ auth.organization()?.role }}</span>
+      </button>
+
+      @if (open()) {
+        <div
+          class="absolute right-0 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 shadow-xl z-50 p-1"
+        >
+          @for (org of organizations(); track org.id) {
+            <button
+              (click)="switchTo(org)"
+              [disabled]="org.id === auth.organization()?.id"
+              class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs hover:bg-slate-800 disabled:opacity-60"
+            >
+              <span class="text-slate-200 truncate">{{ org.name }}</span>
+              <span class="text-[10px] font-mono text-slate-400">{{ org.role }}</span>
+            </button>
+          } @empty {
+            <div class="px-3 py-2 text-xs text-slate-400">Đang tải...</div>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class OrgSwitcherComponent {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+
+  protected readonly open = signal(false);
+  protected readonly organizations = signal<OrganizationSummary[]>([]);
+
+  toggle(): void {
+    this.open.update((value) => !value);
+    if (this.open()) {
+      this.auth
+        .listOrganizations()
+        .subscribe({ next: (orgs) => this.organizations.set(orgs), error: () => undefined });
+    }
+  }
+
+  switchTo(org: OrganizationSummary): void {
+    this.auth.switchOrganization(org.id).subscribe({
+      next: () => {
+        this.open.set(false);
+        this.toast.success(`Đang làm việc trong ${org.name}`);
+        // Re-enter the current page so it reloads data for the new organization.
+        const url = this.router.url;
+        void this.router
+          .navigateByUrl('/', { skipLocationChange: true })
+          .then(() => this.router.navigateByUrl(url));
+      },
+      error: () => this.toast.error('Không chuyển được tổ chức'),
+    });
+  }
+}

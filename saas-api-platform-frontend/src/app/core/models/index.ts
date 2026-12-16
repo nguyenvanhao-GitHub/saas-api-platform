@@ -27,20 +27,31 @@ export interface User {
   email: string;
   fullName: string;
   role: 'USER' | 'ADMIN';
-  apiKey: string;
-  status: 'ACTIVE' | 'BLOCKED';
+  status: 'ACTIVE' | 'LOCKED';
   createdAt: string;
   updatedAt: string;
 }
 
-export interface AuthResponse {
+export type MemberRole = 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  slug: string;
+  role: MemberRole;
+  current?: boolean;
+}
+
+/** Response of login / register / refresh / switch-organization. */
+export interface AuthSession {
   accessToken: string;
-  refreshToken?: string;
+  expiresIn: number;
   userId: string;
   email: string;
   fullName: string;
-  role: string;
-  apiKey: string;
+  role: 'USER' | 'ADMIN';
+  organization: OrganizationSummary;
+  permissions: string[];
 }
 
 export interface Product {
@@ -111,22 +122,28 @@ export interface WebhookDeliveryLog {
 
 export interface ApiKeyItem {
   id: string;
-  userId: string;
+  organizationId: string;
   keyName: string;
-  apiKey: string;
+  keyPrefix: string;
   maskedKey: string;
-  scopes?: string;
-  ipWhitelist?: string;
+  allowedApis: string[];
+  ipWhitelist?: string | null;
   rateLimitPerMinute: number;
   isActive: boolean;
-  expiresAt?: string;
-  lastUsedAt?: string;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
   createdAt: string;
+  createdBy?: string | null;
+}
+
+/** Only the create response carries the plaintext key, exactly once. */
+export interface CreatedApiKey extends ApiKeyItem {
+  apiKey: string;
 }
 
 export interface CreateApiKeyDto {
   keyName: string;
-  scopes?: string;
+  allowedApis?: string[];
   ipWhitelist?: string;
   rateLimitPerMinute?: number;
   expiresAt?: string;
@@ -163,16 +180,6 @@ export interface Coupon {
   finalPrice?: number;
 }
 
-export interface UsageStats {
-  userId: string;
-  email: string;
-  apiKey: string;
-  totalRequestsUsed: number;
-  requestsThisMinute: number;
-  rateLimitPerMinute: number;
-  remainingQuotaThisMinute: number;
-}
-
 export interface AdminDashboard {
   totalUsers: number;
   totalActiveSubscriptions: number;
@@ -183,10 +190,9 @@ export interface AdminDashboard {
 }
 
 export interface DeveloperDashboard {
-  apiKey: string;
+  activeApiKeys: number;
   totalRequestsUsed: number;
   requestsThisMinute: number;
-  rateLimitPerMinute: number;
   totalSpent: number;
   activeSubscriptions: Subscription[];
   recentInvoices: Invoice[];
@@ -238,11 +244,13 @@ export interface CreateAlertDto {
 export interface TeamMember {
   id: string;
   organizationId: string;
-  userId?: string;
+  userId?: string | null;
   invitedEmail: string;
-  role: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'VIEWER';
+  role: MemberRole;
   status: 'ACTIVE' | 'PENDING' | 'REVOKED';
   createdAt: string;
+  /** Present once the invite has been accepted by a registered user. */
+  user?: { id: string; email: string; fullName: string } | null;
 }
 
 export interface Organization {
@@ -260,6 +268,8 @@ export interface TeamInviteDto {
 }
 
 export interface TimeSeriesPoint {
+  /** Start of the hour, ISO 8601 (UTC). */
+  bucket: string;
   timeLabel: string;
   totalRequests: number;
   successRequests: number;
@@ -286,40 +296,6 @@ export interface AnalyticsOverview {
   topEndpoints: EndpointUsage[];
 }
 
-export interface MockEndpoint {
-  id: string;
-  userId: string;
-  name: string;
-  path: string;
-  httpMethod: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  responseStatus: number;
-  responseBody: string;
-  responseHeaders?: string;
-  isActive: boolean;
-  callCount: number;
-  createdAt: string;
-}
-
-export interface CreateMockDto {
-  name: string;
-  path: string;
-  httpMethod: string;
-  responseStatus: number;
-  responseBody: string;
-  responseHeaders?: string;
-}
-
-export interface AiCopilotMessage {
-  id?: string;
-  prompt: string;
-  reply: string;
-  codeSnippet?: string;
-  language?: string;
-  tokensEstimated?: number;
-  createdAt?: string;
-  isUser?: boolean;
-}
-
 export interface IpFirewallRule {
   id: string;
   ruleType: 'ALLOW' | 'DENY';
@@ -336,24 +312,22 @@ export interface CreateFirewallDto {
   description?: string;
 }
 
+/** A per-path rule on one upstream API; `httpMethod` '*' matches every method. */
 export interface EndpointPolicy {
   id: string;
+  upstreamApiId: string;
+  upstreamApi?: { slug: string; name: string };
   endpointPath: string;
   httpMethod: string;
-  rateLimitPerMin: number;
-  burstCapacity: number;
-  jsonSchemaValidation?: string;
   isPiiMaskingEnabled: boolean;
   isActive: boolean;
   createdAt: string;
 }
 
 export interface CreateEndpointPolicyDto {
+  upstreamApiId: string;
   endpointPath: string;
   httpMethod: string;
-  rateLimitPerMin: number;
-  burstCapacity: number;
-  jsonSchemaValidation?: string;
   isPiiMaskingEnabled: boolean;
 }
 

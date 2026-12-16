@@ -5,7 +5,7 @@ import { ApiResponse, PageResponse, User } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class UserService {
   private readonly apiUrl = `${environment.apiBaseUrl}/users`;
@@ -20,15 +20,16 @@ export class UserService {
     return this.http.put<ApiResponse<User>>(`${this.apiUrl}/me`, data);
   }
 
-  changePassword(data: { currentPassword: string; newPassword: string }): Observable<ApiResponse<void>> {
+  changePassword(data: {
+    currentPassword: string;
+    newPassword: string;
+  }): Observable<ApiResponse<void>> {
     return this.http.post<ApiResponse<void>>(`${this.apiUrl}/change-password`, data);
   }
 
-  rotateApiKey(): Observable<ApiResponse<User>> {
-    return this.http.post<ApiResponse<User>>(`${this.apiUrl}/regenerate-api-key`, {});
-  }
-
   getAllUsers(page: number = 0, size: number = 10): Observable<ApiResponse<PageResponse<User>>> {
-    return this.http.get<ApiResponse<PageResponse<User>>>(`${this.apiUrl}?page=${page}&size=${size}`);
+    return this.http.get<ApiResponse<PageResponse<User>>>(
+      `${this.apiUrl}?page=${page}&size=${size}`,
+    );
   }
 }

@@ -28,7 +28,6 @@ import { User } from '../../../core/models';
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_name') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_email') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_role') }}</th>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_apikey') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_status') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_created') }}</th>
               </tr>
@@ -49,12 +48,14 @@ import { User } from '../../../core/models';
                     {{ user.role }}
                   </span>
                 </td>
-                <td class="py-4 px-6 font-mono text-[11px] text-slate-400 select-all">
-                  {{ user.apiKey }}
-                </td>
                 <td class="py-4 px-6">
                   <span
-                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                    [class]="
+                      user.status === 'ACTIVE'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                        : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                    "
                   >
                     {{ user.status }}
                   </span>

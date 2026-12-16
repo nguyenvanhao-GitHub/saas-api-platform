@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, EndpointPolicy, CreateEndpointPolicyDto } from '../models';
@@ -11,8 +11,11 @@ export class EndpointPolicyService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiBaseUrl}/endpoint-policies`;
 
-  getPolicies(): Observable<EndpointPolicy[]> {
-    return this.http.get<ApiResponse<EndpointPolicy[]>>(this.apiUrl).pipe(map((res) => res.data));
+  getPolicies(upstreamApiId?: string): Observable<EndpointPolicy[]> {
+    const params = upstreamApiId ? new HttpParams().set('upstreamApiId', upstreamApiId) : undefined;
+    return this.http
+      .get<ApiResponse<EndpointPolicy[]>>(this.apiUrl, { params })
+      .pipe(map((res) => res.data));
   }
 
   createPolicy(dto: CreateEndpointPolicyDto): Observable<EndpointPolicy> {
@@ -28,7 +31,7 @@ export class EndpointPolicyService {
   }
 
   deletePolicy(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    return this.http.delete<ApiResponse<null>>(`${this.apiUrl}/${id}`).pipe(map(() => undefined));
   }
 
   previewMask(payload: string): Observable<{ raw: string; masked: string }> {

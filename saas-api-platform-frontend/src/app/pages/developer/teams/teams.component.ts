@@ -2,14 +2,16 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TeamService } from '../../../core/services/team.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { Organization } from '../../../core/models';
+import { MemberRole, Organization } from '../../../core/models';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 
 @Component({
   selector: 'app-teams',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HasPermissionDirective],
   template: `
     <div class="space-y-8">
       <!-- Header -->
@@ -20,6 +22,7 @@ import { Organization } from '../../../core/models';
         </div>
 
         <button
+          *appHasPermission="'member:manage'"
           (click)="showInviteModal.set(true)"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
         >
@@ -93,6 +96,7 @@ import { Organization } from '../../../core/models';
             >
               <option value="ADMIN">Admin (Toàn quyền quản lý Key & Nhóm)</option>
               <option value="DEVELOPER">Developer (Tạo Key & Gọi Gateway)</option>
+              <option value="SUPPORT">Support (Xem & xử lý ticket)</option>
               <option value="VIEWER">Viewer (Chỉ xem Dashboard & Báo Cáo)</option>
             </select>
           </div>
@@ -136,24 +140,41 @@ import { Organization } from '../../../core/models';
                     <div
                       class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300 text-xs font-mono"
                     >
-                      {{ m.invitedEmail.charAt(0).toUpperCase() }}
+                      {{ (m.user?.fullName || m.invitedEmail).charAt(0).toUpperCase() }}
                     </div>
-                    <span>{{ m.invitedEmail }}</span>
+                    <div>
+                      <span class="block">{{ m.user?.fullName || 'Chưa đăng ký' }}</span>
+                      <span class="block text-[11px] font-mono text-slate-400">{{
+                        m.user?.email || m.invitedEmail
+                      }}</span>
+                    </div>
                   </div>
                 </td>
                 <td class="py-4 px-6">
-                  <span
-                    [class]="
-                      m.role === 'OWNER'
-                        ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                        : m.role === 'ADMIN'
-                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                          : 'bg-brand-500/10 text-brand-400 border-brand-500/20'
-                    "
-                    class="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold border"
-                  >
-                    {{ m.role }}
-                  </span>
+                  @if (canManage() && m.role !== 'OWNER') {
+                    <select
+                      [ngModel]="m.role"
+                      (ngModelChange)="changeRole(m.id, $event)"
+                      class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-white"
+                    >
+                      @for (role of assignableRoles; track role) {
+                        <option [value]="role">{{ role }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span
+                      [class]="
+                        m.role === 'OWNER'
+                          ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                          : m.role === 'ADMIN'
+                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            : 'bg-brand-500/10 text-brand-400 border-brand-500/20'
+                      "
+                      class="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold border"
+                    >
+                      {{ m.role }}
+                    </span>
+                  }
                 </td>
                 <td class="py-4 px-6">
                   <span
@@ -172,7 +193,7 @@ import { Organization } from '../../../core/models';
                 </td>
                 <td class="py-4 px-6 text-right">
                   <button
-                    *ngIf="m.role !== 'OWNER'"
+                    *ngIf="m.role !== 'OWNER' && canManage()"
                     (click)="removeMember(m.id)"
                     class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
                     title="Xóa thành viên"
@@ -202,12 +223,16 @@ export class TeamsComponent implements OnInit {
   private teamService = inject(TeamService);
   private toastService = inject(ToastService);
   private translationService = inject(TranslationService);
+  private auth = inject(AuthService);
 
   public org = signal<Organization | null>(null);
   public showInviteModal = signal(false);
 
   public inviteEmail = '';
   public inviteRole = 'DEVELOPER';
+
+  public readonly assignableRoles: MemberRole[] = ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'];
+  public canManage = () => this.auth.can('member:manage');
 
   public t = (k: string) => this.translationService.t(k);
 
@@ -241,6 +266,19 @@ export class TeamsComponent implements OnInit {
         },
         error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi gửi lời mời'),
       });
+  }
+
+  changeRole(memberId: string, role: MemberRole): void {
+    this.teamService.updateMemberRole(memberId, role).subscribe({
+      next: () => {
+        this.toastService.success('Đã cập nhật vai trò');
+        this.loadOrg();
+      },
+      error: (err) => {
+        this.toastService.error(err.error?.message || 'Không đổi được vai trò');
+        this.loadOrg();
+      },
+    });
   }
 
   removeMember(memberId: string): void {
