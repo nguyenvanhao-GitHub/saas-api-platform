@@ -66,14 +66,15 @@ export class AuthService {
   refreshAccessToken(): Observable<string | null> {
     if (!this.refreshInFlight$) {
       this.refreshInFlight$ = this.http
-        .post<ApiResponse<AuthSession>>(
+        // 200 with a new session, or 204 (empty body) when nobody is signed in.
+        .post<ApiResponse<AuthSession> | null>(
           `${this.apiUrl}/refresh-token`,
           {},
           { withCredentials: true },
         )
         .pipe(
-          tap((res) => this.session.set(res.data)),
-          map((res) => res.data.accessToken),
+          tap((res) => this.session.set(res?.data ?? null)),
+          map((res) => res?.data.accessToken ?? null),
           catchError(() => {
             this.session.set(null);
             return of(null);

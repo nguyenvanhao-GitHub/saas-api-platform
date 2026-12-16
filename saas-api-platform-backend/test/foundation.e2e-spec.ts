@@ -92,6 +92,11 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
       expect(refreshed.body.data.accessToken).toEqual(expect.any(String));
     });
 
+    it('answers 204, not an error, when there is no session to restore', async () => {
+      const res = await http.post('/api/v1/auth/refresh-token').expect(204);
+      expect(res.body).toEqual({});
+    });
+
     it('revokes the access token on logout', async () => {
       const token = await registerAndLogin(app, 'logout@test.local');
       await http.post('/api/v1/auth/logout').set('Authorization', `Bearer ${token}`).expect(200);

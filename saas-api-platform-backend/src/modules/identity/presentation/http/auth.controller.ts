@@ -56,8 +56,18 @@ export class AuthController {
   @Public()
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rotate the refresh cookie and get a new access token' })
+  @ApiOperation({
+    summary: 'Rotate the refresh cookie and get a new access token',
+    description:
+      '204 when the request carries no refresh cookie (nobody is signed in), ' +
+      '401 when the cookie is invalid, expired or replayed.',
+  })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // A first visit has no session to restore; that is not an error.
+    if (!this.cookie(req)) {
+      res.status(HttpStatus.NO_CONTENT);
+      return;
+    }
     try {
       return ok(this.respond(res, await this.auth.refresh(this.cookie(req))));
     } catch (error) {
