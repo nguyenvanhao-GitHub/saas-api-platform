@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, CardPaymentRequest, Invoice, PageResponse, VietQrResponse } from '../models';
+import { ApiResponse, Invoice, PageResponse, VietQrResponse } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class InvoiceService {
   private readonly apiUrl = `${environment.apiBaseUrl}/invoices`;
@@ -21,35 +21,36 @@ export class InvoiceService {
     return this.http.post<ApiResponse<Invoice>>(`${this.apiUrl}/generate`, {});
   }
 
-  payInvoice(id: string): Observable<ApiResponse<Invoice>> {
-    return this.http.post<ApiResponse<Invoice>>(`${this.apiUrl}/${id}/pay`, {});
-  }
-
-  payWithCreditCard(request: CardPaymentRequest): Observable<ApiResponse<any>> {
-    return this.http.post<ApiResponse<any>>(`${this.paymentsUrl}/card/pay`, request);
-  }
-
   getVietQr(invoiceId: string): Observable<ApiResponse<VietQrResponse>> {
     return this.http.get<ApiResponse<VietQrResponse>>(`${this.paymentsUrl}/vietqr/${invoiceId}`);
   }
 
-  confirmPaymentWebhook(transactionReference: string): Observable<ApiResponse<any>> {
-    return this.http.post<ApiResponse<any>>(`${this.paymentsUrl}/webhook?transactionReference=${transactionReference}`, {});
+  /** Sandbox only: the backend runs the same settlement path a signed bank webhook uses. */
+  simulateVietQrTransfer(invoiceId: string): Observable<ApiResponse<unknown>> {
+    return this.http.post<ApiResponse<unknown>>(
+      `${this.paymentsUrl}/sandbox/vietqr/${invoiceId}/simulate`,
+      {},
+    );
   }
 
   downloadInvoicePdf(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/${invoiceId}/pdf`, {
-      responseType: 'blob'
+      responseType: 'blob',
     });
   }
 
   exportInvoicesCsv(): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/export/csv`, {
-      responseType: 'blob'
+      responseType: 'blob',
     });
   }
 
-  getAllInvoices(page: number = 0, size: number = 10): Observable<ApiResponse<PageResponse<Invoice>>> {
-    return this.http.get<ApiResponse<PageResponse<Invoice>>>(`${this.apiUrl}/admin?page=${page}&size=${size}`);
+  getAllInvoices(
+    page: number = 0,
+    size: number = 10,
+  ): Observable<ApiResponse<PageResponse<Invoice>>> {
+    return this.http.get<ApiResponse<PageResponse<Invoice>>>(
+      `${this.apiUrl}/admin?page=${page}&size=${size}`,
+    );
   }
 }

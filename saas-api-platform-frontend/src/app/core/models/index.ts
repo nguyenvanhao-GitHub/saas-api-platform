@@ -26,7 +26,7 @@ export interface User {
   id: string;
   email: string;
   fullName: string;
-  role: 'ROLE_DEVELOPER' | 'ROLE_ADMIN';
+  role: 'USER' | 'ADMIN';
   apiKey: string;
   status: 'ACTIVE' | 'BLOCKED';
   createdAt: string;
@@ -83,7 +83,8 @@ export interface VietQrResponse {
   accountHolderName: string;
   transferMemo: string;
   qrImageUrl: string;
-  quickPaymentDeepLink: string;
+  /** True when the backend runs in payment sandbox mode (demo environments). */
+  sandbox: boolean;
 }
 
 export interface WebhookEndpoint {
@@ -215,23 +216,6 @@ export interface AppNotification {
 
 export interface UnreadCount {
   unreadCount: number;
-}
-
-export interface SocialLoginRequest {
-  provider: 'GOOGLE' | 'GITHUB';
-  socialId?: string;
-  email: string;
-  fullName: string;
-  avatarUrl?: string;
-}
-
-export interface CardPaymentRequest {
-  invoiceId: string;
-  cardNumber: string;
-  cardHolder: string;
-  expiry: string;
-  cvc: string;
-  stripePaymentMethodId?: string;
 }
 
 export interface UsageAlert {
