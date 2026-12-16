@@ -62,7 +62,10 @@ jobs:
             --exit-code
       - name: E2E tests (real PostgreSQL + Redis)
         run: npm run test:e2e
-      - run: npm run build
+      - name: Build (the Docker image starts dist/main.js)
+        run: |
+          npm run build
+          test -f dist/main.js
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
