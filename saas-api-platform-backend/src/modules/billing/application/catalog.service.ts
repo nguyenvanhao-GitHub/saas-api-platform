@@ -5,6 +5,7 @@ import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { PricingRules } from '../domain/pricing.rules';
 import {
   CalculateQuoteDto,
@@ -17,24 +18,37 @@ const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
+export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
+
+const toProductView = (product: ApiProduct): ProductView => ({
+  ...product,
+  basePrice: Number(product.basePrice),
+});
+
 @Injectable()
 export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly webhooks: WebhooksService,
   ) {}
 
   // ---- Products -----------------------------------------------------------
 
-  async listProducts(): Promise<ApiProduct[]> {
-    const cached = await this.redis.getJson<ApiProduct[]>(PRODUCTS_CACHE_KEY);
+  /**
+   * Decimal prices are converted before caching: a Prisma Decimal serializes
+   * to a string, so the cached copy would otherwise disagree with the contract.
+   */
+  async listProducts(): Promise<ProductView[]> {
+    const cached = await this.redis.getJson<ProductView[]>(PRODUCTS_CACHE_KEY);
     if (cached) return cached;
     const items = await this.prisma.apiProduct.findMany({
       where: { isDeleted: false },
       orderBy: { createdAt: 'asc' },
     });
-    await this.redis.setJson(PRODUCTS_CACHE_KEY, items, 120);
-    return items;
+    const views = items.map(toProductView);
+    await this.redis.setJson(PRODUCTS_CACHE_KEY, views, 120);
+    return views;
   }
 
   async getProduct(id: string): Promise<ApiProduct> {
@@ -96,6 +110,11 @@ export class CatalogService {
         content: `Bạn đã kích hoạt gói ${product.name} (${product.planType}).`,
         type: 'SUCCESS',
       },
+    });
+    await this.webhooks.publish(user.userId, 'subscription.created', {
+      subscriptionId: subscription.id,
+      productCode: product.code,
+      planType: product.planType,
     });
     return subscription;
   }
@@ -174,13 +193,15 @@ export class CatalogService {
     const coupon = dto.couponCode
       ? await this.findUsableCoupon(dto.couponCode).catch(() => null)
       : null;
-    return PricingRules.calculate({
+    const quote = PricingRules.calculate({
       planType: dto.planType,
       basePriceUsd: dto.basePriceUsd,
       requestsUsed: dto.requestsUsed,
       couponDiscountType: coupon?.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | undefined,
       couponDiscountValue: coupon ? Number(coupon.discountValue) : undefined,
     });
+    // An unusable code does not fail the quote, but the caller must be able to tell.
+    return { ...quote, appliedCouponCode: coupon?.code ?? null };
   }
 
   private async findUsableCoupon(code: string): Promise<Coupon> {

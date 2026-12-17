@@ -1,3 +1,5 @@
+import { createServer, IncomingHttpHeaders } from 'http';
+import { AddressInfo } from 'net';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import { VietQrRules } from '../src/modules/billing/domain/vietqr.rules';
@@ -29,6 +31,15 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         (c: { category: string }) => c.category === 'DATABASE',
       );
       expect(db.status).toBe('OPERATIONAL');
+    });
+
+    it('serves the public status contract', async () => {
+      const res = await http.get('/api/v1/public/status').expect(200);
+      expect(['ALL_SYSTEMS_OPERATIONAL', 'DEGRADED_PERFORMANCE', 'MAJOR_OUTAGE']).toContain(
+        res.body.data.overallStatus,
+      );
+      expect(res.body.data.servicesCount).toBe(res.body.data.services.length);
+      expect(res.body.data.uptimeSeconds).toBeGreaterThanOrEqual(0);
     });
 
     it('is secure by default: routes without @Public need a token', async () => {
@@ -81,6 +92,11 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .set('Cookie', cookie)
         .expect(200);
       expect(refreshed.body.data.accessToken).toEqual(expect.any(String));
+    });
+
+    it('answers 204, not an error, when there is no session to restore', async () => {
+      const res = await http.post('/api/v1/auth/refresh-token').expect(204);
+      expect(res.body).toEqual({});
     });
 
     it('revokes the access token on logout', async () => {
@@ -164,6 +180,56 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
     });
   });
 
+  describe('billing quote', () => {
+    it('prices a tiered plan and says whether the coupon was applied', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      await http
+        .post('/api/v1/coupons')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ code: 'HALF', discountType: 'PERCENTAGE', discountValue: 50, maxUses: 10 })
+        .expect(201);
+
+      const quote = (couponCode?: string) =>
+        http
+          .post('/api/v1/billing/quote')
+          .send({ planType: 'TIERED', basePriceUsd: 49, requestsUsed: 15000, couponCode })
+          .expect(200);
+
+      const withCoupon = await quote('half');
+      expect(withCoupon.body.data).toMatchObject({
+        subtotalUsd: 109,
+        discountUsd: 54.5,
+        appliedCouponCode: 'HALF',
+      });
+
+      const unknown = await quote('NOPE');
+      expect(unknown.body.data.discountUsd).toBe(0);
+      expect(unknown.body.data.appliedCouponCode).toBeNull();
+    });
+  });
+
+  describe('product catalogue', () => {
+    it('returns prices as numbers, also when served from the cache', async () => {
+      const admin = await createAdminAndLogin(app, prisma, 'catalog-admin@test.local');
+      await http
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({
+          code: 'GROWTH',
+          name: 'Growth',
+          basePrice: 49.5,
+          planType: 'TIERED',
+          rateLimitPerMinute: 600,
+        })
+        .expect(201);
+
+      const first = await http.get('/api/v1/products').expect(200);
+      const cached = await http.get('/api/v1/products').expect(200);
+      expect(first.body.data[0].basePrice).toBe(49.5);
+      expect(cached.body.data[0].basePrice).toBe(49.5);
+    });
+  });
+
   describe('payments', () => {
     it('only settles signed bank callbacks, exactly once', async () => {
       const token = await registerAndLogin(app, 'payer@test.local');
@@ -225,6 +291,59 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .send({ targetUrl: 'http://169.254.169.254/latest/meta-data' })
         .expect(400);
       expect(res.body.detail).toContain('nội bộ');
+    });
+
+    it('delivers a signed subscription.created event to subscribed endpoints', async () => {
+      const received: Array<{ headers: IncomingHttpHeaders; body: string }> = [];
+      const receiver = createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          received.push({ headers: req.headers, body });
+          res.end('ok');
+        });
+      });
+      await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+      const { port } = receiver.address() as AddressInfo;
+
+      try {
+        const admin = await createAdminAndLogin(app, prisma, 'hooks-admin@test.local');
+        const product = await http
+          .post('/api/v1/products')
+          .set('Authorization', `Bearer ${admin}`)
+          .send({
+            code: 'HOOKS',
+            name: 'Hooks',
+            basePrice: 9,
+            planType: 'FIXED',
+            rateLimitPerMinute: 60,
+          })
+          .expect(201);
+
+        const token = await registerAndLogin(app, 'hooks-user@test.local');
+        await http
+          .post('/api/v1/webhooks')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ targetUrl: `http://127.0.0.1:${port}/hook`, events: 'subscription.created' })
+          .expect(201);
+        await http
+          .post(`/api/v1/subscriptions/${product.body.data.id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(201);
+
+        for (let attempt = 0; attempt < 40 && received.length === 0; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(received).toHaveLength(1);
+        expect(JSON.parse(received[0].body)).toMatchObject({
+          type: 'subscription.created',
+          data: { productCode: 'HOOKS', planType: 'FIXED' },
+        });
+        expect(received[0].headers['x-webhook-signature']).toEqual(expect.any(String));
+      } finally {
+        receiver.closeAllConnections();
+        await new Promise((resolve) => receiver.close(resolve));
+      }
     });
   });
 });

@@ -42,7 +42,9 @@ export class TicketSlaRules {
     >,
     now: Date = new Date(),
   ): { breached: boolean; reason: 'NONE' | 'RESPONSE_SLA' | 'RESOLUTION_SLA' } {
-    if (!ticket.firstRespondedAt && now.getTime() > ticket.slaResponseDueAt.getTime()) {
+    // Late either way: answered after the deadline, or still unanswered past it.
+    const respondedAt = ticket.firstRespondedAt ?? now;
+    if (respondedAt.getTime() > ticket.slaResponseDueAt.getTime()) {
       return { breached: true, reason: 'RESPONSE_SLA' };
     }
 

@@ -4,7 +4,7 @@
   "description": "Repository-level tooling: git hooks, commit message rules and formatting of staged files.",
   "scripts": {
     "prepare": "husky",
-    "lint": "npm --prefix saas-api-platform-backend run lint && npm --prefix saas-api-platform-frontend run lint"
+    "lint": "npm --prefix saas-api-platform-backend run lint && npm --prefix saas-api-platform-frontend run lint && npm --prefix saas-api-platform-portal run lint"
   },
   "commitlint": {
     "extends": [

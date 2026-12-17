@@ -64,9 +64,6 @@ import { Invoice, VietQrResponse } from '../../../core/models';
                 <td class="py-4 px-6 text-slate-400">{{ inv.createdAt | date: 'medium' }}</td>
                 <td class="py-4 px-6 font-bold text-white text-sm">
                   {{ inv.amount | currency: 'USD' }}
-                  <span class="text-[10px] text-slate-400 block"
-                    >≈ {{ inv.amount * 25450 | number }} VNĐ</span
-                  >
                 </td>
                 <td class="py-4 px-6">
                   <span

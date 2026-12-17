@@ -152,19 +152,19 @@ export interface CreateApiKeyDto {
 export interface PublicServiceStatus {
   name: string;
   category: string;
-  status: 'OPERATIONAL' | 'DEGRADED' | 'OUTAGE';
+  status: 'OPERATIONAL' | 'DEGRADED' | 'DOWN';
   latencyMs: number;
-  uptime: string;
 }
 
+/** GET /public/status — see PublicStatusResponse in contracts/openapi.json. */
 export interface PublicStatusData {
-  overallStatus: string;
+  overallStatus: 'ALL_SYSTEMS_OPERATIONAL' | 'DEGRADED_PERFORMANCE' | 'MAJOR_OUTAGE';
+  uptimeSeconds: number;
   overallUptime: string;
   avgLatencyMs: number;
   servicesCount: number;
   services: PublicServiceStatus[];
   lastUpdated: string;
-  activeIncidents: any[];
 }
 
 export interface Coupon {

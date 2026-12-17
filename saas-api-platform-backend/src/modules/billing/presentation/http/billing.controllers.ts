@@ -21,6 +21,7 @@ import { Response } from 'express';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Public, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { CatalogService } from '../../application/catalog.service';
@@ -33,6 +34,7 @@ import {
   ValidateCouponDto,
   VietQrCallbackDto,
 } from './dto/billing.dto';
+import { ProductResponse, QuoteResponse } from './dto/billing.responses';
 import { PaymentSignatureGuard } from './guards/payment-signature.guard';
 
 @ApiTags('Billing Engine')
@@ -47,6 +49,7 @@ export class BillingEngineController {
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Price quote for FIXED / METERED / TIERED plans, with coupon and VAT' })
+  @ApiOkEnvelope(QuoteResponse)
   async quote(@Body() dto: CalculateQuoteDto) {
     return ok(await this.catalog.quote(dto), this.i18n.t('billing.calculated'));
   }
@@ -59,12 +62,15 @@ export class ProductsController {
 
   @Public()
   @Get()
+  @ApiOperation({ summary: 'Public catalogue of API plans' })
+  @ApiOkEnvelope(ProductResponse, { isArray: true })
   async list() {
     return ok(await this.catalog.listProducts());
   }
 
   @Public()
   @Get(':id')
+  @ApiOkEnvelope(ProductResponse)
   async get(@Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.catalog.getProduct(id));
   }

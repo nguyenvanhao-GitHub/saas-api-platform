@@ -6,7 +6,7 @@ COPY prisma ./prisma
 RUN npm ci
 RUN npx prisma generate
 COPY . .
-RUN npm run build
+RUN npm run build && npm run build:seed
 
 # ---- runtime ------------------------------------------------------------
 FROM node:20-alpine
@@ -16,6 +16,8 @@ COPY package*.json ./
 COPY prisma ./prisma
 RUN npm ci --omit=dev && npx prisma generate && npm cache clean --force
 COPY --from=builder /app/dist ./dist
+# Demo data: docker compose exec backend npm run prisma:seed:prod
+COPY --from=builder /app/dist-seed ./dist-seed
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \

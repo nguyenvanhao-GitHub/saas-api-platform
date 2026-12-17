@@ -1,0 +1,396 @@
+import { HttpStatus } from '@nestjs/common';
+import { Readable } from 'stream';
+import { AppException } from '../../../shared/http/app-exception';
+import { RedisService } from '../../../shared/redis/redis.service';
+import { ApiKeyRules } from '../domain/api-key.rules';
+import { CircuitBreakerRegistry } from '../domain/circuit-breaker';
+import {
+  CachedApiKey,
+  CachedFirewallRule,
+  CachedPolicy,
+  CachedRoute,
+  GatewayConfigRepository,
+} from '../infrastructure/gateway-config.repository';
+import {
+  RateLimitDecision,
+  RateLimiter,
+  UpstreamClient,
+  UpstreamError,
+  UpstreamRequest,
+  UpstreamResponse,
+} from './ports';
+import { ProxyInput, ProxyService, ProxyTrace } from './proxy.service';
+
+const KEY = `sk_live_${'a'.repeat(32)}`;
+
+const route: CachedRoute = {
+  organizationId: 'org-1',
+  organizationSlug: 'acme',
+  api: {
+    id: 'api-1',
+    slug: 'fx',
+    baseUrl: 'http://upstream.test/v1',
+    timeoutMs: 1000,
+    cacheTtlSeconds: 0,
+    rateLimitPerMinute: 100,
+  },
+};
+
+const apiKey: CachedApiKey = {
+  id: 'key-1',
+  organizationId: 'org-1',
+  allowedApis: [],
+  ipWhitelist: null,
+  rateLimitPerMinute: 60,
+  isActive: true,
+  expiresAt: null,
+};
+
+const allowed: RateLimitDecision = {
+  allowed: true,
+  limit: 60,
+  remaining: 59,
+  retryAfterSeconds: 0,
+};
+
+function jsonResponse(body: unknown, status = 200): UpstreamResponse {
+  const text = JSON.stringify(body);
+  return {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      'content-length': String(Buffer.byteLength(text)),
+      'set-cookie': 'upstream=1',
+      connection: 'keep-alive',
+    },
+    body: Readable.from([Buffer.from(text)]),
+  };
+}
+
+async function bodyOf(body: Readable | Buffer): Promise<string> {
+  if (Buffer.isBuffer(body)) return body.toString('utf8');
+  const chunks: Buffer[] = [];
+  for await (const chunk of body) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** Everything the proxy depends on, replaceable per test. */
+function setup(
+  overrides: {
+    route?: CachedRoute | null;
+    key?: CachedApiKey | null;
+    firewall?: CachedFirewallRule[];
+    policies?: CachedPolicy[];
+    rate?: RateLimitDecision;
+    send?: (request: UpstreamRequest) => Promise<UpstreamResponse>;
+  } = {},
+) {
+  const config = {
+    route: jest.fn().mockResolvedValue(overrides.route === undefined ? route : overrides.route),
+    apiKey: jest.fn().mockResolvedValue(overrides.key === undefined ? apiKey : overrides.key),
+    firewallRules: jest.fn().mockResolvedValue(overrides.firewall ?? []),
+    policies: jest.fn().mockResolvedValue(overrides.policies ?? []),
+  };
+  const cache = new Map<string, unknown>();
+  const redis = {
+    getJson: jest.fn((key: string) => Promise.resolve(cache.get(key) ?? null)),
+    setJson: jest.fn((key: string, value: unknown) => {
+      cache.set(key, value);
+      return Promise.resolve();
+    }),
+  };
+  const limiter: RateLimiter = { consume: jest.fn().mockResolvedValue(overrides.rate ?? allowed) };
+  const upstream: UpstreamClient = {
+    send: jest.fn(overrides.send ?? (() => Promise.resolve(jsonResponse({ ok: true })))),
+  };
+  const breakers = new CircuitBreakerRegistry({ failureThreshold: 2, openMs: 30_000 });
+  const service = new ProxyService(
+    config as unknown as GatewayConfigRepository,
+    redis as unknown as RedisService,
+    limiter,
+    upstream,
+    breakers,
+  );
+  return { service, config, redis, limiter, upstream, breakers };
+}
+
+function input(overrides: Partial<ProxyInput> = {}): ProxyInput {
+  return {
+    orgSlug: 'acme',
+    apiSlug: 'fx',
+    rawPath: '/rates',
+    search: 'base=USD',
+    method: 'GET',
+    headers: { 'x-api-key': KEY },
+    body: Readable.from([]),
+    clientIp: '203.0.113.7',
+    requestId: 'req-1',
+    protocol: 'https',
+    ...overrides,
+  };
+}
+
+function newTrace(): ProxyTrace {
+  return { startedAt: Date.now() };
+}
+
+async function rejection(promise: Promise<unknown>): Promise<{ status: number; code: string }> {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(AppException);
+    const exception = error as AppException;
+    return {
+      status: exception.getStatus(),
+      code: (exception.getResponse() as { code: string }).code,
+    };
+  }
+  throw new Error('expected the request to be rejected');
+}
+
+describe('ProxyService pipeline', () => {
+  describe('routing, firewall and API key (first stage)', () => {
+    it('answers 404 for an unknown organization or API', async () => {
+      const { service } = setup({ route: null });
+      await expect(rejection(service.handle(input(), newTrace()))).resolves.toEqual({
+        status: HttpStatus.NOT_FOUND,
+        code: 'GATEWAY_ROUTE_NOT_FOUND',
+      });
+    });
+
+    it('blocks a denied IP before looking up the key, and records the rule', async () => {
+      const { service, config } = setup({
+        firewall: [{ id: 'rule-9', ruleType: 'DENY', cidrIp: '203.0.113.0/24', isActive: true }],
+      });
+      const trace = newTrace();
+      await expect(rejection(service.handle(input(), trace))).resolves.toEqual({
+        status: HttpStatus.FORBIDDEN,
+        code: 'IP_BLOCKED',
+      });
+      expect(trace.firewallRuleId).toBe('rule-9');
+      expect(config.apiKey).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 when the key header is missing', async () => {
+      const { service } = setup();
+      await expect(rejection(service.handle(input({ headers: {} }), newTrace()))).resolves.toEqual({
+        status: HttpStatus.UNAUTHORIZED,
+        code: 'API_KEY_MISSING',
+      });
+    });
+
+    it('does not query storage for a malformed key', async () => {
+      const { service, config } = setup();
+      const result = await rejection(
+        service.handle(input({ headers: { 'x-api-key': 'not-a-key' } }), newTrace()),
+      );
+      expect(result.code).toBe('API_KEY_INVALID');
+      expect(config.apiKey).not.toHaveBeenCalled();
+    });
+
+    it('looks keys up by their SHA-256 hash, never the plaintext', async () => {
+      const { service, config } = setup();
+      await service.handle(input(), newTrace());
+      expect(config.apiKey).toHaveBeenCalledWith(ApiKeyRules.hash(KEY));
+    });
+
+    it('treats a key of another organization exactly like an unknown key', async () => {
+      const { service } = setup({ key: { ...apiKey, organizationId: 'org-2' } });
+      await expect(rejection(service.handle(input(), newTrace()))).resolves.toEqual({
+        status: HttpStatus.UNAUTHORIZED,
+        code: 'API_KEY_INVALID',
+      });
+    });
+
+    it.each([
+      ['a revoked key', { isActive: false }, HttpStatus.UNAUTHORIZED, 'API_KEY_INVALID'],
+      ['an expired key', { expiresAt: '2020-01-01T00:00:00Z' }, 401, 'API_KEY_EXPIRED'],
+      ['a key scoped to other APIs', { allowedApis: ['crm'] }, 403, 'API_KEY_SCOPE'],
+      ['a key for other IPs', { ipWhitelist: '10.0.0.0/8' }, 403, 'API_KEY_IP_NOT_ALLOWED'],
+    ])('rejects %s', async (_label, patch, status, code) => {
+      const { service } = setup({ key: { ...apiKey, ...patch } });
+      await expect(rejection(service.handle(input(), newTrace()))).resolves.toEqual({
+        status,
+        code,
+      });
+    });
+  });
+
+  describe('limits (second stage)', () => {
+    it('uses the stricter of the key and API limits, bucketed per key and API', async () => {
+      const { service, limiter } = setup();
+      await service.handle(input(), newTrace());
+      expect(limiter.consume).toHaveBeenCalledWith('key-1:api-1', 60);
+    });
+
+    it('answers 429 with Retry-After and never calls the upstream', async () => {
+      const { service, upstream } = setup({
+        rate: { allowed: false, limit: 60, remaining: 0, retryAfterSeconds: 7 },
+      });
+      let thrown: AppException | undefined;
+      try {
+        await service.handle(input(), newTrace());
+      } catch (error) {
+        thrown = error as AppException;
+      }
+      expect(thrown?.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+      expect(thrown?.headers['Retry-After']).toBe('7');
+      expect(upstream.send).not.toHaveBeenCalled();
+    });
+
+    it('rejects bodies over 10 MB from the declared length', async () => {
+      const { service } = setup();
+      const result = await rejection(
+        service.handle(
+          input({
+            method: 'POST',
+            headers: { 'x-api-key': KEY, 'content-length': String(11 * 1024 * 1024) },
+          }),
+          newTrace(),
+        ),
+      );
+      expect(result).toEqual({ status: HttpStatus.PAYLOAD_TOO_LARGE, code: 'PAYLOAD_TOO_LARGE' });
+    });
+
+    it('rejects path traversal', async () => {
+      const { service } = setup();
+      const result = await rejection(
+        service.handle(input({ rawPath: '/%2e%2e/admin' }), newTrace()),
+      );
+      expect(result).toEqual({ status: HttpStatus.BAD_REQUEST, code: 'INVALID_PATH' });
+    });
+
+    it('serves a cached GET without calling the upstream', async () => {
+      const { service, upstream } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+      });
+      const first = await service.handle(input(), newTrace());
+      const second = await service.handle(input(), newTrace());
+      expect(first.cache).toBe('MISS');
+      expect(second.cache).toBe('HIT');
+      expect(await bodyOf(second.body)).toBe('{"ok":true}');
+      expect(upstream.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the circuit after repeated upstream failures and fails fast', async () => {
+      const { service, upstream } = setup({
+        send: () => Promise.reject(new UpstreamError('unreachable', 'ECONNREFUSED')),
+      });
+      for (let i = 0; i < 2; i++) {
+        const result = await rejection(service.handle(input(), newTrace()));
+        expect(result.code).toBe('UPSTREAM_UNAVAILABLE');
+      }
+      const result = await rejection(service.handle(input(), newTrace()));
+      expect(result).toEqual({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        code: 'UPSTREAM_CIRCUIT_OPEN',
+      });
+      expect(upstream.send).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('upstream (third stage)', () => {
+    it('forwards to the upstream path with identity headers and without secrets', async () => {
+      const { service, upstream } = setup();
+      await service.handle(
+        input({
+          headers: {
+            'x-api-key': KEY,
+            cookie: 'session=1',
+            'x-forwarded-for': '1.2.3.4',
+            connection: 'keep-alive',
+            accept: 'application/json',
+          },
+        }),
+        newTrace(),
+      );
+      const sent = (upstream.send as jest.Mock).mock.calls[0][0] as UpstreamRequest;
+      expect(sent.url.toString()).toBe('http://upstream.test/v1/rates?base=USD');
+      expect(sent.timeoutMs).toBe(1000);
+      expect(sent.body).toBeUndefined();
+      expect(sent.headers).toMatchObject({
+        accept: 'application/json',
+        'x-forwarded-for': '203.0.113.7',
+        'x-forwarded-proto': 'https',
+        'x-request-id': 'req-1',
+        'x-gateway-organization': 'acme',
+      });
+      expect(sent.headers).not.toHaveProperty('x-api-key');
+      expect(sent.headers).not.toHaveProperty('cookie');
+      expect(sent.headers).not.toHaveProperty('connection');
+    });
+
+    it('streams the response through, minus set-cookie and hop-by-hop headers', async () => {
+      const { service } = setup();
+      const result = await service.handle(input(), newTrace());
+      expect(result.cache).toBe('BYPASS');
+      expect(result.headers['X-RateLimit-Remaining']).toBe('59');
+      expect(result.headers).not.toHaveProperty('set-cookie');
+      expect(result.headers).not.toHaveProperty('connection');
+      expect(await bodyOf(result.body)).toBe('{"ok":true}');
+    });
+
+    it('masks PII when the endpoint policy asks for it', async () => {
+      const { service } = setup({
+        policies: [
+          {
+            id: 'p-1',
+            endpointPath: '/rates',
+            httpMethod: 'GET',
+            isPiiMaskingEnabled: true,
+            isActive: true,
+          },
+        ],
+        send: () => Promise.resolve(jsonResponse({ email: 'jane.doe@example.com' })),
+      });
+      const result = await service.handle(input(), newTrace());
+      const text = await bodyOf(result.body);
+      expect(text).not.toContain('jane.doe@example.com');
+      expect(result.headers).not.toHaveProperty('content-length');
+    });
+
+    it.each([
+      ['timeout', HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT'],
+      ['blocked', HttpStatus.BAD_GATEWAY, 'UPSTREAM_BLOCKED'],
+      ['unreachable', HttpStatus.BAD_GATEWAY, 'UPSTREAM_UNAVAILABLE'],
+    ] as const)('maps a %s failure to %s', async (kind, status, code) => {
+      const { service } = setup({ send: () => Promise.reject(new UpstreamError(kind, kind)) });
+      await expect(rejection(service.handle(input(), newTrace()))).resolves.toEqual({
+        status,
+        code,
+      });
+    });
+
+    it('refuses to buffer an oversized response it must inspect', async () => {
+      const big = Buffer.alloc(1024 * 1024 + 1, 'a');
+      const { service } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+        send: () =>
+          Promise.resolve({
+            status: 200,
+            headers: { 'content-type': 'text/plain' },
+            body: Readable.from([big]),
+          }),
+      });
+      const result = await rejection(service.handle(input(), newTrace()));
+      expect(result).toEqual({
+        status: HttpStatus.BAD_GATEWAY,
+        code: 'UPSTREAM_RESPONSE_TOO_LARGE',
+      });
+    });
+
+    it('fills the trace with the time spent in each stage', async () => {
+      const { service } = setup();
+      const trace = newTrace();
+      await service.handle(input(), trace);
+      expect(trace).toMatchObject({
+        organizationId: 'org-1',
+        upstreamApiId: 'api-1',
+        apiKeyId: 'key-1',
+        path: '/rates',
+      });
+      expect(trace.authMs).toEqual(expect.any(Number));
+      expect(trace.preUpstreamMs).toBeGreaterThanOrEqual(trace.authMs ?? 0);
+    });
+  });
+});

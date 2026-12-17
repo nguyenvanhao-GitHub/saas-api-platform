@@ -11,11 +11,14 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
+    "build:seed": "tsc -p tsconfig.seed.json",
+    "prisma:seed:prod": "node dist-seed/seed.js",
+    "openapi:export": "ts-node --transpile-only scripts/export-openapi.ts",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
-    "lint": "eslint \"{src,test,prisma}/**/*.ts\"",
-    "format": "prettier --write \"{src,test,prisma}/**/*.ts\"",
-    "format:check": "prettier --check \"{src,test,prisma}/**/*.ts\"",
+    "lint": "eslint \"{src,test,prisma,scripts}/**/*.ts\"",
+    "format": "prettier --write \"{src,test,prisma,scripts}/**/*.ts\"",
+    "format:check": "prettier --check \"{src,test,prisma,scripts}/**/*.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:cov": "jest --coverage",
     "prisma:deploy": "prisma migrate deploy"
@@ -104,7 +107,10 @@
     "testEnvironment": "node",
     "coverageThreshold": {
       "global": {
-        "lines": 18
+        "lines": 65,
+        "statements": 63,
+        "branches": 58,
+        "functions": 53
       }
     }
   }

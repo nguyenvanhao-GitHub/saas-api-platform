@@ -38,8 +38,10 @@ export class UsageRecorder {
     if (!trace.organizationId) return; // unknown route: nothing tenant-scoped to record
 
     const totalMs = Math.max(0, done.finishedAt - trace.startedAt);
-    const authMs = trace.authMs ?? 0;
     const preUpstream = trace.preUpstreamMs ?? totalMs;
+    // No authMs means the request was rejected during routing, the firewall or
+    // the key check: all of its time belongs to that first stage.
+    const authMs = trace.authMs ?? preUpstream;
     const gatewayMs = Math.max(0, preUpstream - authMs);
     const upstreamMs = trace.preUpstreamMs === undefined ? 0 : Math.max(0, totalMs - preUpstream);
     const endpoint = `/${done.apiSlug}${trace.path ?? ''}`;

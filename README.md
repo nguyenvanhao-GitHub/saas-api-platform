@@ -4,6 +4,7 @@
   <img src="https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20" />
   <img src="https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white" alt="NestJS 10" />
   <img src="https://img.shields.io/badge/Angular-18-DD0031?logo=angular&logoColor=white" alt="Angular 18" />
+  <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20Prisma-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white" alt="Redis" />
@@ -11,10 +12,73 @@
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker" />
 </p>
 
+[![CI/CD](https://github.com/nguyenvanhao-GitHub/saas-api-platform/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/nguyenvanhao-GitHub/saas-api-platform/actions/workflows/ci-cd.yml)
+
 A team registers its own backend APIs, issues API keys to its customers, and lets the
 platform sit in front of those APIs: it authenticates every call, enforces per-key rate
 limits, masks personal data in responses, caches GET requests, records traces, and bills
 for usage. Each team works inside its own **organization**, with roles for its members.
+
+<!-- After deploying (docs/deploy-vps.md), replace the two placeholders below with the real links. -->
+**Live demo:** console `https://app.<your-domain>` · public site `https://<your-domain>` ·
+sign in as `viewer@saas-platform.com` / `Viewer@123456` (read-only), or create your own account.
+
+![Console: calling the gateway from the playground, then reading the request's trace](docs/images/console-demo.gif)
+
+## Highlights
+
+1. **A real gateway data plane, measured.** Routing, IP firewall, hashed API keys, a token
+   bucket in a single Redis Lua script, response cache, circuit breaker, streaming proxy and
+   PII masking. Of 300 requests fired by 30 parallel clients, a key limited to 100/min
+   admits exactly 100.
+   On a shared 2 vCPU machine it serves about 1,000 req/s from cache and 830 req/s through
+   the upstream with no errors ([load test](loadtest/README.md)).
+2. **Security decided case by case, not bolted on.** Keys stored as SHA-256 and shown
+   once; short access JWTs with refresh-token rotation and reuse detection; tenant
+   isolation tested against IDOR; SSRF checks at save time and again at connect time
+   (DNS rebinding); constant-time signature checks on payment callbacks; idempotent
+   settlement under concurrent deliveries ([ADR 0003](docs/adr/0003-security-baseline.md)).
+3. **Tested at three levels, all in CI.** 205 unit tests (68% line coverage, CI threshold
+   65%), 23 HTTP tests against real PostgreSQL and Redis, and a Playwright suite that signs
+   up, puts an API behind the gateway, calls it and finds that request in the traces, on
+   the full Docker Compose stack. The OpenAPI contract and the portal's generated types are
+   checked for drift on every push.
+
+| Playground | Request trace |
+|---|---|
+| ![Playground](docs/images/console-playground.png) | ![Trace waterfall](docs/images/console-tracing.png) |
+| **Dashboard** | **Public pricing page (Next.js)** |
+| ![Dashboard](docs/images/console-dashboard.png) | ![Pricing](docs/images/portal-pricing.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Team member]) -->|HTTPS| proxy
+  client([API consumer]) -->|"/gw/{org}/{api}/* + X-API-KEY"| proxy
+  visitor([Visitor]) -->|HTTPS| proxy
+
+  subgraph host[Docker Compose]
+    proxy[Caddy or nginx]
+    console[Angular 18 console]
+    portal[Next.js 16 portal]
+    api[NestJS API and gateway]
+    upstream[Sample upstream]
+    pg[(PostgreSQL)]
+    redis[(Redis)]
+    mongo[(MongoDB)]
+  end
+
+  proxy -->|"/"| console
+  proxy -->|public site| portal
+  proxy -->|/api, /gw, /socket.io| api
+  portal -->|typed client from OpenAPI| api
+  api -->|proxied calls| upstream
+  api --> pg
+  api -->|rate limit, cache, sessions, queue| redis
+  api -->|request telemetry| mongo
+  api -.->|signed webhooks| receiver([Customer webhook endpoint])
+```
 
 ## How a request flows
 
@@ -39,7 +103,8 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 [layering](docs/adr/0001-modular-monolith-and-layering.md),
 [migrations](docs/adr/0002-prisma-migrations-and-driver-adapter.md),
 [security baseline](docs/adr/0003-security-baseline.md),
-[gateway data plane](docs/adr/0004-gateway-data-plane.md).
+[gateway data plane](docs/adr/0004-gateway-data-plane.md),
+[Next.js portal and API contract](docs/adr/0005-nextjs-portal-and-api-contract.md).
 
 ## What is in it
 
@@ -68,6 +133,11 @@ alerts and notifications in real time.
 playground that calls the gateway with an API key, live logs, team management with an
 organization switcher. Buttons and routes follow the member's permissions.
 
+**Portal** (Next.js 16, App Router): the public site, with landing, pricing with a live
+estimator (Server Action → billing engine), developer docs and a status page regenerated
+every 60 seconds. It calls the API through types generated from `contracts/openapi.json`,
+which CI keeps in sync with the backend. See [`saas-api-platform-portal/`](saas-api-platform-portal/).
+
 `services/sample-upstream` is a small Express service (FX rates, CRM customers, a "lab" API
 with slow and failing endpoints) so the gateway can be tried end to end without external services.
 
@@ -76,14 +146,17 @@ with slow and failing endpoints) so the gateway can be tried end to end without 
 ### Docker Compose
 
 ```bash
-docker compose up -d --build
-docker compose exec backend npx prisma migrate deploy
-docker compose exec backend npm run prisma:seed     # prints a demo API key once
+docker compose up -d --build                          # the backend applies migrations on start
+docker compose exec backend npm run prisma:seed:prod  # demo data; prints a demo API key once
 ```
 
 - Console: http://localhost
+- Portal: http://localhost:3001
 - API: http://localhost/api/v1 · Swagger: http://localhost/docs
 - Gateway: http://localhost/gw/acme/fx-rates/rates
+
+To put it online on a VPS with HTTPS (Caddy, Let's Encrypt), follow
+[`docs/deploy-vps.md`](docs/deploy-vps.md).
 
 ### Local development
 
@@ -101,6 +174,9 @@ cd services/sample-upstream && npm ci && npm run dev
 
 # Console
 cd saas-api-platform-frontend && npm ci && npm start
+
+# Portal (Node.js 24)
+cd saas-api-platform-portal && cp .env.example .env.local && npm ci && npm run dev
 ```
 
 ### Try the gateway
@@ -121,20 +197,35 @@ curl -i http://localhost:3000/gw/acme/lab/slow?ms=3000 -H "X-API-KEY: $KEY"  # 5
 | `dev@saas-platform.com` | `Dev@123456` | owner of the `acme` organization |
 | `viewer@saas-platform.com` | `Viewer@123456` | viewer in `acme` (read-only) |
 
+These are the local defaults. With `NODE_ENV=production` the seed takes the admin and
+owner passwords from `SEED_ADMIN_PASSWORD` and `SEED_DEV_PASSWORD` and refuses to run
+without them, so a public demo only exposes the viewer account.
+
 ## Tests and quality gates
 
 ```bash
 cd saas-api-platform-backend
 npm run lint && npm run format:check && npm run typecheck
-npm test            # unit tests: domain rules, token bucket under concurrency, SSRF guard
-npm run test:e2e    # HTTP tests against real PostgreSQL + Redis and a stub upstream
+npm run test:cov    # 205 unit tests, CI fails under 65% line coverage
+npm run test:e2e    # 23 HTTP tests against real PostgreSQL + Redis and a stub upstream
+
+cd e2e              # browser tests against a running stack (docker compose up first)
+npm ci && npx playwright install chromium && npx playwright test
 ```
 
-The e2e suite covers registration and refresh-token rotation, tenant isolation, the
-proxy pipeline (auth, rate limit 429, cache, PII masking, timeout 504, circuit breaker 503,
-IP block 403) and payment callbacks. CI (`.github/workflows/ci-cd.yml`) runs all of the
-above, checks that migrations match the Prisma schema, and builds both apps.
-Commits follow Conventional Commits (enforced by commitlint + husky).
+| Level | What it covers |
+|---|---|
+| Unit (Jest) | every stage and error code of the proxy pipeline, circuit breaker states, trace timing split, payment settlement (idempotency, races, underpayment), pricing and coupons, login and refresh rotation, SLA rules, permission guards, RFC 7807 errors, SSRF guard |
+| HTTP (Jest + Supertest) | registration and refresh rotation, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), payment callbacks, webhook delivery |
+| Browser (Playwright) | sign up, add an upstream API, create a key shown once, call the gateway, find that request in the traces; access control on the console |
+| Load (k6) | cache hits, calls through the upstream, rate-limit accuracy under concurrency ([results](loadtest/README.md)) |
+
+The portal has its own checks (`npm run lint`, `typecheck`, `test` with Vitest and React
+Testing Library, `build`). CI (`.github/workflows/ci-cd.yml`) runs all of the above,
+checks that migrations match the Prisma schema and that the OpenAPI contract and the
+portal's types are current, validates the production compose file and Caddyfile, runs the
+Playwright suite on the full Docker Compose stack, and deploys to the VPS from `main` when
+enabled. Commits follow Conventional Commits (enforced by commitlint + husky).
 
 ## Repository layout
 
@@ -143,14 +234,23 @@ saas-api-platform/
 ├── saas-api-platform-backend/     NestJS modular monolith, Prisma migrations, Jest + Supertest
 │   └── src/modules/{identity,gateway,billing,support,observability,webhooks,health}
 ├── saas-api-platform-frontend/    Angular 18 console, Tailwind CSS (compiled at build time)
+├── saas-api-platform-portal/      Next.js 16 public site: landing, pricing, docs, status
+├── contracts/openapi.json         API contract exported by the backend, used by the portal
 ├── services/sample-upstream/      Express demo upstream
-├── nginx/default.conf             Reverse proxy: /, /api, /gw, /socket.io
+├── e2e/                           Playwright browser tests
+├── loadtest/                      k6 load test and reference results
+├── nginx/default.conf             Reverse proxy for local Docker Compose
+├── deploy/                        Caddyfile and environment template for the VPS
 ├── docs/adr/                      Architecture decision records
-└── docker-compose.yml
+├── docs/deploy-vps.md             Deployment, demo reset, backups
+├── docker-compose.yml             Local stack
+└── docker-compose.prod.yml        VPS stack behind Caddy with HTTPS
 ```
 
 ## Roadmap
 
-- Customer-facing developer portal in Next.js (API catalogue, key self-service, usage)
+- Evaluate usage alert rules on a schedule (today they are stored and can be tested by hand)
+- Mask webhook signing secrets in the console and let owners rotate them
+- Move the Angular console to the generated API types
+- Build images in CI and publish them to GHCR instead of building on the server
 - OpenTelemetry export and Grafana dashboards
-- Deployment to a cloud provider with a public demo

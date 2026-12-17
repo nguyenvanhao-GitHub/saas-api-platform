@@ -1,12 +1,16 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap, timer } from 'rxjs';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { StatusService } from '../../core/services/status.service';
 import { TranslationService } from '../../core/services/translation.service';
-import { AppNotification } from '../../core/models';
+import { AppNotification, PublicStatusData } from '../../core/models';
 import { OrgSwitcherComponent } from '../../core/components/org-switcher.component';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-main-layout',
@@ -383,8 +387,9 @@ import { HasPermissionDirective } from '../../core/directives/has-permission.dir
             </div>
             <nav class="space-y-1">
               <a
-                routerLink="/docs-explorer"
-                routerLinkActive="bg-brand-600/20 text-brand-300 font-semibold border-l-2 border-brand-500 shadow-sm shadow-brand-500/10"
+                [href]="portalDocsUrl"
+                target="_blank"
+                rel="noopener"
                 class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all group"
               >
                 <svg
@@ -657,10 +662,11 @@ import { HasPermissionDirective } from '../../core/directives/has-permission.dir
             <a
               routerLink="/status"
               target="_blank"
-              class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all cursor-pointer shadow-sm shadow-emerald-500/5"
+              class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer"
+              [class]="gatewayBadge().tone"
             >
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              {{ i18n.t('status.operational') }}
+              <span class="w-2 h-2 rounded-full animate-pulse" [class]="gatewayBadge().dot"></span>
+              {{ i18n.t(gatewayBadge().key) }}
             </a>
           </div>
 
@@ -769,7 +775,9 @@ import { HasPermissionDirective } from '../../core/directives/has-permission.dir
 
             <!-- Swagger Docs Link -->
             <a
-              routerLink="/docs-explorer"
+              [href]="swaggerUrl"
+              target="_blank"
+              rel="noopener"
               class="hidden sm:inline-flex px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all items-center gap-1.5 border border-slate-700/80 hover:border-slate-600 shadow-sm"
             >
               <svg
@@ -822,10 +830,59 @@ export class MainLayoutComponent implements OnInit {
 
   public showNotifications = signal(false);
 
+  /** Developer docs live in the Next.js portal; the API reference is the backend's Swagger UI. */
+  public readonly portalDocsUrl = `${environment.portalUrl}/docs`;
+  public readonly swaggerUrl = environment.apiBaseUrl.startsWith('http')
+    ? `${new URL(environment.apiBaseUrl).origin}/docs`
+    : '/docs';
+
+  private statusService = inject(StatusService);
+  private destroyRef = inject(DestroyRef);
+  private gatewayStatus = signal<PublicStatusData['overallStatus'] | 'UNKNOWN'>('UNKNOWN');
+
+  /** Header badge driven by GET /public/status, refreshed every minute. */
+  public gatewayBadge = computed(() => {
+    switch (this.gatewayStatus()) {
+      case 'ALL_SYSTEMS_OPERATIONAL':
+        return {
+          key: 'status.operational',
+          tone: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+          dot: 'bg-emerald-400',
+        };
+      case 'DEGRADED_PERFORMANCE':
+        return {
+          key: 'status.degraded',
+          tone: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+          dot: 'bg-amber-400',
+        };
+      case 'MAJOR_OUTAGE':
+        return {
+          key: 'status.outage',
+          tone: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+          dot: 'bg-rose-500',
+        };
+      default:
+        return {
+          key: 'status.unknown',
+          tone: 'bg-slate-800 text-slate-400 border-slate-700',
+          dot: 'bg-slate-500',
+        };
+    }
+  });
+
   ngOnInit(): void {
     if (this.authService.isAuthenticated()) {
       this.notificationService.fetchUnreadCount().subscribe();
     }
+    timer(0, 60_000)
+      .pipe(
+        switchMap(() => this.statusService.getPublicStatus()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (res) => this.gatewayStatus.set(res.data.overallStatus),
+        error: () => this.gatewayStatus.set('UNKNOWN'),
+      });
   }
 
   toggleNotifications(): void {

@@ -9,20 +9,23 @@ export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
   async admin() {
-    const [totalUsers, activeSubs, totalProducts, revenue] = await Promise.all([
+    const since = new Date(Date.now() - 30 * 24 * 3600_000);
+    const [totalUsers, activeSubs, totalProducts, revenue, requests30d] = await Promise.all([
       this.prisma.user.count({ where: { isDeleted: false } }),
       this.prisma.subscription.findMany({
         where: { status: 'ACTIVE', isDeleted: false },
-        select: { totalRequestsUsed: true, product: { select: { planType: true } } },
+        select: { product: { select: { planType: true } } },
       }),
       this.prisma.apiProduct.count({ where: { isDeleted: false } }),
       this.prisma.invoice.aggregate({
         where: { status: 'PAID', isDeleted: false },
         _sum: { amount: true },
       }),
+      // Gateway traffic of every organization; subscriptions keep no usage counter.
+      this.prisma.requestTrace.count({ where: { timestamp: { gte: since } } }),
     ]);
 
-    const subscriptionsByPlanType: Record<string, number> = { FIXED: 0, METERED: 0 };
+    const subscriptionsByPlanType: Record<string, number> = { FIXED: 0, METERED: 0, TIERED: 0 };
     for (const sub of activeSubs) {
       subscriptionsByPlanType[sub.product.planType] =
         (subscriptionsByPlanType[sub.product.planType] ?? 0) + 1;
@@ -33,10 +36,7 @@ export class DashboardService {
       totalActiveSubscriptions: activeSubs.length,
       totalApiProducts: totalProducts,
       totalRevenue: Number(revenue._sum.amount ?? 0),
-      totalApiRequestsProcessed: activeSubs.reduce(
-        (sum, sub) => sum + Number(sub.totalRequestsUsed),
-        0,
-      ),
+      totalApiRequestsProcessed: requests30d,
       subscriptionsByPlanType,
     };
   }
