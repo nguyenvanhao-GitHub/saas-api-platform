@@ -38,16 +38,18 @@ export async function assertSafeUrl(raw: string, policy: DestinationPolicy): Pro
   } catch {
     throw new UnsafeDestinationError('URL không hợp lệ');
   }
-  const allowedSchemes = policy.allowHttp ? ['https:', 'http:'] : ['https:'];
+  const host = url.hostname.toLowerCase();
+  // Hosts the operator listed (services on the internal Docker network) are
+  // trusted, and usually speak plain HTTP even in production.
+  const trusted = policy.allowPrivateHosts.has(host);
+  const allowedSchemes = policy.allowHttp || trusted ? ['https:', 'http:'] : ['https:'];
   if (!allowedSchemes.includes(url.protocol)) {
     throw new UnsafeDestinationError(`Chỉ chấp nhận ${allowedSchemes.join(', ')}`);
   }
   if (url.username || url.password) {
     throw new UnsafeDestinationError('URL không được chứa thông tin đăng nhập');
   }
-
-  const host = url.hostname.toLowerCase();
-  if (policy.allowPrivateHosts.has(host)) return url;
+  if (trusted) return url;
 
   let addresses: LookupAddress[];
   try {
