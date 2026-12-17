@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, finalize, map, Observable, of, shareReplay, tap } from 'rxjs';
+import { catchError, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, AuthSession, OrganizationSummary } from '../models';
 
@@ -55,7 +55,11 @@ export class AuthService {
 
   /** Called once at startup (APP_INITIALIZER). Resolves even when there is no session. */
   restoreSession(): Observable<void> {
-    return this.refreshAccessToken().pipe(map(() => undefined));
+    return this.refreshAccessToken().pipe(
+      map(() => undefined),
+      // API unreachable at startup: start signed out rather than block the app.
+      catchError(() => of(undefined)),
+    );
   }
 
   /**
@@ -75,9 +79,17 @@ export class AuthService {
         .pipe(
           tap((res) => this.session.set(res?.data ?? null)),
           map((res) => res?.data.accessToken ?? null),
-          catchError(() => {
-            this.session.set(null);
-            return of(null);
+          catchError((error: unknown) => {
+            // Only the API saying the session is gone ends it. A network error or
+            // a 5xx keeps the user signed in; the caller sees the error instead.
+            if (
+              error instanceof HttpErrorResponse &&
+              (error.status === 401 || error.status === 403)
+            ) {
+              this.session.set(null);
+              return of(null);
+            }
+            return throwError(() => error);
           }),
           finalize(() => (this.refreshInFlight$ = null)),
           shareReplay(1),

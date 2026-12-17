@@ -32,9 +32,6 @@ export class BillingEngineService {
     requestsUsed: number;
     couponCode?: string;
   }): Observable<ApiResponse<BillingQuoteResult>> {
-    return this.http.post<ApiResponse<BillingQuoteResult>>(
-      `${this.apiUrl}/quote`,
-      payload,
-    );
+    return this.http.post<ApiResponse<BillingQuoteResult>>(`${this.apiUrl}/quote`, payload);
   }
 }

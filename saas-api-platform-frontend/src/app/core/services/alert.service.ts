@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse, CreateAlertDto, UsageAlert } from '../models';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AlertService {
   private http = inject(HttpClient);

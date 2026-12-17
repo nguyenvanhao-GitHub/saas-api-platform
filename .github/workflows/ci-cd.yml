@@ -91,6 +91,8 @@ jobs:
       - name: Unit tests (Jest)
         run: npm test -- --ci
       - run: npm run build:prod
+      - name: The production bundle carries no admin or owner demo password
+        run: "! grep -rqE 'Admin@123456|Dev@123456' dist/"
 
   portal:
     name: Portal (Next.js lint, types, tests, build)

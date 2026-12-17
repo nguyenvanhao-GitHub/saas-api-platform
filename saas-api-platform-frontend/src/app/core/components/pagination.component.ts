@@ -7,8 +7,9 @@ import { TranslationService } from '../services/translation.service';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 text-xs text-slate-400 border-t border-slate-800/80">
-      
+    <div
+      class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 text-xs text-slate-400 border-t border-slate-800/80"
+    >
       <!-- Info counter -->
       <div class="flex items-center gap-2">
         <span>{{ i18n.t('page.showing') }}</span>
@@ -20,14 +21,21 @@ import { TranslationService } from '../services/translation.service';
 
       <!-- Page Controls -->
       <div class="flex items-center gap-1.5">
-        
         <!-- Previous Page Button -->
-        <button 
-          (click)="onPageChange(currentPage - 1)" 
+        <button
+          (click)="onPageChange(currentPage - 1)"
           [disabled]="currentPage === 0"
           class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
-          [title]="i18n.t('page.prev')">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+          [title]="i18n.t('page.prev')"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M15 19l-7-7 7-7"
+            />
+          </svg>
         </button>
 
         <!-- Dynamic Page Numbers -->
@@ -35,39 +43,51 @@ import { TranslationService } from '../services/translation.service';
           @if (p === -1) {
             <span class="px-2 py-1 text-slate-600">...</span>
           } @else {
-            <button 
+            <button
               (click)="onPageChange(p)"
-              [class]="currentPage === p ? 'bg-brand-600 text-white font-bold shadow-lg shadow-brand-500/20 border-brand-500' : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800'"
-              class="w-8 h-8 rounded-lg border font-mono text-xs flex items-center justify-center transition-all">
+              [class]="
+                currentPage === p
+                  ? 'bg-brand-600 text-white font-bold shadow-lg shadow-brand-500/20 border-brand-500'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800'
+              "
+              class="w-8 h-8 rounded-lg border font-mono text-xs flex items-center justify-center transition-all"
+            >
               {{ p + 1 }}
             </button>
           }
         }
 
         <!-- Next Page Button -->
-        <button 
-          (click)="onPageChange(currentPage + 1)" 
+        <button
+          (click)="onPageChange(currentPage + 1)"
           [disabled]="currentPage >= totalPages - 1"
           class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
-          [title]="i18n.t('page.next')">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+          [title]="i18n.t('page.next')"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5l7 7-7 7"
+            />
+          </svg>
         </button>
 
         <!-- Page Size Selector -->
-        <select 
-          [value]="pageSize" 
+        <select
+          [value]="pageSize"
           (change)="onPageSizeChange($event)"
-          class="ml-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 outline-none focus:border-brand-500">
+          class="ml-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 outline-none focus:border-brand-500"
+        >
           <option [value]="5">5 {{ i18n.t('page.per_page') }}</option>
           <option [value]="10">10 {{ i18n.t('page.per_page') }}</option>
           <option [value]="25">25 {{ i18n.t('page.per_page') }}</option>
           <option [value]="50">50 {{ i18n.t('page.per_page') }}</option>
         </select>
-
       </div>
-
     </div>
-  `
+  `,
 })
 export class PaginationComponent {
   public i18n = inject(TranslationService);

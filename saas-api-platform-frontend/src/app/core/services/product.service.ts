@@ -5,7 +5,7 @@ import { ApiResponse, Product } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ProductService {
   private readonly apiUrl = `${environment.apiBaseUrl}/products`;

@@ -1,8 +1,13 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { jwtInterceptor } from './jwt.interceptor';
 
@@ -72,6 +77,18 @@ describe('jwtInterceptor', () => {
     await expect(result).rejects.toMatchObject({ status: 401 });
     expect(auth.clearSession).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('keeps the session when the refresh itself cannot reach the API', async () => {
+    auth.refreshAccessToken.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })),
+    );
+    const result = firstValueFrom(http.get('/api/v1/api-keys'));
+    backend.expectOne('/api/v1/api-keys').flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(result).rejects.toMatchObject({ status: 401 });
+    expect(auth.clearSession).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('passes other errors through without refreshing', async () => {

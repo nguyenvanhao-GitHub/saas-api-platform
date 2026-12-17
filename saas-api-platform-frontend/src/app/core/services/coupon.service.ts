@@ -5,7 +5,7 @@ import { ApiResponse, Coupon } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class CouponService {
   private readonly apiUrl = `${environment.apiBaseUrl}/coupons`;

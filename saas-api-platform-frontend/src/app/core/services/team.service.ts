@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse, Organization, TeamInviteDto, TeamMember } from '../models';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class TeamService {
   private http = inject(HttpClient);
@@ -20,7 +20,9 @@ export class TeamService {
   }
 
   updateMemberRole(memberId: string, role: string): Observable<ApiResponse<TeamMember>> {
-    return this.http.patch<ApiResponse<TeamMember>>(`${this.apiUrl}/members/${memberId}/role`, { role });
+    return this.http.patch<ApiResponse<TeamMember>>(`${this.apiUrl}/members/${memberId}/role`, {
+      role,
+    });
   }
 
   removeMember(memberId: string): Observable<ApiResponse<void>> {

@@ -5,6 +5,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { environment } from '../../../../environments/environment';
+import { DemoAccount } from '../../../../environments/demo-account';
 
 @Component({
   selector: 'app-login',
@@ -60,28 +62,30 @@ import { TranslationService } from '../../../core/services/translation.service';
         {{ isLoading() ? '...' : i18n.t('auth.btn_login') }}
       </button>
 
-      <!-- Quick Demo Account Pills -->
-      <div class="pt-4 border-t border-slate-800/80">
-        <p class="text-xs text-slate-400 mb-2 font-medium">{{ i18n.t('auth.demo_hint') }}</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            (click)="fillDemo('dev@saas-platform.com', 'Dev@123456')"
-            class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-brand-500/40 text-left text-xs transition-all"
-          >
-            <span class="font-semibold text-brand-400 block">Developer</span>
-            <span class="text-[10px] text-slate-400">dev&#64;saas-platform.com</span>
-          </button>
-          <button
-            type="button"
-            (click)="fillDemo('admin@saas-platform.com', 'Admin@123456')"
-            class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-rose-500/40 text-left text-xs transition-all"
-          >
-            <span class="font-semibold text-rose-400 block">Admin</span>
-            <span class="text-[10px] text-slate-400">admin&#64;saas-platform.com</span>
-          </button>
+      <!-- Sign-in shortcuts: the accounts listed in the environment -->
+      @if (demoAccounts.length > 0) {
+        <div class="pt-4 border-t border-slate-800/80">
+          <p class="text-xs text-slate-400 mb-2 font-medium">{{ i18n.t('auth.demo_hint') }}</p>
+          <div class="grid grid-cols-2 gap-2">
+            @for (account of demoAccounts; track account.email) {
+              <button
+                type="button"
+                (click)="fillDemo(account)"
+                class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-brand-500/40 text-left text-xs transition-all"
+              >
+                <span
+                  class="font-semibold block"
+                  [class.text-brand-400]="account.tone === 'brand'"
+                  [class.text-emerald-400]="account.tone === 'emerald'"
+                  [class.text-rose-400]="account.tone === 'rose'"
+                  >{{ account.label }}</span
+                >
+                <span class="text-[10px] text-slate-400 break-all">{{ account.email }}</span>
+              </button>
+            }
+          </div>
         </div>
-      </div>
+      }
 
       <p class="text-center text-xs text-slate-400">
         {{ i18n.t('auth.no_account') }}
@@ -102,13 +106,15 @@ export class LoginComponent {
   public isLoading = signal(false);
   public errorMessage = signal<string | null>(null);
 
+  public readonly demoAccounts: DemoAccount[] = environment.demoAccounts;
+
   public loginForm = this.fb.group({
-    email: ['dev@saas-platform.com', [Validators.required, Validators.email]],
-    password: ['Dev@123456', [Validators.required, Validators.minLength(6)]],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
-  fillDemo(email: string, pass: string): void {
-    this.loginForm.patchValue({ email, password: pass });
+  fillDemo(account: DemoAccount): void {
+    this.loginForm.patchValue({ email: account.email, password: account.password });
   }
 
   onSubmit(): void {

@@ -71,6 +71,35 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
   });
 
+  it('keeps the session when the refresh cannot reach the API', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+
+    const token = firstValueFrom(auth.refreshAccessToken());
+    http.expectOne(REFRESH).error(new ProgressEvent('error'), { status: 0 });
+    await expect(token).rejects.toMatchObject({ status: 0 });
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('keeps the session on a server error during the refresh', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+
+    const token = firstValueFrom(auth.refreshAccessToken());
+    http.expectOne(REFRESH).flush({}, { status: 503, statusText: 'Service Unavailable' });
+    await expect(token).rejects.toMatchObject({ status: 503 });
+    expect(auth.getToken()).toBe('access-1');
+  });
+
+  it('starts signed out, without failing, when the API is down at startup', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).error(new ProgressEvent('error'), { status: 0 });
+    await expect(restored).resolves.toBeUndefined();
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
   it('starts a new refresh once the previous one finished', async () => {
     const first = firstValueFrom(auth.refreshAccessToken());
     http.expectOne(REFRESH).flush({ data: session('access-1') });
