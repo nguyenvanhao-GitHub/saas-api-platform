@@ -139,6 +139,8 @@ jobs:
           cache: npm
           cache-dependency-path: services/sample-upstream/package-lock.json
       - run: npm ci
+      - name: Tests (supertest against the Express app)
+        run: npm test
       - run: npm run build
 
   deploy-config:
