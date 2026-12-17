@@ -5,6 +5,7 @@ import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { billingPeriodStart, INCLUDED_MONTHLY_REQUESTS } from '../../billing/domain/pricing.rules';
 import { shouldNotify, usagePercent } from '../domain/usage-alert.rules';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 const LOCK_KEY = 'lock:usage-alerts';
 /** Shorter than the 5-minute schedule, so a crashed run never blocks the next one. */
@@ -80,10 +81,12 @@ export class UsageAlertEvaluator {
         this.prisma.notification.create({
           data: {
             userId: rule.userId,
-            title: `Đã dùng ${percent}% hạn mức tháng`,
-            content:
-              `Tổ chức đã dùng ${org.requests}/${org.quota} request miễn phí của tháng ` +
-              `(ngưỡng cảnh báo ${rule.thresholdPercentage}%). Phần vượt sẽ được tính phí.`,
+            ...notificationContent('usage_alert', {
+              percent,
+              used: org.requests,
+              quota: org.quota,
+              threshold: rule.thresholdPercentage,
+            }),
             type: 'WARNING',
           },
         }),

@@ -7,6 +7,8 @@ import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { billingPeriodStart, PricingRules } from '../domain/pricing.rules';
+import { t } from '../../../shared/i18n/translate';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
@@ -59,7 +61,7 @@ export class InvoicesService {
     );
     const amount = Number((subtotal * (1 + VAT_RATE)).toFixed(2));
     if (amount <= 0) {
-      throw new BadRequestException('Chưa có phí phát sinh để lập hóa đơn');
+      throw new BadRequestException(t('billing.nothing_to_invoice'));
     }
 
     const invoiceNumber = newInvoiceNumber();
@@ -80,8 +82,7 @@ export class InvoicesService {
     await this.prisma.notification.create({
       data: {
         userId: user.userId,
-        title: 'Hóa đơn mới đã được phát hành',
-        content: `Hóa đơn ${invoiceNumber} trị giá $${amount.toFixed(2)} (gồm VAT) sẵn sàng thanh toán.`,
+        ...notificationContent('invoice_issued', { invoiceNumber, amount: amount.toFixed(2) }),
         type: 'BILLING',
       },
     });
@@ -117,7 +118,7 @@ export class InvoicesService {
       include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
     });
     if (!invoice || (invoice.organizationId !== user.orgId && user.role !== UserRole.ADMIN)) {
-      throw new NotFoundException('Không tìm thấy hóa đơn');
+      throw new NotFoundException(t('billing.invoice_not_found'));
     }
 
     const buffer = await new Promise<Buffer>((resolve, reject) => {

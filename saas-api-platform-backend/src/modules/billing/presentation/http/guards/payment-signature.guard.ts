@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { VietQrRules } from '../../../domain/vietqr.rules';
+import { t } from '../../../../../shared/i18n/translate';
 
 /**
  * Verifies the HMAC signature of a payment webhook before anything else runs.
@@ -26,7 +27,7 @@ export class PaymentSignatureGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<RawBodyRequest<Request>>();
     const signature = req.header('x-signature');
     if (!req.rawBody || !VietQrRules.verifySignature(req.rawBody, signature, this.secret)) {
-      throw new UnauthorizedException('Chữ ký webhook không hợp lệ');
+      throw new UnauthorizedException(t('billing.signature_invalid'));
     }
     return true;
   }

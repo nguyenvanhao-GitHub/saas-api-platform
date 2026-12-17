@@ -1823,7 +1823,10 @@ export interface operations {
     AuthController_register: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1849,7 +1852,10 @@ export interface operations {
     AuthController_login: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1875,7 +1881,10 @@ export interface operations {
     AuthController_refresh: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1897,7 +1906,10 @@ export interface operations {
     AuthController_switchOrganization: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1923,7 +1935,10 @@ export interface operations {
     AuthController_me: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1940,7 +1955,10 @@ export interface operations {
     AuthController_logout: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1957,7 +1975,10 @@ export interface operations {
     UsersController_me: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1974,7 +1995,10 @@ export interface operations {
     UsersController_updateMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -1995,7 +2019,10 @@ export interface operations {
     UsersController_changePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2019,7 +2046,10 @@ export interface operations {
                 page?: number;
                 size?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2036,7 +2066,10 @@ export interface operations {
     OrganizationsController_mine: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2053,7 +2086,10 @@ export interface operations {
     OrganizationsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2074,7 +2110,10 @@ export interface operations {
     TeamsController_current: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2091,7 +2130,10 @@ export interface operations {
     TeamsController_invite: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2112,7 +2154,10 @@ export interface operations {
     TeamsController_updateRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 memberId: string;
             };
@@ -2135,7 +2180,10 @@ export interface operations {
     TeamsController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 memberId: string;
             };
@@ -2154,7 +2202,10 @@ export interface operations {
     UpstreamApisController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2171,7 +2222,10 @@ export interface operations {
     UpstreamApisController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2192,7 +2246,10 @@ export interface operations {
     UpstreamApisController_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2211,7 +2268,10 @@ export interface operations {
     UpstreamApisController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2230,7 +2290,10 @@ export interface operations {
     UpstreamApisController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2253,7 +2316,10 @@ export interface operations {
     ApiKeysController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2275,7 +2341,10 @@ export interface operations {
     ApiKeysController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2301,7 +2370,10 @@ export interface operations {
     ApiKeysController_toggle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2325,7 +2397,10 @@ export interface operations {
     ApiKeysController_revoke: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2344,7 +2419,10 @@ export interface operations {
     FirewallController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2361,7 +2439,10 @@ export interface operations {
     FirewallController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2382,7 +2463,10 @@ export interface operations {
     FirewallController_toggle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2401,7 +2485,10 @@ export interface operations {
     FirewallController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2420,7 +2507,10 @@ export interface operations {
     PlatformFirewallController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2437,7 +2527,10 @@ export interface operations {
     PlatformFirewallController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2458,7 +2551,10 @@ export interface operations {
     PlatformFirewallController_toggle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2477,7 +2573,10 @@ export interface operations {
     PlatformFirewallController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2498,7 +2597,10 @@ export interface operations {
             query?: {
                 upstreamApiId?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2515,7 +2617,10 @@ export interface operations {
     EndpointPoliciesController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2536,7 +2641,10 @@ export interface operations {
     EndpointPoliciesController_toggle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2555,7 +2663,10 @@ export interface operations {
     EndpointPoliciesController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2574,7 +2685,10 @@ export interface operations {
     EndpointPoliciesController_maskPreview: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2595,7 +2709,10 @@ export interface operations {
     UsageController_summary: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2612,7 +2729,10 @@ export interface operations {
     AnalyticsController_overview: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2629,7 +2749,10 @@ export interface operations {
     AnalyticsController_mongoSummary: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2646,7 +2769,10 @@ export interface operations {
     AnalyticsController_detectAnomalies: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2667,7 +2793,10 @@ export interface operations {
     TracesController_recent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2684,7 +2813,10 @@ export interface operations {
     TracesController_waterfall: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 traceId: string;
             };
@@ -2703,7 +2835,10 @@ export interface operations {
     DashboardsController_admin: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2720,7 +2855,10 @@ export interface operations {
     DashboardsController_developer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2737,7 +2875,10 @@ export interface operations {
     AlertsController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2754,7 +2895,10 @@ export interface operations {
     AlertsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2775,7 +2919,10 @@ export interface operations {
     AlertsController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2794,7 +2941,10 @@ export interface operations {
     AlertsController_test: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2816,7 +2966,10 @@ export interface operations {
                 page?: number;
                 size?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2833,7 +2986,10 @@ export interface operations {
     NotificationsController_unreadCount: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2850,7 +3006,10 @@ export interface operations {
     NotificationsController_markRead: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2869,7 +3028,10 @@ export interface operations {
     NotificationsController_markAllRead: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2889,7 +3051,10 @@ export interface operations {
                 page?: number;
                 size?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2906,7 +3071,10 @@ export interface operations {
     BillingEngineController_quote: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2932,7 +3100,10 @@ export interface operations {
     ProductsController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2954,7 +3125,10 @@ export interface operations {
     ProductsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -2975,7 +3149,10 @@ export interface operations {
     ProductsController_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -2999,7 +3176,10 @@ export interface operations {
     ProductsController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3022,7 +3202,10 @@ export interface operations {
     ProductsController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3041,7 +3224,10 @@ export interface operations {
     SubscriptionsController_mine: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3066,7 +3252,10 @@ export interface operations {
                 page?: number;
                 size?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3083,7 +3272,10 @@ export interface operations {
     SubscriptionsController_subscribe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 productId: string;
             };
@@ -3107,7 +3299,10 @@ export interface operations {
     SubscriptionsController_cancel: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3126,7 +3321,10 @@ export interface operations {
     CouponsController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3143,7 +3341,10 @@ export interface operations {
     CouponsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3164,7 +3365,10 @@ export interface operations {
     CouponsController_validate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3185,7 +3389,10 @@ export interface operations {
     CouponsController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3204,7 +3411,10 @@ export interface operations {
     InvoicesController_generate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3226,7 +3436,10 @@ export interface operations {
     InvoicesController_mine: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3251,7 +3464,10 @@ export interface operations {
                 page?: number;
                 size?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3268,7 +3484,10 @@ export interface operations {
     InvoicesController_exportCsv: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3285,7 +3504,10 @@ export interface operations {
     InvoicesController_pdf: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3304,7 +3526,10 @@ export interface operations {
     PaymentsController_vietQr: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 invoiceId: string;
             };
@@ -3331,6 +3556,8 @@ export interface operations {
             header?: {
                 /** @description hex HMAC-SHA256 of the raw body */
                 "X-Signature"?: string;
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
             };
             path?: never;
             cookie?: never;
@@ -3352,7 +3579,10 @@ export interface operations {
     PaymentsController_simulate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 invoiceId: string;
             };
@@ -3371,7 +3601,10 @@ export interface operations {
     WebhooksController_list: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3393,7 +3626,10 @@ export interface operations {
     WebhooksController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3419,7 +3655,10 @@ export interface operations {
     WebhooksController_rotateSecret: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3443,7 +3682,10 @@ export interface operations {
     WebhooksController_remove: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3462,7 +3704,10 @@ export interface operations {
     WebhooksController_test: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3486,7 +3731,10 @@ export interface operations {
     WebhooksController_logs: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3515,7 +3763,10 @@ export interface operations {
                 status?: "OPEN" | "IN_PROGRESS" | "WAITING_CUSTOMER" | "RESOLVED" | "CLOSED";
                 priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
             };
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3532,7 +3783,10 @@ export interface operations {
     SupportTicketsController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3553,7 +3807,10 @@ export interface operations {
     SupportTicketsController_transition: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3576,7 +3833,10 @@ export interface operations {
     SupportTicketsController_comment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path: {
                 id: string;
             };
@@ -3599,7 +3859,10 @@ export interface operations {
     HealthController_health: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };
@@ -3616,7 +3879,10 @@ export interface operations {
     HealthController_publicStatus: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
             path?: never;
             cookie?: never;
         };

@@ -13,6 +13,7 @@ import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { SwitchOrganizationDto } from './dto/organization.dto';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { AuthSessionResponse } from './dto/auth.responses';
+import { t } from '../../../../shared/i18n/translate';
 
 export const REFRESH_COOKIE = 'refresh_token';
 
@@ -44,7 +45,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Create an account and a personal organization' })
   @ApiOkEnvelope(AuthSessionResponse, { status: 201 })
   async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
-    return ok(this.respond(res, await this.auth.register(dto)), 'Đăng ký tài khoản thành công');
+    return ok(this.respond(res, await this.auth.register(dto)), t('auth.registered'));
   }
 
   @Public()
@@ -54,7 +55,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Log in; the refresh token is set as an httpOnly cookie' })
   @ApiOkEnvelope(AuthSessionResponse)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
-    return ok(this.respond(res, await this.auth.login(dto)), 'Đăng nhập thành công');
+    return ok(this.respond(res, await this.auth.login(dto)), t('auth.logged_in'));
   }
 
   @Public()
@@ -97,7 +98,7 @@ export class AuthController {
       dto.organizationId,
       this.cookie(req),
     );
-    return ok(this.respond(res, session), 'Đã chuyển tổ chức');
+    return ok(this.respond(res, session), t('auth.switched_org'));
   }
 
   @Get('me')
@@ -117,7 +118,7 @@ export class AuthController {
       this.cookie(req),
     );
     res.clearCookie(REFRESH_COOKIE, this.cookieOptions);
-    return ok(null, 'Đăng xuất thành công');
+    return ok(null, t('auth.logged_out'));
   }
 
   private cookie(req: Request): string | undefined {

@@ -21,6 +21,7 @@ import {
   WebhookEndpointResponse,
   WebhookWithSecretResponse,
 } from './dto/webhook.responses';
+import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Webhooks')
 @ApiBearerAuth()
@@ -44,7 +45,7 @@ export class WebhooksController {
   })
   @ApiOkEnvelope(WebhookWithSecretResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateWebhookDto) {
-    return ok(await this.webhooks.create(user, dto), 'Đăng ký webhook thành công');
+    return ok(await this.webhooks.create(user, dto), t('webhook.created'));
   }
 
   @Post(':id/rotate-secret')
@@ -53,7 +54,7 @@ export class WebhooksController {
   @ApiOperation({ summary: 'Replace the signing secret; the new one is shown once' })
   @ApiOkEnvelope(WebhookWithSecretResponse)
   async rotateSecret(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return ok(await this.webhooks.rotateSecret(user, id), 'Đã đổi secret ký webhook');
+    return ok(await this.webhooks.rotateSecret(user, id), t('webhook.secret_rotated'));
   }
 
   @Delete(':id')
@@ -69,7 +70,7 @@ export class WebhooksController {
   @ApiOperation({ summary: 'Send a real HMAC-signed ping and return the delivery result' })
   @ApiOkEnvelope(WebhookDeliveryLogResponse)
   async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return ok(await this.webhooks.sendTest(user, id), 'Đã gửi sự kiện kiểm thử');
+    return ok(await this.webhooks.sendTest(user, id), t('webhook.test_sent'));
   }
 
   @Get(':id/logs')

@@ -6,6 +6,7 @@ import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { RedisService } from '../redis/redis.service';
 import { AuthUser } from './auth-user';
+import { t } from '../i18n/translate';
 
 /** Claims of the short-lived access token. Refresh tokens are opaque, not JWTs. */
 export interface AccessTokenClaims {
@@ -33,12 +34,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(req: Request, payload: AccessTokenClaims): Promise<AuthUser> {
     if (payload.type !== 'ACCESS' || !payload.orgId) {
-      throw new UnauthorizedException('Token không hợp lệ');
+      throw new UnauthorizedException(t('auth.token_invalid'));
     }
     // Logged-out access tokens stay on a deny-list until they would expire anyway.
     const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
     if (token && (await this.redis.isTokenBlacklisted(token))) {
-      throw new UnauthorizedException('Token đã bị thu hồi');
+      throw new UnauthorizedException(t('auth.token_revoked'));
     }
     return {
       userId: payload.sub,

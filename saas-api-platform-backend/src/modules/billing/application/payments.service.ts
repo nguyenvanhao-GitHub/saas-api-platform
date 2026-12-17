@@ -14,6 +14,8 @@ import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { VietQrRules } from '../domain/vietqr.rules';
 import { VietQrCallbackDto } from '../presentation/http/dto/billing.dto';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
+import { t } from '../../../shared/i18n/translate';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 export interface PaymentResult {
   transactionId: string;
@@ -51,7 +53,7 @@ export class PaymentsService {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
-    if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
+    if (!invoice) throw new NotFoundException(t('billing.invoice_not_found'));
 
     const amountVnd = VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
     const memo = invoice.invoiceNumber;
@@ -82,12 +84,12 @@ export class PaymentsService {
    * money" by running the exact same settlement path a verified webhook uses.
    */
   async simulateTransfer(user: AuthUser, invoiceId: string) {
-    if (!this.sandbox) throw new ForbiddenException('Chế độ sandbox đang tắt');
+    if (!this.sandbox) throw new ForbiddenException(t('billing.sandbox_off'));
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
-    if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
-    if (invoice.status === 'PAID') throw new ConflictException('Hóa đơn đã được thanh toán');
+    if (!invoice) throw new NotFoundException(t('billing.invoice_not_found'));
+    if (invoice.status === 'PAID') throw new ConflictException(t('billing.invoice_already_paid'));
     return this.settle({
       transactionReference: `SANDBOX-${randomUUID().slice(0, 12).toUpperCase()}`,
       amount: VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate),
@@ -105,17 +107,18 @@ export class PaymentsService {
 
     const invoiceNumber = VietQrRules.extractInvoiceNumber(dto.content);
     if (!invoiceNumber) {
-      throw new BadRequestException('Không tìm thấy mã hóa đơn trong nội dung chuyển khoản');
+      throw new BadRequestException(t('billing.memo_missing'));
     }
     const invoice = await this.prisma.invoice.findFirst({
       where: { invoiceNumber, isDeleted: false },
     });
-    if (!invoice) throw new NotFoundException(`Không tìm thấy hóa đơn ${invoiceNumber}`);
+    if (!invoice)
+      throw new NotFoundException(t('billing.invoice_number_not_found', { invoiceNumber }));
 
     const expectedVnd = VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
     if (dto.amount < expectedVnd) {
       throw new BadRequestException(
-        `Số tiền ${dto.amount} VND thấp hơn số phải trả ${expectedVnd} VND`,
+        t('billing.underpaid', { amount: dto.amount, expected: expectedVnd }),
       );
     }
 
@@ -146,16 +149,18 @@ export class PaymentsService {
           data: firstPayment
             ? {
                 userId: invoice.userId,
-                title: 'Thanh toán thành công',
-                content: `Hóa đơn ${invoice.invoiceNumber} đã được thanh toán qua VietQR.`,
+                ...notificationContent('payment_received', {
+                  invoiceNumber: invoice.invoiceNumber,
+                }),
                 type: 'BILLING',
               }
             : {
                 userId: invoice.userId,
-                title: 'Nhận thêm một khoản chuyển',
-                content:
-                  `Hóa đơn ${invoice.invoiceNumber} đã được thanh toán trước đó. Khoản ` +
-                  `${dto.amount} VND (mã ${dto.transactionReference}) sẽ được hoàn lại.`,
+                ...notificationContent('duplicate_payment', {
+                  invoiceNumber: invoice.invoiceNumber,
+                  amount: dto.amount,
+                  reference: dto.transactionReference,
+                }),
                 type: 'WARNING',
               },
         });

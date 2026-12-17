@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
 import { AppException } from './app-exception';
+import { t } from '../i18n/translate';
 
 /**
  * RFC 7807 "problem details" body. `message` is kept as an extension member so
@@ -97,7 +98,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (Array.isArray(body.message)) {
         return {
           status,
-          detail: 'Dữ liệu gửi lên không hợp lệ',
+          detail: t('error.validation'),
           code: 'VALIDATION_FAILED',
           errors: body.message,
         };
@@ -107,17 +108,17 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       if (exception.code === 'P2002') {
-        return { status: HttpStatus.CONFLICT, detail: 'Dữ liệu đã tồn tại', code: 'DUPLICATE' };
+        return { status: HttpStatus.CONFLICT, detail: t('error.duplicate'), code: 'DUPLICATE' };
       }
       if (exception.code === 'P2025') {
-        return { status: HttpStatus.NOT_FOUND, detail: 'Không tìm thấy dữ liệu' };
+        return { status: HttpStatus.NOT_FOUND, detail: t('error.not_found') };
       }
     }
 
     // Never leak internal error messages to clients; the stack is logged above.
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
-      detail: 'Đã có lỗi xảy ra, vui lòng thử lại',
+      detail: t('error.internal'),
     };
   }
 }

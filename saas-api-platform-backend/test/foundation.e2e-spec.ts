@@ -310,6 +310,73 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
     });
   });
 
+  describe('languages', () => {
+    it('answers messages and errors in the language of Accept-Language', async () => {
+      const reg = await http
+        .post('/api/v1/auth/register')
+        .set('Accept-Language', 'zh-CN,zh;q=0.9')
+        .send({ email: 'lang@acme.test', password: 'Secret123', fullName: 'Lang' })
+        .expect(201);
+      expect(reg.body.message).toBe('账户已创建');
+      expect(reg.headers['content-language']).toBe('zh');
+      expect(reg.headers.vary).toContain('Accept-Language');
+
+      const wrong = await http
+        .post('/api/v1/auth/login')
+        .set('Accept-Language', 'ja-JP')
+        .send({ email: 'lang@acme.test', password: 'Wrong1234' })
+        .expect(401);
+      expect(wrong.body.detail).toBe('メールアドレスまたはパスワードが正しくありません');
+
+      // Field errors follow the language too; unsupported languages fall back to Vietnamese.
+      const weak = await http
+        .post('/api/v1/auth/register')
+        .set('Accept-Language', 'ko')
+        .send({ email: 'weak@acme.test', password: 'short', fullName: 'Weak' })
+        .expect(400);
+      expect(weak.body.detail).toBe('전송된 데이터가 올바르지 않습니다');
+      expect(weak.body.errors).toContain(
+        '비밀번호는 8~72자이며 영문자와 숫자를 각각 하나 이상 포함해야 합니다',
+      );
+      const fallback = await http
+        .post('/api/v1/auth/login')
+        .set('Accept-Language', 'fr-FR')
+        .send({ email: 'lang@acme.test', password: 'Wrong1234' })
+        .expect(401);
+      expect(fallback.body.detail).toBe('Email hoặc mật khẩu không chính xác');
+    });
+
+    it('shows each notification in the language of whoever reads it', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      const product = await http
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ name: 'Pro', basePrice: 10, planType: 'FIXED', rateLimitPerMinute: 60 })
+        .expect(201);
+      const token = await registerAndLogin(app, 'reader@acme.test');
+      await http
+        .post(`/api/v1/subscriptions/${product.body.data.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Accept-Language', 'vi')
+        .expect(201);
+
+      const read = async (language: string) => {
+        const res = await http
+          .get('/api/v1/notifications/me')
+          .set('Authorization', `Bearer ${token}`)
+          .set('Accept-Language', language)
+          .expect(200);
+        return res.body.data.content[0] as { title: string; content: string };
+      };
+      expect((await read('vi')).title).toBe('Đăng ký gói API thành công');
+      expect(await read('en')).toMatchObject({
+        title: 'Subscribed to a plan',
+        content: 'You activated the Pro plan (FIXED).',
+      });
+      expect((await read('ja')).content).toBe('Proプラン（FIXED）を有効にしました。');
+    });
+  });
+
   describe('webhooks', () => {
     it('refuses targets that point at internal addresses (SSRF)', async () => {
       const token = await registerAndLogin(app, 'hooks@test.local');

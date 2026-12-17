@@ -4,7 +4,25 @@
     "/api/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -51,7 +69,25 @@
     "/api/v1/auth/login": {
       "post": {
         "operationId": "AuthController_login",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -99,7 +135,25 @@
       "post": {
         "description": "204 when the request carries no refresh cookie (nobody is signed in), 401 when the cookie is invalid, expired or replayed.",
         "operationId": "AuthController_refresh",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -136,7 +190,25 @@
     "/api/v1/auth/switch-organization": {
       "post": {
         "operationId": "AuthController_switchOrganization",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -188,7 +260,25 @@
     "/api/v1/auth/me": {
       "get": {
         "operationId": "AuthController_me",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -208,7 +298,25 @@
     "/api/v1/auth/logout": {
       "post": {
         "operationId": "AuthController_logout",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -223,7 +331,25 @@
     "/api/v1/users/me": {
       "get": {
         "operationId": "UsersController_me",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -241,7 +367,25 @@
       },
       "put": {
         "operationId": "UsersController_updateMe",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -271,7 +415,25 @@
     "/api/v1/users/change-password": {
       "post": {
         "operationId": "UsersController_changePassword",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -322,6 +484,23 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -343,7 +522,25 @@
     "/api/v1/organizations": {
       "get": {
         "operationId": "OrganizationsController_mine",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -361,7 +558,25 @@
       },
       "post": {
         "operationId": "OrganizationsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -391,7 +606,25 @@
     "/api/v1/teams": {
       "get": {
         "operationId": "TeamsController_current",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -411,7 +644,25 @@
     "/api/v1/teams/invite": {
       "post": {
         "operationId": "TeamsController_invite",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -447,6 +698,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -486,6 +754,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -506,7 +791,25 @@
     "/api/v1/upstream-apis": {
       "get": {
         "operationId": "UpstreamApisController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -523,7 +826,25 @@
       },
       "post": {
         "operationId": "UpstreamApisController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -561,6 +882,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -586,6 +924,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -623,6 +978,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -643,7 +1015,25 @@
     "/api/v1/api-keys": {
       "get": {
         "operationId": "ApiKeysController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -685,7 +1075,25 @@
       },
       "post": {
         "operationId": "ApiKeysController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -745,6 +1153,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -795,6 +1220,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -815,7 +1257,25 @@
     "/api/v1/firewall": {
       "get": {
         "operationId": "FirewallController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -832,7 +1292,25 @@
       },
       "post": {
         "operationId": "FirewallController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -869,6 +1347,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -897,6 +1392,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -917,7 +1429,25 @@
     "/api/v1/platform/firewall": {
       "get": {
         "operationId": "PlatformFirewallController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -934,7 +1464,25 @@
       },
       "post": {
         "operationId": "PlatformFirewallController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -971,6 +1519,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -998,6 +1563,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -1027,6 +1609,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1045,7 +1644,25 @@
       },
       "post": {
         "operationId": "EndpointPoliciesController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1083,6 +1700,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1111,6 +1745,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1131,7 +1782,25 @@
     "/api/v1/endpoint-policies/mask-preview": {
       "post": {
         "operationId": "EndpointPoliciesController_maskPreview",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1161,7 +1830,25 @@
     "/api/v1/usage/summary": {
       "get": {
         "operationId": "UsageController_summary",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1181,7 +1868,25 @@
     "/api/v1/analytics/overview": {
       "get": {
         "operationId": "AnalyticsController_overview",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1201,7 +1906,25 @@
     "/api/v1/analytics/mongo-summary": {
       "get": {
         "operationId": "AnalyticsController_mongoSummary",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1221,7 +1944,25 @@
     "/api/v1/analytics/anomalies/detect": {
       "post": {
         "operationId": "AnalyticsController_detectAnomalies",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1251,7 +1992,25 @@
     "/api/v1/traces": {
       "get": {
         "operationId": "TracesController_recent",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1278,6 +2037,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1298,7 +2074,25 @@
     "/api/v1/reports/admin/dashboard": {
       "get": {
         "operationId": "DashboardsController_admin",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1317,7 +2111,25 @@
     "/api/v1/reports/developer/dashboard": {
       "get": {
         "operationId": "DashboardsController_developer",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1336,7 +2148,25 @@
     "/api/v1/alerts": {
       "get": {
         "operationId": "AlertsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1353,7 +2183,25 @@
       },
       "post": {
         "operationId": "AlertsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1390,6 +2238,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1417,6 +2282,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -1459,6 +2341,23 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1479,7 +2378,25 @@
     "/api/v1/notifications/unread-count": {
       "get": {
         "operationId": "NotificationsController_unreadCount",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1506,6 +2423,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1526,7 +2460,25 @@
     "/api/v1/notifications/read-all": {
       "post": {
         "operationId": "NotificationsController_markAllRead",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1566,6 +2518,23 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1586,7 +2555,25 @@
     "/api/v1/billing/quote": {
       "post": {
         "operationId": "BillingEngineController_quote",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1633,7 +2620,25 @@
     "/api/v1/products": {
       "get": {
         "operationId": "ProductsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1671,7 +2676,25 @@
       },
       "post": {
         "operationId": "ProductsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1707,6 +2730,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -1751,6 +2791,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "requestBody": {
@@ -1787,6 +2844,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1807,7 +2881,25 @@
     "/api/v1/subscriptions/me": {
       "get": {
         "operationId": "SubscriptionsController_mine",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1873,6 +2965,23 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1900,6 +3009,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -1951,6 +3077,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -1971,7 +3114,25 @@
     "/api/v1/coupons": {
       "get": {
         "operationId": "CouponsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -1988,7 +3149,25 @@
       },
       "post": {
         "operationId": "CouponsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2017,7 +3196,25 @@
     "/api/v1/coupons/validate": {
       "post": {
         "operationId": "CouponsController_validate",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2054,6 +3251,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2074,7 +3288,25 @@
     "/api/v1/invoices/generate": {
       "post": {
         "operationId": "InvoicesController_generate",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -2116,7 +3348,25 @@
     "/api/v1/invoices/me": {
       "get": {
         "operationId": "InvoicesController_mine",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2182,6 +3432,23 @@
               "default": 10,
               "type": "number"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2202,7 +3469,25 @@
     "/api/v1/invoices/export/csv": {
       "get": {
         "operationId": "InvoicesController_exportCsv",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -2228,6 +3513,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -2256,6 +3558,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -2307,6 +3626,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "requestBody": {
@@ -2341,6 +3677,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2362,7 +3715,25 @@
     "/api/v1/webhooks/me": {
       "get": {
         "operationId": "WebhooksController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2408,7 +3779,25 @@
       "post": {
         "description": "The response carries the signing secret; it is not shown again.",
         "operationId": "WebhooksController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2468,6 +3857,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2519,6 +3925,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2546,6 +3969,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -2598,6 +4038,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2643,7 +4100,25 @@
     "/api/v1/support-tickets": {
       "post": {
         "operationId": "SupportTicketsController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2721,6 +4196,23 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "responses": {
@@ -2749,6 +4241,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
             }
           }
         ],
@@ -2789,6 +4298,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
           }
         ],
         "requestBody": {
@@ -2820,7 +4346,25 @@
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_health",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -2835,7 +4379,25 @@
     "/api/v1/public/status": {
       "get": {
         "operationId": "HealthController_publicStatus",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",

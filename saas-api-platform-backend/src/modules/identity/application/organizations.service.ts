@@ -9,6 +9,7 @@ import {
   UpdateMemberRoleDto,
 } from '../presentation/http/dto/organization.dto';
 import { makeOrgSlug } from './auth.service';
+import { t } from '../../../shared/i18n/translate';
 
 const MEMBER_USER = { select: { id: true, email: true, fullName: true } } as const;
 
@@ -84,7 +85,7 @@ export class OrganizationsService {
 
   async invite(user: AuthUser, dto: InviteMemberDto) {
     if (dto.role === MemberRole.OWNER) {
-      throw new ForbiddenException('Không thể mời thêm chủ sở hữu');
+      throw new ForbiddenException(t('org.cannot_invite_owner'));
     }
     const linkedUser = await this.prisma.user.findUnique({ where: { email: dto.email } });
     const status = linkedUser ? MemberStatus.ACTIVE : MemberStatus.PENDING;
@@ -113,7 +114,7 @@ export class OrganizationsService {
   async updateRole(user: AuthUser, memberId: string, dto: UpdateMemberRoleDto) {
     const member = await this.findMember(user, memberId);
     if (member.role === MemberRole.OWNER || dto.role === MemberRole.OWNER) {
-      throw new ForbiddenException('Không thể thay đổi quyền chủ sở hữu');
+      throw new ForbiddenException(t('org.cannot_change_owner'));
     }
     const updated = await this.prisma.teamMember.update({
       where: { id: member.id },
@@ -131,7 +132,7 @@ export class OrganizationsService {
   async removeMember(user: AuthUser, memberId: string): Promise<void> {
     const member = await this.findMember(user, memberId);
     if (member.role === MemberRole.OWNER) {
-      throw new ForbiddenException('Không thể xóa chủ sở hữu khỏi tổ chức');
+      throw new ForbiddenException(t('org.cannot_remove_owner'));
     }
     await this.prisma.teamMember.update({
       where: { id: member.id },
@@ -150,7 +151,7 @@ export class OrganizationsService {
     const member = await this.prisma.teamMember.findFirst({
       where: { id: memberId, organizationId: user.orgId, isDeleted: false },
     });
-    if (!member) throw new NotFoundException('Không tìm thấy thành viên');
+    if (!member) throw new NotFoundException(t('org.member_not_found'));
     return member;
   }
 }

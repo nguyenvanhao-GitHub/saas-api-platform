@@ -258,18 +258,22 @@ model AuditLog {
 }
 
 model Notification {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  title     String    @db.VarChar(120)
-  content   String    @db.Text
-  type      String    @default("INFO") @db.VarChar(32)
-  isRead    Boolean   @default(false) @map("is_read")
-  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy String?   @map("created_by") @db.VarChar(64)
-  updatedBy String?   @map("updated_by") @db.VarChar(64)
-  isDeleted Boolean   @default(false) @map("is_deleted")
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  title      String    @db.VarChar(120)
+  content    String    @db.Text
+  /// Catalog key (e.g. "invoice_issued") so the text can be shown in the reader's
+  /// language; title and content keep the text in the language it was created in.
+  messageKey String?   @map("message_key") @db.VarChar(64)
+  params     Json?
+  type       String    @default("INFO") @db.VarChar(32)
+  isRead     Boolean   @default(false) @map("is_read")
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.VarChar(64)
+  updatedBy  String?   @map("updated_by") @db.VarChar(64)
+  isDeleted  Boolean   @default(false) @map("is_deleted")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

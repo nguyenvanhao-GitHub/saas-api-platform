@@ -5,6 +5,7 @@ import { UserRole } from '@prisma/client';
 import { AuthUser } from './auth-user';
 import { IS_PUBLIC_KEY, PERMISSIONS_KEY, ROLES_KEY } from './decorators';
 import { hasPermissions, Permission } from './permissions';
+import { t } from '../i18n/translate';
 
 function isPublic(reflector: Reflector, context: ExecutionContext): boolean {
   return reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -42,7 +43,7 @@ export class RolesGuard implements CanActivate {
     if (!required?.length) return true;
     const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
     if (user && required.includes(user.role)) return true;
-    throw new ForbiddenException('Bạn không có quyền truy cập chức năng này');
+    throw new ForbiddenException(t('auth.forbidden_feature'));
   }
 }
 
@@ -59,6 +60,6 @@ export class PermissionsGuard implements CanActivate {
     if (!required?.length) return true;
     const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
     if (user && hasPermissions(user, required)) return true;
-    throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này');
+    throw new ForbiddenException(t('auth.forbidden_action'));
   }
 }

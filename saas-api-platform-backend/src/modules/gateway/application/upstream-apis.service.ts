@@ -12,6 +12,7 @@ import {
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
 import { CreateUpstreamApiDto, UpdateUpstreamApiDto } from '../presentation/http/dto/gateway.dto';
+import { t } from '../../../shared/i18n/translate';
 
 @Injectable()
 export class UpstreamApisService {
@@ -48,7 +49,7 @@ export class UpstreamApisService {
     const api = await this.prisma.upstreamApi.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!api) throw new NotFoundException('Không tìm thấy API upstream');
+    if (!api) throw new NotFoundException(t('gateway.api_not_found'));
     return api;
   }
 

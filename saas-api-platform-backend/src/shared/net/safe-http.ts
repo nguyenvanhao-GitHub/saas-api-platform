@@ -3,6 +3,7 @@ import { promises as dns } from 'dns';
 import { LookupFunction } from 'net';
 import { Agent } from 'undici';
 import { isPrivateIp } from './ip-ranges';
+import { t } from '../i18n/translate';
 
 export class UnsafeDestinationError extends Error {
   constructor(message: string) {
@@ -36,7 +37,7 @@ export async function assertSafeUrl(raw: string, policy: DestinationPolicy): Pro
   try {
     url = new URL(raw);
   } catch {
-    throw new UnsafeDestinationError('URL không hợp lệ');
+    throw new UnsafeDestinationError(t('net.invalid_url'));
   }
   const host = url.hostname.toLowerCase();
   // Hosts the operator listed (services on the internal Docker network) are
@@ -44,10 +45,12 @@ export async function assertSafeUrl(raw: string, policy: DestinationPolicy): Pro
   const trusted = policy.allowPrivateHosts.has(host);
   const allowedSchemes = policy.allowHttp || trusted ? ['https:', 'http:'] : ['https:'];
   if (!allowedSchemes.includes(url.protocol)) {
-    throw new UnsafeDestinationError(`Chỉ chấp nhận ${allowedSchemes.join(', ')}`);
+    throw new UnsafeDestinationError(
+      t('net.scheme_not_allowed', { schemes: allowedSchemes.join(', ') }),
+    );
   }
   if (url.username || url.password) {
-    throw new UnsafeDestinationError('URL không được chứa thông tin đăng nhập');
+    throw new UnsafeDestinationError(t('net.credentials_in_url'));
   }
   if (trusted) return url;
 
@@ -55,10 +58,10 @@ export async function assertSafeUrl(raw: string, policy: DestinationPolicy): Pro
   try {
     addresses = await dns.lookup(host, { all: true, verbatim: true });
   } catch {
-    throw new UnsafeDestinationError(`Không phân giải được tên miền ${host}`);
+    throw new UnsafeDestinationError(t('net.dns_failed', { host }));
   }
   if (addresses.length === 0 || addresses.some((a) => isPrivateIp(a.address))) {
-    throw new UnsafeDestinationError('Không được trỏ tới địa chỉ nội bộ hoặc mạng riêng');
+    throw new UnsafeDestinationError(t('net.private_address'));
   }
   return url;
 }

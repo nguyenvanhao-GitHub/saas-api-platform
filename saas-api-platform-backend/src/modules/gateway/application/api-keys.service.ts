@@ -6,6 +6,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { ApiKeyRules } from '../domain/api-key.rules';
 import { GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
 import { CreateApiKeyDto } from '../presentation/http/dto/gateway.dto';
+import { t } from '../../../shared/i18n/translate';
 
 export type ApiKeyView = Omit<ApiKey, 'keyHash'> & { maskedKey: string };
 
@@ -107,7 +108,7 @@ export class ApiKeysService {
     const key = await this.prisma.apiKey.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!key) throw new NotFoundException('API key không tồn tại');
+    if (!key) throw new NotFoundException(t('gateway.key_not_found'));
     return key;
   }
 }

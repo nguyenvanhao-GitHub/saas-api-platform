@@ -28,6 +28,7 @@ import { DashboardService } from '../../application/dashboard.service';
 import { AnomalyDetectorRules } from '../../telemetry/domain/anomaly-detector.rules';
 import { TelemetryMongoService } from '../../telemetry/telemetry-mongo.service';
 import { CreateUsageAlertDto, DetectAnomaliesDto } from './dto/observability.dto';
+import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Analytics')
 @ApiBearerAuth()
@@ -74,7 +75,7 @@ export class TracesController {
   @Get(':traceId/waterfall')
   async waterfall(@CurrentUser() user: AuthUser, @Param('traceId') traceId: string) {
     const result = await this.analytics.waterfall(user.orgId, traceId);
-    if (!result) throw new NotFoundException(`Không tìm thấy trace ${traceId}`);
+    if (!result) throw new NotFoundException(t('obs.trace_not_found', { traceId }));
     return ok(result);
   }
 }
@@ -112,14 +113,14 @@ export class AlertsController {
   @Post()
   @RequirePermission('alert:write')
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateUsageAlertDto) {
-    return ok(await this.alerts.create(user, dto), 'Tạo cảnh báo hạn mức thành công');
+    return ok(await this.alerts.create(user, dto), t('obs.alert_created'));
   }
 
   @Delete(':id')
   @RequirePermission('alert:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.alerts.remove(user, id);
-    return ok(null, 'Đã xóa cảnh báo');
+    return ok(null, t('obs.alert_deleted'));
   }
 
   @Post(':id/test')
@@ -127,7 +128,7 @@ export class AlertsController {
   @RequirePermission('alert:write')
   async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.alerts.sendTest(user, id);
-    return ok(null, 'Đã gửi cảnh báo thử nghiệm');
+    return ok(null, t('obs.alert_test_sent'));
   }
 }
 
@@ -156,7 +157,7 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   async markAllRead(@CurrentUser() user: AuthUser) {
     await this.notifications.markAllRead(user);
-    return ok(null, 'Đã đánh dấu đọc toàn bộ thông báo');
+    return ok(null, t('obs.all_read'));
   }
 }
 

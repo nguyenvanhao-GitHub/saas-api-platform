@@ -7,6 +7,7 @@ import { ok } from '../../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import { UsersService } from '../../application/users.service';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/user.dto';
+import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -23,7 +24,7 @@ export class UsersController {
   @Put('me')
   @ApiOperation({ summary: 'Update profile name' })
   async updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
-    return ok(await this.users.updateProfile(user, dto), 'Cập nhật hồ sơ thành công');
+    return ok(await this.users.updateProfile(user, dto), t('user.profile_updated'));
   }
 
   @Post('change-password')
@@ -31,7 +32,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Change the current password' })
   async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     await this.users.changePassword(user, dto);
-    return ok(null, 'Đổi mật khẩu thành công');
+    return ok(null, t('user.password_changed'));
   }
 
   @Get()

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { t } from '../../../shared/i18n/translate';
 
 interface HourlyRow {
   bucket: Date;
@@ -118,9 +119,9 @@ export class AnalyticsService {
     // the IP firewall and the API key; gatewayLatencyMs what follows up to the
     // upstream call (rate limit, cache, circuit breaker).
     const segments = [
-      { key: 'auth', name: 'Định tuyến, tường lửa IP, API key', ms: authMs },
-      { key: 'limits', name: 'Rate limit, cache, circuit breaker', ms: limitsMs },
-      { key: 'upstream', name: 'Upstream', ms: upstreamMs },
+      { key: 'auth', name: t('obs.stage_auth'), ms: authMs },
+      { key: 'limits', name: t('obs.stage_limits'), ms: limitsMs },
+      { key: 'upstream', name: t('obs.stage_upstream'), ms: upstreamMs },
     ];
     // A failed request is marked on the stage that rejected it: the upstream if
     // it was called, routing/firewall/key for 401, 403 and 404, otherwise the

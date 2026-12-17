@@ -23,6 +23,7 @@ import {
   UpstreamClient,
   UpstreamError,
 } from './ports';
+import { t } from '../../../shared/i18n/translate';
 
 export const CIRCUIT_BREAKERS = Symbol('CIRCUIT_BREAKERS');
 
@@ -112,7 +113,7 @@ export class ProxyService {
       throw new AppException(
         HttpStatus.NOT_FOUND,
         'GATEWAY_ROUTE_NOT_FOUND',
-        'Không tìm thấy API trên gateway',
+        t('proxy.api_not_found'),
       );
     }
     trace.organizationId = route.organizationId;
@@ -128,42 +129,34 @@ export class ProxyService {
     );
     if (!verdict.allowed) {
       trace.firewallRuleId = verdict.matchedRuleId;
-      throw new AppException(
-        HttpStatus.FORBIDDEN,
-        'IP_BLOCKED',
-        'Địa chỉ IP bị chặn bởi tường lửa',
-      );
+      throw new AppException(HttpStatus.FORBIDDEN, 'IP_BLOCKED', t('proxy.ip_blocked'));
     }
 
     // 3. API key ------------------------------------------------------------
     const rawKey = input.headers['x-api-key'];
     const presented = Array.isArray(rawKey) ? rawKey[0] : rawKey;
     if (!presented) {
-      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_MISSING', 'Thiếu header X-API-KEY');
+      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_MISSING', t('proxy.key_missing'));
     }
     const key = ApiKeyRules.looksValid(presented)
       ? await this.config.apiKey(ApiKeyRules.hash(presented))
       : null;
     // Keys of another organization look exactly like unknown keys.
     if (!key || !key.isActive || key.organizationId !== route.organizationId) {
-      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_INVALID', 'API key không hợp lệ');
+      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_INVALID', t('proxy.key_invalid'));
     }
     if (ApiKeyRules.isExpired(key.expiresAt)) {
-      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_EXPIRED', 'API key đã hết hạn');
+      throw new AppException(HttpStatus.UNAUTHORIZED, 'API_KEY_EXPIRED', t('proxy.key_expired'));
     }
     trace.apiKeyId = key.id;
     if (!ApiKeyRules.allowsApi(key.allowedApis, route.api.slug)) {
-      throw new AppException(
-        HttpStatus.FORBIDDEN,
-        'API_KEY_SCOPE',
-        'API key không được phép gọi API này',
-      );
+      throw new AppException(HttpStatus.FORBIDDEN, 'API_KEY_SCOPE', t('proxy.key_api_forbidden'));
     }
     if (!ApiKeyRules.allowsIp(key.ipWhitelist, input.clientIp)) {
       throw new AppException(
         HttpStatus.FORBIDDEN,
         'API_KEY_IP_NOT_ALLOWED',
-        'IP không nằm trong danh sách cho phép của key',
+        t('proxy.key_ip_forbidden'),
       );
     }
     trace.authMs = Date.now() - trace.startedAt;
@@ -181,7 +174,7 @@ export class ProxyService {
       throw new AppException(
         HttpStatus.TOO_MANY_REQUESTS,
         'RATE_LIMITED',
-        'Vượt quá giới hạn tần suất gọi API',
+        t('proxy.rate_limited'),
         {
           ...rateHeaders,
           'Retry-After': String(rate.retryAfterSeconds),
@@ -195,7 +188,7 @@ export class ProxyService {
       throw new AppException(
         HttpStatus.PAYLOAD_TOO_LARGE,
         'PAYLOAD_TOO_LARGE',
-        'Request body vượt quá 10 MB',
+        t('proxy.body_too_large'),
       );
     }
     let path: string;
@@ -237,7 +230,7 @@ export class ProxyService {
       throw new AppException(
         HttpStatus.SERVICE_UNAVAILABLE,
         'UPSTREAM_CIRCUIT_OPEN',
-        'Upstream đang gặp sự cố, vui lòng thử lại sau',
+        t('proxy.circuit_open'),
         {
           'Retry-After': String(Math.ceil(permit.retryAfterMs / 1000)),
         },
@@ -329,25 +322,17 @@ export class ProxyService {
   private toGatewayError(error: unknown): AppException {
     if (error instanceof UpstreamError) {
       if (error.kind === 'timeout') {
-        return new AppException(
-          HttpStatus.GATEWAY_TIMEOUT,
-          'UPSTREAM_TIMEOUT',
-          'Upstream không phản hồi kịp thời gian chờ',
-        );
+        return new AppException(HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT', t('proxy.timeout'));
       }
       if (error.kind === 'blocked') {
         return new AppException(
           HttpStatus.BAD_GATEWAY,
           'UPSTREAM_BLOCKED',
-          'Upstream trỏ tới địa chỉ không được phép',
+          t('proxy.unsafe_upstream'),
         );
       }
     }
-    return new AppException(
-      HttpStatus.BAD_GATEWAY,
-      'UPSTREAM_UNAVAILABLE',
-      'Không kết nối được tới upstream',
-    );
+    return new AppException(HttpStatus.BAD_GATEWAY, 'UPSTREAM_UNAVAILABLE', t('proxy.unreachable'));
   }
 }
 
@@ -370,7 +355,7 @@ async function readUpTo(stream: Readable, limit: number): Promise<Buffer> {
       throw new AppException(
         HttpStatus.BAD_GATEWAY,
         'UPSTREAM_RESPONSE_TOO_LARGE',
-        'Phản hồi upstream quá lớn để xử lý',
+        t('proxy.response_too_large'),
       );
     }
     chunks.push(buffer);

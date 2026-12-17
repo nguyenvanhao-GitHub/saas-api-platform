@@ -7,6 +7,7 @@ import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { ChangePasswordDto, UpdateProfileDto } from '../presentation/http/dto/user.dto';
 import { BCRYPT_COST } from './auth.service';
+import { t } from '../../../shared/i18n/translate';
 
 export type PublicUser = Omit<User, 'passwordHash'>;
 
@@ -35,7 +36,7 @@ export class UsersService {
   async changePassword(current: AuthUser, dto: ChangePasswordDto): Promise<void> {
     const user = await this.findActive(current.userId);
     if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
-      throw new BadRequestException('Mật khẩu hiện tại không đúng');
+      throw new BadRequestException(t('user.wrong_password'));
     }
     await this.prisma.user.update({
       where: { id: user.id },
@@ -59,7 +60,7 @@ export class UsersService {
 
   private async findActive(userId: string): Promise<User> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.isDeleted) throw new NotFoundException('Không tìm thấy người dùng');
+    if (!user || user.isDeleted) throw new NotFoundException(t('user.not_found'));
     return user;
   }
 }

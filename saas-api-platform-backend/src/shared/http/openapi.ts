@@ -8,6 +8,7 @@ import {
   OpenAPIObject,
   SwaggerModule,
 } from '@nestjs/swagger';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../i18n/locales';
 
 /** The `{ code, message, timestamp, data }` envelope every JSON endpoint returns. */
 export class ApiEnvelopeDto {
@@ -57,6 +58,13 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     )
     .setVersion('2.0.0')
     .addBearerAuth()
+    .addGlobalParameters({
+      in: 'header',
+      name: 'Accept-Language',
+      required: false,
+      description: 'Language of messages and errors. Unsupported languages fall back to vi.',
+      schema: { type: 'string', enum: [...SUPPORTED_LOCALES], default: DEFAULT_LOCALE },
+    })
     .build();
   return SwaggerModule.createDocument(app, config);
 }

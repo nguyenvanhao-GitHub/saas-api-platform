@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUrl, Matches, MaxLength } from 'class-validator';
 import { EVENT_LIST_PATTERN, WEBHOOK_EVENTS } from '../../../domain/webhook-events';
+import { t } from '../../../../../shared/i18n/translate';
 
 export class CreateWebhookDto {
   @ApiProperty({ example: 'https://example.com/webhooks/saas' })
@@ -15,7 +16,7 @@ export class CreateWebhookDto {
   @IsOptional()
   @IsString()
   @Matches(EVENT_LIST_PATTERN, {
-    message: `events là * hoặc danh sách phân cách bằng dấu phẩy gồm: ${WEBHOOK_EVENTS.join(', ')}`,
+    message: () => t('webhook.events_format', { events: WEBHOOK_EVENTS.join(', ') }),
   })
   @MaxLength(255)
   events: string = 'invoice.paid';

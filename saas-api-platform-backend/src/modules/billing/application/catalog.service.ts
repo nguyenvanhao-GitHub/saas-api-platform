@@ -13,6 +13,8 @@ import {
   UpsertProductDto,
   ValidateCouponDto,
 } from '../presentation/http/dto/billing.dto';
+import { t } from '../../../shared/i18n/translate';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
@@ -54,7 +56,7 @@ export class CatalogService {
 
   async getProduct(id: string): Promise<ApiProduct> {
     const product = await this.prisma.apiProduct.findFirst({ where: { id, isDeleted: false } });
-    if (!product) throw new NotFoundException('Không tìm thấy gói API');
+    if (!product) throw new NotFoundException(t('billing.product_not_found'));
     return product;
   }
 
@@ -113,8 +115,10 @@ export class CatalogService {
     await this.prisma.notification.create({
       data: {
         userId: user.userId,
-        title: 'Đăng ký gói API thành công',
-        content: `Bạn đã kích hoạt gói ${product.name} (${product.planType}).`,
+        ...notificationContent('subscribed', {
+          product: product.name,
+          planType: product.planType,
+        }),
         type: 'SUCCESS',
       },
     });
@@ -138,7 +142,7 @@ export class CatalogService {
     const sub = await this.prisma.subscription.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!sub) throw new NotFoundException('Không tìm thấy gói đăng ký');
+    if (!sub) throw new NotFoundException(t('billing.subscription_not_found'));
     await this.prisma.subscription.update({
       where: { id },
       data: { status: 'CANCELLED', updatedBy: user.email },
@@ -218,12 +222,12 @@ export class CatalogService {
     const coupon = await this.prisma.coupon.findFirst({
       where: { code, status: 'ACTIVE', isDeleted: false },
     });
-    if (!coupon) throw new NotFoundException('Mã giảm giá không hợp lệ');
+    if (!coupon) throw new NotFoundException(t('billing.coupon_invalid'));
     if (coupon.expiresAt && coupon.expiresAt < new Date()) {
-      throw new BadRequestException('Mã giảm giá đã hết hạn');
+      throw new BadRequestException(t('billing.coupon_expired'));
     }
     if (coupon.timesUsed >= coupon.maxUses) {
-      throw new BadRequestException('Mã giảm giá đã hết lượt sử dụng');
+      throw new BadRequestException(t('billing.coupon_used_up'));
     }
     return coupon;
   }

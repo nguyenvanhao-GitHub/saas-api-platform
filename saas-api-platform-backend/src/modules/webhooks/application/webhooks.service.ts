@@ -13,6 +13,7 @@ import { generateSecretKey } from '../../../shared/utils/crypto.util';
 import { subscribesTo, WebhookEvent } from '../domain/webhook-events';
 import { WebhookDispatcher } from '../infrastructure/webhook-dispatcher';
 import { CreateWebhookDto } from '../presentation/http/dto/webhook.dto';
+import { t } from '../../../shared/i18n/translate';
 
 export type WebhookEndpointView = Omit<WebhookEndpoint, 'secretKey' | 'userId' | 'isDeleted'> & {
   secretPreview: string;
@@ -162,7 +163,7 @@ export class WebhooksService {
     const endpoint = await this.prisma.webhookEndpoint.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!endpoint) throw new NotFoundException('Webhook không tồn tại');
+    if (!endpoint) throw new NotFoundException(t('webhook.not_found'));
     return endpoint;
   }
 }

@@ -16,6 +16,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
 import { LoginDto, RegisterDto } from '../presentation/http/dto/auth.dto';
+import { t } from '../../../shared/i18n/translate';
 
 export const BCRYPT_COST = 12;
 
@@ -74,7 +75,7 @@ export class AuthService {
   /** Creates the user, a personal organization they own, and accepts pending invites. */
   async register(dto: RegisterDto): Promise<IssuedSession> {
     if (await this.prisma.user.findUnique({ where: { email: dto.email } })) {
-      throw new ConflictException('Email đã được đăng ký trước đó');
+      throw new ConflictException(t('auth.email_taken'));
     }
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_COST);
 
@@ -123,10 +124,10 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     const valid = await bcrypt.compare(dto.password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || user.isDeleted || !valid) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
+      throw new UnauthorizedException(t('auth.invalid_credentials'));
     }
     if (user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedException('Tài khoản đang bị khóa');
+      throw new UnauthorizedException(t('auth.account_locked'));
     }
     const membership = await this.defaultMembership(user);
     await this.audit.record(
@@ -151,7 +152,7 @@ export class AuthService {
     refreshToken: string | undefined,
   ): Promise<IssuedSession> {
     const membership = await this.membership(userId, organizationId);
-    if (!membership) throw new ForbiddenException('Bạn không thuộc tổ chức này');
+    if (!membership) throw new ForbiddenException(t('auth.not_member'));
     const { token } = await this.rotate(refreshToken, organizationId);
     const user = await this.activeUser(userId);
     return { view: this.buildView(user, membership), refreshToken: token };
@@ -200,15 +201,13 @@ export class AuthService {
   }
 
   private async rotate(token: string | undefined, nextOrgId?: string) {
-    if (!token) throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
+    if (!token) throw new UnauthorizedException(t('auth.session_expired'));
     try {
       return await this.refreshTokens.rotate(token, nextOrgId);
     } catch (error) {
       if (error instanceof RefreshTokenError) {
         throw new UnauthorizedException(
-          error.reason === 'reused'
-            ? 'Phát hiện phiên đăng nhập bị dùng lại, vui lòng đăng nhập lại'
-            : 'Phiên đăng nhập đã hết hạn',
+          error.reason === 'reused' ? t('auth.session_reused') : t('auth.session_expired'),
         );
       }
       throw error;
@@ -218,7 +217,7 @@ export class AuthService {
   private async activeUser(userId: string): Promise<User> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || user.isDeleted || user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedException('Tài khoản không hợp lệ');
+      throw new UnauthorizedException(t('auth.invalid_account'));
     }
     return user;
   }

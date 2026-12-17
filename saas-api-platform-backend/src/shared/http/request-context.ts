@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import { DEFAULT_LOCALE, Locale } from '../i18n/locales';
 
 export interface RequestContextStore {
   correlationId: string;
   clientIp: string;
-  locale: 'vi' | 'en';
+  locale: Locale;
   userId?: string;
   userEmail?: string;
 }
@@ -20,8 +21,8 @@ export const RequestContext = {
   getCorrelationId(): string | undefined {
     return storage.getStore()?.correlationId;
   },
-  getLocale(): 'vi' | 'en' {
-    return storage.getStore()?.locale || 'vi';
+  getLocale(): Locale {
+    return storage.getStore()?.locale ?? DEFAULT_LOCALE;
   },
   setUser(userId: string, userEmail: string): void {
     const store = storage.getStore();
