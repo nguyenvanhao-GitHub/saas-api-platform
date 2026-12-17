@@ -208,9 +208,9 @@ async function main() {
   }
   const growth = await prisma.apiProduct.findUniqueOrThrow({ where: { code: 'GROWTH' } });
   await prisma.subscription.upsert({
-    where: { userId_productId: { userId: dev.id, productId: growth.id } },
+    where: { organizationId_productId: { organizationId: acme.id, productId: growth.id } },
     update: { status: 'ACTIVE', isDeleted: false },
-    create: { userId: dev.id, productId: growth.id },
+    create: { organizationId: acme.id, userId: dev.id, productId: growth.id },
   });
   await prisma.coupon.upsert({
     where: { code: 'WELCOME50' },

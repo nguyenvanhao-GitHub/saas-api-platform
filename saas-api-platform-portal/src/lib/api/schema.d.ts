@@ -805,6 +805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Plans of the active organization */
         get: operations["SubscriptionsController_mine"];
         put?: never;
         post?: never;
@@ -919,7 +920,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue an invoice from active subscriptions and metered usage */
+        /** Invoice the organization's plans and this month's gateway usage */
         post: operations["InvoicesController_generate"];
         delete?: never;
         options?: never;
@@ -934,6 +935,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Invoices of the active organization */
         get: operations["InvoicesController_mine"];
         put?: never;
         post?: never;
@@ -1048,6 +1050,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Webhook endpoints of the active organization */
         get: operations["WebhooksController_list"];
         put?: never;
         post?: never;

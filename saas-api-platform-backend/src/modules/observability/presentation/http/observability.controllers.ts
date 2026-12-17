@@ -104,16 +104,19 @@ export class AlertsController {
   constructor(private readonly alerts: AlertsService) {}
 
   @Get()
+  @RequirePermission('usage:read')
   async list(@CurrentUser() user: AuthUser) {
     return ok(await this.alerts.list(user));
   }
 
   @Post()
+  @RequirePermission('alert:write')
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateUsageAlertDto) {
     return ok(await this.alerts.create(user, dto), 'Tạo cảnh báo hạn mức thành công');
   }
 
   @Delete(':id')
+  @RequirePermission('alert:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.alerts.remove(user, id);
     return ok(null, 'Đã xóa cảnh báo');
@@ -121,6 +124,7 @@ export class AlertsController {
 
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
+  @RequirePermission('alert:write')
   async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.alerts.sendTest(user, id);
     return ok(null, 'Đã gửi cảnh báo thử nghiệm');

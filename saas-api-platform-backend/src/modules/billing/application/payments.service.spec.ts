@@ -15,13 +15,14 @@ import { PaymentsService } from './payments.service';
 const RATE = 25_000;
 const invoice = {
   id: 'inv-1',
+  organizationId: 'org-1',
   userId: 'user-1',
   invoiceNumber: 'INV-2026-0007',
   amount: new Prisma.Decimal('19.99'),
   status: 'PENDING',
   isDeleted: false,
 };
-const user = { userId: 'user-1', email: 'dev@test.local' } as AuthUser;
+const user = { userId: 'user-1', orgId: 'org-1', email: 'dev@test.local' } as AuthUser;
 
 interface StoredTx {
   id: string;
@@ -146,7 +147,7 @@ describe('PaymentsService', () => {
         invoiceId: 'inv-1',
       });
       expect(webhooks.publish).toHaveBeenCalledWith(
-        'user-1',
+        'org-1',
         'invoice.paid',
         expect.objectContaining({ invoiceNumber: 'INV-2026-0007', paidVnd: 499_750 }),
       );

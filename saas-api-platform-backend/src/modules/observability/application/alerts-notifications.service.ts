@@ -11,7 +11,7 @@ export class AlertsService {
 
   list(user: AuthUser) {
     return this.prisma.usageAlert.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -19,6 +19,7 @@ export class AlertsService {
   create(user: AuthUser, dto: CreateUsageAlertDto) {
     return this.prisma.usageAlert.create({
       data: {
+        organizationId: user.orgId,
         userId: user.userId,
         thresholdPercentage: dto.thresholdPercentage,
         channel: dto.channel,
@@ -53,7 +54,7 @@ export class AlertsService {
 
   private async findOwned(user: AuthUser, id: string) {
     const alert = await this.prisma.usageAlert.findFirst({
-      where: { id, userId: user.userId, isDeleted: false },
+      where: { id, organizationId: user.orgId, isDeleted: false },
     });
     if (!alert) throw new NotFoundException('Không tìm thấy cảnh báo');
     return alert;

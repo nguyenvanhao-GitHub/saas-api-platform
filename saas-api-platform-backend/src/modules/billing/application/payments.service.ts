@@ -49,7 +49,7 @@ export class PaymentsService {
 
   async vietQrInfo(user: AuthUser, invoiceId: string) {
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id: invoiceId, userId: user.userId, isDeleted: false },
+      where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
     if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
 
@@ -84,7 +84,7 @@ export class PaymentsService {
   async simulateTransfer(user: AuthUser, invoiceId: string) {
     if (!this.sandbox) throw new ForbiddenException('Chế độ sandbox đang tắt');
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id: invoiceId, userId: user.userId, isDeleted: false },
+      where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
     if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
     if (invoice.status === 'PAID') throw new ConflictException('Hóa đơn đã được thanh toán');
@@ -130,6 +130,7 @@ export class PaymentsService {
         const firstPayment = marked.count === 1;
         const created = await db.paymentTransaction.create({
           data: {
+            organizationId: invoice.organizationId,
             userId: invoice.userId,
             invoiceId: invoice.id,
             paymentMethod: 'VIETQR_BANK_TRANSFER',
@@ -165,7 +166,7 @@ export class PaymentsService {
           event: 'invoice:paid',
           invoiceId: invoice.id,
         });
-        await this.webhooks.publish(invoice.userId, 'invoice.paid', {
+        await this.webhooks.publish(invoice.organizationId, 'invoice.paid', {
           invoiceId: invoice.id,
           invoiceNumber: invoice.invoiceNumber,
           amountUsd: Number(invoice.amount),

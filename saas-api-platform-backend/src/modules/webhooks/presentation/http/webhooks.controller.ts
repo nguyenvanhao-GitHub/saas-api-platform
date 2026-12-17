@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser } from '../../../../shared/auth/auth-user';
-import { CurrentUser } from '../../../../shared/auth/decorators';
+import { CurrentUser, RequirePermission } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { WebhooksService } from '../../application/webhooks.service';
 import { CreateWebhookDto } from './dto/webhook.dto';
@@ -23,11 +23,14 @@ export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
   @Get('me')
+  @RequirePermission('webhook:read')
+  @ApiOperation({ summary: 'Webhook endpoints of the active organization' })
   async list(@CurrentUser() user: AuthUser) {
     return ok(await this.webhooks.list(user));
   }
 
   @Post()
+  @RequirePermission('webhook:write')
   @ApiOperation({ summary: 'Register an endpoint. Internal / private addresses are rejected.' })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateWebhookDto) {
     return ok(await this.webhooks.create(user, dto), 'Đăng ký webhook thành công');
@@ -35,18 +38,21 @@ export class WebhooksController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('webhook:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.webhooks.remove(user, id);
   }
 
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
+  @RequirePermission('webhook:write')
   @ApiOperation({ summary: 'Send a real HMAC-signed ping and return the delivery result' })
   async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.webhooks.sendTest(user, id), 'Đã gửi sự kiện kiểm thử');
   }
 
   @Get(':id/logs')
+  @RequirePermission('webhook:read')
   async logs(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.webhooks.logs(user, id));
   }

@@ -16,6 +16,7 @@ import {
 
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
+const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
 export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
@@ -97,10 +98,16 @@ export class CatalogService {
 
   async subscribe(user: AuthUser, productId: string) {
     const product = await this.getProduct(productId);
+    // A plan belongs to the organization; the member who subscribed is recorded.
     const subscription = await this.prisma.subscription.upsert({
-      where: { userId_productId: { userId: user.userId, productId } },
-      update: { status: 'ACTIVE', isDeleted: false },
-      create: { userId: user.userId, productId, createdBy: user.email },
+      where: { organizationId_productId: { organizationId: user.orgId, productId } },
+      update: { status: 'ACTIVE', isDeleted: false, updatedBy: user.email },
+      create: {
+        organizationId: user.orgId,
+        userId: user.userId,
+        productId,
+        createdBy: user.email,
+      },
       include: { product: true, user: PUBLIC_USER },
     });
     await this.prisma.notification.create({
@@ -111,7 +118,7 @@ export class CatalogService {
         type: 'SUCCESS',
       },
     });
-    await this.webhooks.publish(user.userId, 'subscription.created', {
+    await this.webhooks.publish(user.orgId, 'subscription.created', {
       subscriptionId: subscription.id,
       productCode: product.code,
       planType: product.planType,
@@ -121,7 +128,7 @@ export class CatalogService {
 
   mySubscriptions(user: AuthUser) {
     return this.prisma.subscription.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       include: { product: true, user: PUBLIC_USER },
       orderBy: { createdAt: 'desc' },
     });
@@ -129,10 +136,13 @@ export class CatalogService {
 
   async cancelSubscription(user: AuthUser, id: string): Promise<void> {
     const sub = await this.prisma.subscription.findFirst({
-      where: { id, userId: user.userId, isDeleted: false },
+      where: { id, organizationId: user.orgId, isDeleted: false },
     });
     if (!sub) throw new NotFoundException('Không tìm thấy gói đăng ký');
-    await this.prisma.subscription.update({ where: { id }, data: { status: 'CANCELLED' } });
+    await this.prisma.subscription.update({
+      where: { id },
+      data: { status: 'CANCELLED', updatedBy: user.email },
+    });
   }
 
   async allSubscriptions(query: PaginationQueryDto) {
@@ -140,7 +150,7 @@ export class CatalogService {
     const [items, total] = await Promise.all([
       this.prisma.subscription.findMany({
         where,
-        include: { product: true, user: PUBLIC_USER },
+        include: { product: true, user: PUBLIC_USER, organization: ORG_SUMMARY },
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,

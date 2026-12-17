@@ -1,7 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
-import { createTestApp, resetDatabase } from './helpers';
+import { createAdminAndLogin, createTestApp, resetDatabase } from './helpers';
 import { startUpstreamStub, UpstreamStub } from './upstream-stub';
 
 interface Session {
@@ -303,6 +303,75 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
 
     const audit = await prisma.auditLog.findMany({ where: { organizationId: owner.orgId } });
     expect(audit.map((a) => a.action)).toContain('MEMBER_INVITED');
+  });
+
+  it('bills the organization: members see its invoices, only owners and admins pay', async () => {
+    const admin = await createAdminAndLogin(app, prisma);
+    const product = await http
+      .post('/api/v1/products')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ name: 'Pro', basePrice: 10, planType: 'FIXED', rateLimitPerMinute: 60 })
+      .expect(201);
+
+    const owner = await register('billing-owner@acme.test');
+    await http
+      .post(`/api/v1/subscriptions/${product.body.data.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    const invoice = await http
+      .post('/api/v1/invoices/generate')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    expect(invoice.body.data).toMatchObject({ organizationId: owner.orgId, amount: 11 });
+
+    // A viewer of the same organization sees the plan and the invoice, but cannot pay or subscribe.
+    await http
+      .post('/api/v1/teams/invite')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ email: 'billing-viewer@acme.test', role: 'VIEWER' })
+      .expect(201);
+    const viewer = await register('billing-viewer@acme.test');
+    const switched = await http
+      .post('/api/v1/auth/switch-organization')
+      .set('Authorization', `Bearer ${viewer.token}`)
+      .set('Cookie', viewer.cookie)
+      .send({ organizationId: owner.orgId })
+      .expect(200);
+    const viewerInAcme = switched.body.data.accessToken;
+    const seen = await http
+      .get('/api/v1/invoices/me')
+      .set('Authorization', `Bearer ${viewerInAcme}`)
+      .expect(200);
+    expect(seen.body.data.map((i: { id: string }) => i.id)).toEqual([invoice.body.data.id]);
+    const plans = await http
+      .get('/api/v1/subscriptions/me')
+      .set('Authorization', `Bearer ${viewerInAcme}`)
+      .expect(200);
+    expect(plans.body.data).toHaveLength(1);
+    await http
+      .post('/api/v1/invoices/generate')
+      .set('Authorization', `Bearer ${viewerInAcme}`)
+      .expect(403);
+    await http
+      .post(`/api/v1/subscriptions/${product.body.data.id}`)
+      .set('Authorization', `Bearer ${viewerInAcme}`)
+      .expect(403);
+
+    // Another organization sees nothing of it.
+    const stranger = await register('billing-stranger@other.test');
+    const none = await http
+      .get('/api/v1/invoices/me')
+      .set('Authorization', `Bearer ${stranger.token}`)
+      .expect(200);
+    expect(none.body.data).toEqual([]);
+    await http
+      .get(`/api/v1/invoices/${invoice.body.data.id}/pdf`)
+      .set('Authorization', `Bearer ${stranger.token}`)
+      .expect(404);
+    await http
+      .get(`/api/v1/payments/vietqr/${invoice.body.data.id}`)
+      .set('Authorization', `Bearer ${stranger.token}`)
+      .expect(404);
   });
 
   it('rotates refresh cookies and revokes the family when one is replayed', async () => {

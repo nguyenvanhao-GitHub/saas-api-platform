@@ -6,7 +6,7 @@ import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { CatalogService } from './catalog.service';
 
-const user = { userId: 'user-1', email: 'dev@test.local' } as AuthUser;
+const user = { userId: 'user-1', orgId: 'org-1', email: 'dev@test.local' } as AuthUser;
 const product = {
   id: 'prod-1',
   code: 'FX_PRO',
@@ -98,16 +98,17 @@ describe('CatalogService', () => {
   });
 
   describe('subscribing', () => {
-    it('re-activates an existing subscription and publishes subscription.created', async () => {
+    it('subscribes the organization, records the member, and publishes subscription.created', async () => {
       const { service, prisma, webhooks } = setup();
       await service.subscribe(user, 'prod-1');
       expect(prisma.subscription.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId_productId: { userId: 'user-1', productId: 'prod-1' } },
-          update: { status: 'ACTIVE', isDeleted: false },
+          where: { organizationId_productId: { organizationId: 'org-1', productId: 'prod-1' } },
+          update: { status: 'ACTIVE', isDeleted: false, updatedBy: 'dev@test.local' },
+          create: expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
         }),
       );
-      expect(webhooks.publish).toHaveBeenCalledWith('user-1', 'subscription.created', {
+      expect(webhooks.publish).toHaveBeenCalledWith('org-1', 'subscription.created', {
         subscriptionId: 'sub-1',
         productCode: 'FX_PRO',
         planType: 'METERED',

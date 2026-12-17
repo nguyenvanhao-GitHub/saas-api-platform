@@ -43,11 +43,13 @@ describe('WebhooksService', () => {
       expect(dispatcher.enqueue.mock.calls.map(([job]) => job.endpointId)).toEqual(['a', 'c']);
     });
 
-    it('only looks at active endpoints of that user', async () => {
+    it('only looks at active endpoints of that organization', async () => {
       const { service, prisma } = setup();
-      await service.publish('u-9', 'invoice.paid', {});
+      await service.publish('org-9', 'invoice.paid', {});
       expect(prisma.webhookEndpoint.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: 'u-9', status: 'ACTIVE', isDeleted: false } }),
+        expect.objectContaining({
+          where: { organizationId: 'org-9', status: 'ACTIVE', isDeleted: false },
+        }),
       );
     });
 

@@ -30,7 +30,7 @@ export class WebhooksService {
 
   list(user: AuthUser) {
     return this.prisma.webhookEndpoint.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -44,6 +44,7 @@ export class WebhooksService {
     }
     return this.prisma.webhookEndpoint.create({
       data: {
+        organizationId: user.orgId,
         userId: user.userId,
         targetUrl: dto.targetUrl,
         secretKey: generateSecretKey('whsec_'),
@@ -59,13 +60,13 @@ export class WebhooksService {
   }
 
   /**
-   * Queues `eventType` for every active endpoint of the user subscribed to it
+   * Queues `eventType` for every active endpoint of the organization subscribed to it
    * (or to `*`). Delivery is signed and retried in the background, so a slow
    * or failing receiver never blocks the business operation.
    */
-  async publish(userId: string, eventType: WebhookEvent, payload: Record<string, unknown>) {
+  async publish(organizationId: string, eventType: WebhookEvent, payload: Record<string, unknown>) {
     const endpoints = await this.prisma.webhookEndpoint.findMany({
-      where: { userId, status: 'ACTIVE', isDeleted: false },
+      where: { organizationId, status: 'ACTIVE', isDeleted: false },
       select: { id: true, events: true },
     });
     const subscribed = endpoints.filter((endpoint) => subscribesTo(endpoint.events, eventType));
@@ -107,7 +108,7 @@ export class WebhooksService {
 
   private async findOwned(user: AuthUser, id: string) {
     const endpoint = await this.prisma.webhookEndpoint.findFirst({
-      where: { id, userId: user.userId, isDeleted: false },
+      where: { id, organizationId: user.orgId, isDeleted: false },
     });
     if (!endpoint) throw new NotFoundException('Webhook không tồn tại');
     return endpoint;

@@ -44,18 +44,23 @@ export class DashboardService {
   async developer(current: AuthUser) {
     const since = new Date(Date.now() - 30 * 24 * 3600_000);
     const minuteAgo = new Date(Date.now() - 60_000);
-    const [activeSubscriptions, recentInvoices, monthRequests, lastMinute, activeKeys] =
+    const [activeSubscriptions, recentInvoices, paid, monthRequests, lastMinute, activeKeys] =
       await Promise.all([
         this.prisma.subscription.findMany({
-          where: { userId: current.userId, status: 'ACTIVE', isDeleted: false },
+          where: { organizationId: current.orgId, status: 'ACTIVE', isDeleted: false },
           include: { product: true, user: { select: PUBLIC_USER_FIELDS } },
           orderBy: { createdAt: 'desc' },
         }),
         this.prisma.invoice.findMany({
-          where: { userId: current.userId, isDeleted: false },
+          where: { organizationId: current.orgId, isDeleted: false },
           include: { user: { select: PUBLIC_USER_FIELDS } },
           orderBy: { createdAt: 'desc' },
           take: 10,
+        }),
+        // Every paid invoice, not only the ten listed.
+        this.prisma.invoice.aggregate({
+          where: { organizationId: current.orgId, status: 'PAID', isDeleted: false },
+          _sum: { amount: true },
         }),
         this.prisma.requestTrace.count({
           where: { organizationId: current.orgId, timestamp: { gte: since } },
@@ -72,9 +77,7 @@ export class DashboardService {
       activeApiKeys: activeKeys,
       totalRequestsUsed: monthRequests,
       requestsThisMinute: lastMinute,
-      totalSpent: recentInvoices
-        .filter((invoice) => invoice.status === 'PAID')
-        .reduce((sum, invoice) => sum + Number(invoice.amount), 0),
+      totalSpent: Number(paid._sum.amount ?? 0),
       activeSubscriptions,
       recentInvoices,
     };
