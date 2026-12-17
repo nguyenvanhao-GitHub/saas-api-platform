@@ -192,6 +192,19 @@ describe('AuthService', () => {
       expect(view.organization).toMatchObject({ id: 'org-acme', role: 'DEVELOPER' });
     });
 
+    it('passes on a missing refresh token when another tab already rotated the cookie', async () => {
+      const { service, refreshTokens } = setup({
+        membershipInOrg: { role: 'DEVELOPER', organization: acme },
+      });
+      refreshTokens.rotate.mockResolvedValueOnce({
+        session: { userId: 'u-1', orgId: 'org-acme', familyId: 'fam-1' },
+        token: null,
+      } as never);
+      const { view, refreshToken } = await service.refresh('refresh-1');
+      expect(refreshToken).toBeNull();
+      expect(view.accessToken).toEqual(expect.any(String));
+    });
+
     it('falls back to the default organization when the member was removed', async () => {
       const { service } = setup({
         membershipInOrg: null,

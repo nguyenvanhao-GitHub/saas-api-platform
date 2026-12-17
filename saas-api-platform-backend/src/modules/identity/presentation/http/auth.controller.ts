@@ -119,10 +119,12 @@ export class AuthController {
   }
 
   private respond(res: Response, session: IssuedSession) {
-    res.cookie(REFRESH_COOKIE, session.refreshToken, {
-      ...this.cookieOptions,
-      maxAge: this.auth.refreshCookieMaxAgeMs,
-    });
+    if (session.refreshToken) {
+      res.cookie(REFRESH_COOKIE, session.refreshToken, {
+        ...this.cookieOptions,
+        maxAge: this.auth.refreshCookieMaxAgeMs,
+      });
+    }
     return session.view;
   }
 }

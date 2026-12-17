@@ -94,6 +94,33 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
       expect(refreshed.body.data.accessToken).toEqual(expect.any(String));
     });
 
+    it('keeps the session when two tabs refresh with the same cookie', async () => {
+      const login = await http
+        .post('/api/v1/auth/register')
+        .send({ email: 'tabs@test.local', password: 'Secret123', fullName: 'Tabs' })
+        .expect(201);
+      const shared = String(login.headers['set-cookie']).split(';')[0];
+
+      // Tab A rotates the cookie; tab B's request was already on its way with the old one.
+      const tabA = await http.post('/api/v1/auth/refresh-token').set('Cookie', shared).expect(200);
+      const rotated = String(tabA.headers['set-cookie']).split(';')[0];
+      const tabB = await http.post('/api/v1/auth/refresh-token').set('Cookie', shared).expect(200);
+      expect(tabB.body.data.accessToken).toEqual(expect.any(String));
+      expect(tabB.headers['set-cookie']).toBeUndefined();
+
+      // The rotated cookie still works: nobody was logged out.
+      const later = await http
+        .post('/api/v1/auth/refresh-token')
+        .set('Cookie', rotated)
+        .expect(200);
+      const current = String(later.headers['set-cookie']).split(';')[0];
+
+      // Past the grace period, replaying an old cookie is theft: the family is revoked.
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      await http.post('/api/v1/auth/refresh-token').set('Cookie', shared).expect(401);
+      await http.post('/api/v1/auth/refresh-token').set('Cookie', current).expect(401);
+    });
+
     it('answers 204, not an error, when there is no session to restore', async () => {
       const res = await http.post('/api/v1/auth/refresh-token').expect(204);
       expect(res.body).toEqual({});

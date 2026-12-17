@@ -316,7 +316,9 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
     expect(first.headers['set-cookie'][0]).toMatch(/HttpOnly/i);
     expect(nextCookie).not.toBe(user.cookie);
 
-    // Replaying the consumed cookie looks like theft: everything is revoked.
+    // Replaying the consumed cookie after the grace period for concurrent tabs
+    // looks like theft: everything is revoked.
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
     await http.post('/api/v1/auth/refresh-token').set('Cookie', user.cookie).expect(401);
     await http.post('/api/v1/auth/refresh-token').set('Cookie', nextCookie).expect(401);
   });

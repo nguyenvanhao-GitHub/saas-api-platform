@@ -36,7 +36,8 @@ export interface SessionView {
 
 export interface IssuedSession {
   view: SessionView;
-  refreshToken: string;
+  /** Null when a concurrent refresh already rotated the cookie: keep the one the browser has. */
+  refreshToken: string | null;
 }
 
 /** URL-safe organization slug derived from an email or a name, plus a random suffix. */

@@ -13,4 +13,6 @@ process.env.PAYMENT_WEBHOOK_SECRET ??= 'e2e-payment-webhook-secret';
 process.env.PAYMENTS_SANDBOX ??= 'true';
 process.env.OUTBOUND_ALLOW_PRIVATE_HOSTS ??= 'localhost,127.0.0.1';
 process.env.THROTTLE_ENABLED ??= 'false';
+// Short, so the replay test can step past it.
+process.env.JWT_REFRESH_REUSE_GRACE_SECONDS ??= '1';
 delete process.env.MONGODB_URI;
