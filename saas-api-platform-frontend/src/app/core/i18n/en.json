@@ -335,5 +335,14 @@
   "logs.subtitle": "Live streaming tail of all incoming requests and outgoing responses flowing through the API Gateway",
   "logs.streaming_active": "Live Streaming Active",
   "logs.streaming_paused": "Stream Paused",
-  "logs.clear_terminal": "Clear Terminal"
+  "logs.clear_terminal": "Clear Terminal",
+  "nav.section_gateway": "API Gateway",
+  "nav.apis": "Upstream APIs",
+  "nav.api_keys": "API keys",
+  "nav.endpoint_policies": "Endpoint policies",
+  "nav.firewall": "IP firewall",
+  "nav.billing_calculator": "Billing estimator",
+  "nav.support": "Support & SLA tickets",
+  "nav.open_menu": "Open menu",
+  "nav.close_menu": "Close menu"
 }

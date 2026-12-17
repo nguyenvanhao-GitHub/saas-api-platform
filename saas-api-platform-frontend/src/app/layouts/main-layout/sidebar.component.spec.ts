@@ -1,0 +1,58 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import en from '../../core/i18n/en.json';
+import vi from '../../core/i18n/vi.json';
+import { AuthService } from '../../core/services/auth.service';
+import { NAV_SECTIONS } from './nav-items';
+import { SidebarComponent } from './sidebar.component';
+
+describe('SidebarComponent', () => {
+  const admin = signal(false);
+  const permissions = signal(new Set<string>());
+  const auth = {
+    isAdmin: admin,
+    can: (permission: string) => permissions().has(permission),
+    organization: signal({ id: 'org-1', name: 'Acme', role: 'VIEWER' }),
+    currentUser: signal({ fullName: 'Vy Viewer', email: 'viewer@example.com' }),
+  };
+
+  function links(): string[] {
+    const fixture = TestBed.createComponent(SidebarComponent);
+    fixture.detectChanges();
+    const nav = fixture.nativeElement.querySelector('[data-testid="sidebar-nav"]') as HTMLElement;
+    return [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+  }
+
+  beforeEach(() => {
+    admin.set(false);
+    permissions.set(new Set());
+    TestBed.configureTestingModule({
+      imports: [SidebarComponent],
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+    });
+  });
+
+  it('has a Vietnamese and an English label for every menu entry', () => {
+    const labels = NAV_SECTIONS.flatMap((s) => [s.title, ...s.items.map((i) => i.label)]);
+    const dictionaries: Record<string, string>[] = [vi, en];
+    for (const dictionary of dictionaries) {
+      expect(labels.filter((label) => !(label in dictionary))).toEqual([]);
+    }
+  });
+
+  it('hides gateway pages and the admin section from a member without those permissions', () => {
+    const shown = links();
+    expect(shown).toContain('/dashboard');
+    expect(shown).not.toContain('/api-keys');
+    expect(shown).not.toContain('/admin/users');
+  });
+
+  it('shows the links a member may open and the admin section to platform admins', () => {
+    permissions.set(new Set(['apikey:read', 'usage:read']));
+    admin.set(true);
+    const shown = links();
+    expect(shown).toEqual(expect.arrayContaining(['/api-keys', '/tracing', '/admin/users']));
+    expect(shown).not.toContain('/apis');
+  });
+});

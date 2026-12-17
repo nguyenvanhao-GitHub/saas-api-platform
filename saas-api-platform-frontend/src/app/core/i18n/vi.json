@@ -335,5 +335,14 @@
   "logs.subtitle": "Theo dõi trực tiếp dòng log request và response đi qua API Gateway theo thời gian thực",
   "logs.streaming_active": "Đang Stream Trực Tiếp",
   "logs.streaming_paused": "Đang Tạm Dừng Stream",
-  "logs.clear_terminal": "Xóa Màn Hình"
+  "logs.clear_terminal": "Xóa Màn Hình",
+  "nav.section_gateway": "API Gateway",
+  "nav.apis": "API upstream",
+  "nav.api_keys": "API keys",
+  "nav.endpoint_policies": "Chính sách endpoint",
+  "nav.firewall": "Tường lửa IP",
+  "nav.billing_calculator": "Ước tính chi phí",
+  "nav.support": "Hỗ trợ & SLA",
+  "nav.open_menu": "Mở menu",
+  "nav.close_menu": "Đóng menu"
 }
