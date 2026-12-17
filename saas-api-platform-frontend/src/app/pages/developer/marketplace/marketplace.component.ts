@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../../core/services/auth.service';
 import { ProductService } from '../../../core/services/product.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { CouponService } from '../../../core/services/coupon.service';
@@ -180,7 +181,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
 
           <div class="pt-6">
             <button
-              *ngIf="!isSubscribed(product.id)"
+              *ngIf="!isSubscribed(product.id) && auth.can('billing:manage')"
               (click)="subscribeProduct(product)"
               class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-all shadow-lg shadow-brand-500/20"
             >
@@ -200,6 +201,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
   `,
 })
 export class MarketplaceComponent implements OnInit {
+  public auth = inject(AuthService);
   private productService = inject(ProductService);
   private subscriptionService = inject(SubscriptionService);
   private couponService = inject(CouponService);

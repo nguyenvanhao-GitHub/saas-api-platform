@@ -1,6 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
+import { AuthService } from '../../../core/services/auth.service';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -10,7 +12,7 @@ import { Invoice, VietQrResponse } from '../../../core/models';
 @Component({
   selector: 'app-invoices',
   standalone: true,
-  imports: [CommonModule, FormsModule, PaginationComponent],
+  imports: [CommonModule, FormsModule, PaginationComponent, HasPermissionDirective],
   template: `
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -27,6 +29,7 @@ import { Invoice, VietQrResponse } from '../../../core/models';
             {{ i18n.t('inv.export_csv') }}
           </button>
           <button
+            *appHasPermission="'billing:manage'"
             (click)="generateInvoiceNow()"
             class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
           >
@@ -78,7 +81,7 @@ import { Invoice, VietQrResponse } from '../../../core/models';
                   </span>
                 </td>
                 <td class="py-4 px-6 text-right space-x-2">
-                  <ng-container *ngIf="inv.status === 'PENDING'">
+                  <ng-container *ngIf="inv.status === 'PENDING' && auth.can('billing:manage')">
                     <button
                       (click)="openVietQrModal(inv.id)"
                       class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/20 transition-all inline-flex items-center gap-1"
@@ -213,6 +216,7 @@ import { Invoice, VietQrResponse } from '../../../core/models';
   `,
 })
 export class InvoicesComponent implements OnInit {
+  public auth = inject(AuthService);
   private invoiceService = inject(InvoiceService);
   private toastService = inject(ToastService);
   public i18n = inject(TranslationService);
