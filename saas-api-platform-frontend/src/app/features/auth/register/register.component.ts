@@ -31,15 +31,15 @@ import { TranslationService } from '../../../core/services/translation.service';
         <input
           type="text"
           formControlName="fullName"
-          placeholder="Nguyễn Văn A"
+          [placeholder]="i18n.t('auth.name_placeholder')"
           class="w-full px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-white placeholder-slate-500 text-sm outline-none transition-all"
         />
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-          >Email</label
-        >
+        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">{{
+          i18n.t('auth.email')
+        }}</label>
         <input
           type="email"
           formControlName="email"
@@ -109,15 +109,14 @@ export class RegisterComponent {
       .subscribe({
         next: () => {
           this.isLoading.set(false);
-          this.toastService.success(
-            'Đăng ký tài khoản thành công! Vui lòng kiểm tra email chào mừng.',
-          );
+          this.toastService.success(this.i18n.t('auth.register_ok'));
           this.router.navigate(['/dashboard']);
         },
         error: (err) => {
           this.isLoading.set(false);
-          this.errorMessage.set(err.error?.message || 'Đăng ký thất bại. Vui lòng thử lại!');
-          this.toastService.error(err.error?.message || 'Đăng ký thất bại.');
+          const message = err.error?.detail || this.i18n.t('auth.register_failed');
+          this.errorMessage.set(message);
+          this.toastService.error(message);
         },
       });
   }

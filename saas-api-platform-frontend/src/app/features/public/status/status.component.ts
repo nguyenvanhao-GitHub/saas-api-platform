@@ -4,13 +4,14 @@ import { switchMap, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { StatusService } from '../../../core/services/status.service';
+import { LanguagePickerComponent } from '../../../core/components/language-picker.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { PublicStatusData } from '../../../core/models';
 
 @Component({
   selector: 'app-public-status',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, LanguagePickerComponent],
   template: `
     <div
       class="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-12 antialiased selection:bg-brand-500 selection:text-white"
@@ -38,13 +39,7 @@ import { PublicStatusData } from '../../../core/models';
           </div>
 
           <div class="flex items-center gap-3">
-            <!-- Language Switcher -->
-            <button
-              (click)="i18n.toggleLanguage()"
-              class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-slate-200 border border-slate-800 transition-all"
-            >
-              {{ i18n.currentLang() === 'vi' ? '🇻🇳 VI' : '🇬🇧 EN' }}
-            </button>
+            <app-language-picker />
             <a
               routerLink="/dashboard"
               class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
@@ -97,7 +92,9 @@ import { PublicStatusData } from '../../../core/models';
         <!-- Key Metrics Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-1">
-            <span class="text-xs text-slate-400 font-medium">Dịch vụ đang theo dõi</span>
+            <span class="text-xs text-slate-400 font-medium">{{
+              i18n.t('status_page.services_monitored')
+            }}</span>
             <p class="text-2xl font-bold text-emerald-400 font-mono">
               {{ statusData()?.servicesCount ?? '—' }}
             </p>

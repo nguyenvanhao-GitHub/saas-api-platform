@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal, inject } from '@angular/core';
 import { TimeSeriesPoint } from '../models';
+import { TranslationService } from '../services/translation.service';
 
 const WIDTH = 720;
 const HEIGHT = 180;
@@ -19,9 +20,9 @@ const HEIGHT = 180;
     <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 class="text-base font-bold text-white">{{ title() }}</h3>
+          <h3 class="text-base font-bold text-white">{{ title() || i18n.t('chart.title') }}</h3>
           <p class="text-xs text-slate-400 mt-0.5">
-            Số request mỗi giờ qua gateway, theo giờ địa phương
+            {{ i18n.t('chart.subtitle') }}
           </p>
         </div>
         <div
@@ -34,7 +35,7 @@ const HEIGHT = 180;
             "
             class="px-3 py-1 rounded-lg text-xs font-semibold"
           >
-            Miền
+            {{ i18n.t('chart.area') }}
           </button>
           <button
             (click)="chartType.set('bar')"
@@ -43,7 +44,7 @@ const HEIGHT = 180;
             "
             class="px-3 py-1 rounded-lg text-xs font-semibold"
           >
-            Cột
+            {{ i18n.t('chart.bar') }}
           </button>
         </div>
       </div>
@@ -51,15 +52,17 @@ const HEIGHT = 180;
       <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-300">
         <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
-          Tổng: <strong class="text-white">{{ total() | number }} req</strong>
+          {{ i18n.t('chart.total') }} <strong class="text-white">{{ total() | number }} req</strong>
         </span>
         <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-          Lỗi: <strong class="text-rose-300">{{ failed() | number }} req</strong>
+          {{ i18n.t('chart.errors') }}
+          <strong class="text-rose-300">{{ failed() | number }} req</strong>
         </span>
         @if (peak(); as p) {
           <span>
-            Giờ cao điểm: <strong class="text-white">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
+            {{ i18n.t('chart.peak') }}
+            <strong class="text-white">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
               p.totalRequests | number
             }}
             req)
@@ -71,7 +74,7 @@ const HEIGHT = 180;
         <div
           class="h-56 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-800 rounded-xl"
         >
-          Chưa có request nào qua gateway trong 24 giờ qua.
+          {{ i18n.t('chart.empty') }}
         </div>
       } @else if (chartType() === 'area') {
         <div>
@@ -144,7 +147,9 @@ const HEIGHT = 180;
   `,
 })
 export class TrafficChartComponent {
-  readonly title = input('Lưu lượng qua gateway (24 giờ)');
+  protected readonly i18n = inject(TranslationService);
+  /** Defaults to the translated chart title. */
+  readonly title = input('');
   readonly points = input<TimeSeriesPoint[]>([]);
 
   protected readonly width = WIDTH;

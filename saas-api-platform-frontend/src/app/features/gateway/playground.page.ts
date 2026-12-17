@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { GatewayApiService } from './gateway-api.service';
 import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
+import { TranslationService } from '../../core/services/translation.service';
 
 /**
  * Sends real requests through the gateway with an API key, exactly as a
@@ -25,16 +26,16 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">Playground</h1>
+        <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('pg.title') }}</h1>
         <p class="text-sm text-slate-400 mt-1">
-          Gọi thử API qua gateway bằng API key. Key chỉ nằm trong trang này, không được lưu.
+          {{ i18n.t('pg.subtitle') }}
         </p>
       </div>
 
       <div class="grid lg:grid-cols-2 gap-6">
         <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
           <label class="block text-xs text-slate-300">
-            API
+            {{ i18n.t('pg.api') }}
             <select
               [ngModel]="apiSlug()"
               (ngModelChange)="apiSlug.set($event)"
@@ -48,7 +49,7 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
 
           <div class="grid grid-cols-[110px_1fr] gap-3">
             <label class="block text-xs text-slate-300">
-              Method
+              {{ i18n.t('pg.method') }}
               <select
                 [ngModel]="method()"
                 (ngModelChange)="method.set($event)"
@@ -60,7 +61,7 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
               </select>
             </label>
             <label class="block text-xs text-slate-300">
-              Path
+              {{ i18n.t('pg.path') }}
               <input
                 [ngModel]="path()"
                 (ngModelChange)="path.set($event)"
@@ -71,7 +72,7 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
           </div>
 
           <label class="block text-xs text-slate-300">
-            Query string
+            {{ i18n.t('pg.query') }}
             <input
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
@@ -82,7 +83,7 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
 
           @if (method() !== 'GET' && method() !== 'DELETE') {
             <label class="block text-xs text-slate-300">
-              JSON body
+              {{ i18n.t('pg.body') }}
               <textarea
                 [ngModel]="body()"
                 (ngModelChange)="body.set($event)"
@@ -114,15 +115,15 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
               [disabled]="!canSend() || sending()"
               class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50"
             >
-              {{ sending() ? 'Đang gửi...' : 'Gửi request' }}
+              {{ sending() ? i18n.t('pg.sending') : i18n.t('pg.send') }}
             </button>
             <button
               (click)="burst()"
               [disabled]="!canSend() || sending()"
               class="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs disabled:opacity-50"
-              title="Gửi 20 request liên tiếp để thấy rate limit"
+              [title]="i18n.t('pg.burst_title')"
             >
-              Gửi 20 lần
+              {{ i18n.t('pg.burst') }}
             </button>
           </div>
         </div>
@@ -135,7 +136,9 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
                 [class]="statusClass(r.status)"
                 >{{ r.status || 'ERR' }}</span
               >
-              <span class="text-xs text-slate-400">{{ r.durationMs }} ms (đo ở trình duyệt)</span>
+              <span class="text-xs text-slate-400">{{
+                i18n.t('pg.browser_ms', { ms: r.durationMs })
+              }}</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
               @for (h of r.headers | keyvalue; track h.key) {
@@ -147,24 +150,22 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
               class="text-xs font-mono text-emerald-200 bg-slate-950/60 rounded-xl p-3 overflow-auto max-h-[360px]"
               >{{ pretty(r.body) }}</pre>
           } @else {
-            <p class="text-sm text-slate-500">Kết quả sẽ hiển thị ở đây.</p>
+            <p class="text-sm text-slate-500">{{ i18n.t('pg.result_placeholder') }}</p>
           }
 
           @if (!burstSummary()) {
             <p class="text-[11px] text-slate-500">
-              Muốn thấy rate limit hoạt động? Tạo một key giới hạn 10 request/phút rồi bấm "Gửi 20
-              lần".
+              {{ i18n.t('pg.burst_hint') }}
             </p>
           }
           @if (burstSummary(); as b) {
             <div class="text-xs text-slate-300 border-t border-slate-800 pt-3">
-              20 request: <span class="text-emerald-400">{{ b.ok }} thành công</span>,
-              <span class="text-amber-400">{{ b.limited }} bị chặn 429</span>, {{ b.other }} khác.
+              {{ i18n.t('pg.burst_result', { ok: b.ok, limited: b.limited, other: b.other }) }}
             </div>
           }
 
           <div class="border-t border-slate-800 pt-3">
-            <div class="text-[11px] text-slate-500 mb-1">curl tương đương</div>
+            <div class="text-[11px] text-slate-500 mb-1">{{ i18n.t('pg.curl') }}</div>
             <pre class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all">{{
               curl()
             }}</pre>
@@ -175,6 +176,7 @@ import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
   `,
 })
 export class PlaygroundPage implements OnInit {
+  protected readonly i18n = inject(TranslationService);
   private readonly gateway = inject(GatewayApiService);
   private readonly auth = inject(AuthService);
 

@@ -61,7 +61,7 @@ import { User } from '../../../core/models';
             routerLink="/api-keys"
             class="block p-3.5 rounded-xl bg-slate-950 border border-slate-900 text-xs text-brand-400 hover:text-brand-300"
           >
-            API key thuộc về tổ chức, quản lý tại trang API keys →
+            {{ i18n.t('profile.keys_link') }}
           </a>
         </div>
 
@@ -90,7 +90,7 @@ import { User } from '../../../core/models';
               >
               <input
                 [(ngModel)]="fullName"
-                placeholder="Nhập họ và tên..."
+                [placeholder]="i18n.t('profile.name_placeholder')"
                 class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
               />
             </div>
@@ -185,26 +185,27 @@ export class ProfileComponent implements OnInit {
 
   updateProfile(): void {
     if (!this.fullName.trim()) {
-      this.toastService.warning('Họ và tên không được để trống!');
+      this.toastService.warning(this.i18n.t('profile.name_required'));
       return;
     }
     this.userService.updateProfile({ fullName: this.fullName }).subscribe({
-      next: () => this.toastService.success('Cập nhật hồ sơ tài khoản thành công!'),
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi cập nhật hồ sơ'),
+      next: () => this.toastService.success(this.i18n.t('profile.updated')),
+      error: (err) =>
+        this.toastService.error(err.error?.message || this.i18n.t('profile.update_failed')),
     });
   }
 
   changePassword(): void {
     if (!this.currentPass || !this.newPass) {
-      this.toastService.warning('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!');
+      this.toastService.warning(this.i18n.t('profile.password_required'));
       return;
     }
     if (this.newPass !== this.confirmPass) {
-      this.toastService.error('Mật khẩu xác nhận không khớp với mật khẩu mới!');
+      this.toastService.error(this.i18n.t('profile.password_mismatch'));
       return;
     }
     if (!/^(?=.*[A-Za-z])(?=.*\d).{8,72}$/.test(this.newPass)) {
-      this.toastService.warning('Mật khẩu cần 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số');
+      this.toastService.warning(this.i18n.t('profile.password_rule'));
       return;
     }
 
@@ -212,12 +213,13 @@ export class ProfileComponent implements OnInit {
       .changePassword({ currentPassword: this.currentPass, newPassword: this.newPass })
       .subscribe({
         next: () => {
-          this.toastService.success('Đổi mật khẩu bảo mật thành công!');
+          this.toastService.success(this.i18n.t('profile.password_changed'));
           this.currentPass = '';
           this.newPass = '';
           this.confirmPass = '';
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi đổi mật khẩu'),
+        error: (err) =>
+          this.toastService.error(err.error?.message || this.i18n.t('profile.password_failed')),
       });
   }
 }

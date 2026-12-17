@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CouponService } from '../../../core/services/coupon.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Coupon, CreateCouponDto } from '../../../core/models';
+import { TranslationService } from '../../../core/services/translation.service';
 
 @Component({
   selector: 'app-admin-coupons',
@@ -14,10 +15,10 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-white tracking-tight">
-            Quản Lý Mã Giảm Giá (Coupons)
+            {{ i18n.t('coupons.title') }}
           </h1>
           <p class="text-sm text-slate-400 mt-1">
-            Cấu hình mã khuyến mãi, tỷ lệ chiết khấu và giới hạn lượt sử dụng
+            {{ i18n.t('coupons.subtitle') }}
           </p>
         </div>
 
@@ -25,7 +26,7 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
           (click)="showModal.set(true)"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
         >
-          + Tạo Mã Giảm Giá Mới
+          {{ i18n.t('coupons.create_btn') }}
         </button>
       </div>
 
@@ -37,13 +38,13 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
         <div
           class="glass-panel p-6 rounded-2xl border border-slate-700 max-w-lg w-full space-y-4 shadow-2xl"
         >
-          <h3 class="text-lg font-bold text-white">Tạo Mã Giảm Giá Mới</h3>
+          <h3 class="text-lg font-bold text-white">{{ i18n.t('coupons.modal_title') }}</h3>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Mã Coupon</label
+                >{{ i18n.t('coupons.field_code') }}</label
               >
               <input
                 [(ngModel)]="newCode"
@@ -54,14 +55,14 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Loại Giảm</label
+                >{{ i18n.t('coupons.field_type') }}</label
               >
               <select
                 [(ngModel)]="newType"
                 class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
               >
-                <option value="PERCENTAGE">Phần trăm (%)</option>
-                <option value="FIXED_AMOUNT">Số tiền cố định ($)</option>
+                <option value="PERCENTAGE">{{ i18n.t('coupons.type_percentage') }}</option>
+                <option value="FIXED_AMOUNT">{{ i18n.t('coupons.type_fixed') }}</option>
               </select>
             </div>
           </div>
@@ -70,7 +71,7 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Giá Trị Giảm</label
+                >{{ i18n.t('coupons.field_value') }}</label
               >
               <input
                 type="number"
@@ -81,7 +82,7 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Số Lượt Tối Đa</label
+                >{{ i18n.t('coupons.field_max_uses') }}</label
               >
               <input
                 type="number"
@@ -96,13 +97,13 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
               (click)="showModal.set(false)"
               class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
             >
-              Hủy
+              {{ i18n.t('btn.cancel') }}
             </button>
             <button
               (click)="createCoupon()"
               class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
             >
-              Lưu Mã
+              {{ i18n.t('coupons.save_btn') }}
             </button>
           </div>
         </div>
@@ -116,12 +117,12 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
               class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
             >
               <tr>
-                <th class="py-3.5 px-6">Mã Coupon</th>
-                <th class="py-3.5 px-6">Loại Giảm</th>
-                <th class="py-3.5 px-6">Giá Trị</th>
-                <th class="py-3.5 px-6">Lượt Dùng</th>
-                <th class="py-3.5 px-6">Trạng Thái</th>
-                <th class="py-3.5 px-6 text-right">Thao Tác</th>
+                <th class="py-3.5 px-6">{{ i18n.t('coupons.th_code') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('coupons.th_type') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('coupons.th_value') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('coupons.th_uses') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('coupons.th_status') }}</th>
+                <th class="py-3.5 px-6 text-right">{{ i18n.t('coupons.th_actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
@@ -143,7 +144,7 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
                   <button
                     (click)="deleteCoupon(c.id)"
                     class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-all"
-                    title="Xóa"
+                    [title]="i18n.t('btn.delete')"
                   >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
@@ -164,6 +165,7 @@ import { Coupon, CreateCouponDto } from '../../../core/models';
   `,
 })
 export class AdminCouponsComponent implements OnInit {
+  protected readonly i18n = inject(TranslationService);
   private couponService = inject(CouponService);
   private toastService = inject(ToastService);
 
@@ -187,7 +189,7 @@ export class AdminCouponsComponent implements OnInit {
 
   createCoupon(): void {
     if (!this.newCode) {
-      this.toastService.warning('Vui lòng nhập mã coupon!');
+      this.toastService.warning(this.i18n.t('coupons.code_required'));
       return;
     }
     this.couponService
@@ -199,23 +201,27 @@ export class AdminCouponsComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success(`Đã tạo mã giảm giá ${this.newCode.toUpperCase()} thành công!`);
+          this.toastService.success(
+            this.i18n.t('coupons.created', { code: this.newCode.toUpperCase() }),
+          );
           this.showModal.set(false);
           this.newCode = '';
           this.loadCoupons();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi tạo mã giảm giá'),
+        error: (err) =>
+          this.toastService.error(err.error?.detail || this.i18n.t('coupons.create_failed')),
       });
   }
 
   deleteCoupon(id: string): void {
-    if (confirm('Xóa mã giảm giá này?')) {
+    if (confirm(this.i18n.t('coupons.confirm_delete'))) {
       this.couponService.deleteCoupon(id).subscribe({
         next: () => {
-          this.toastService.success('Đã xóa mã giảm giá');
+          this.toastService.success(this.i18n.t('coupons.deleted'));
           this.loadCoupons();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi xóa mã'),
+        error: (err) =>
+          this.toastService.error(err.error?.detail || this.i18n.t('coupons.delete_failed')),
       });
     }
   }

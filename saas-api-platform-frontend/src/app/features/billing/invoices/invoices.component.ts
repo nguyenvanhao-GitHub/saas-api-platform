@@ -9,10 +9,18 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { PaginationComponent } from '../../../core/components/pagination.component';
 import { Invoice, VietQrResponse } from '../../../core/models';
 
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-invoices',
   standalone: true,
-  imports: [CommonModule, FormsModule, PaginationComponent, HasPermissionDirective],
+  imports: [
+    CommonModule,
+    FormsModule,
+    PaginationComponent,
+    HasPermissionDirective,
+    LocalizedDatePipe,
+  ],
   template: `
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -64,7 +72,7 @@ import { Invoice, VietQrResponse } from '../../../core/models';
                 class="hover:bg-slate-900/40 transition-all"
               >
                 <td class="py-4 px-6 font-mono font-bold text-white">{{ inv.invoiceNumber }}</td>
-                <td class="py-4 px-6 text-slate-400">{{ inv.createdAt | date: 'medium' }}</td>
+                <td class="py-4 px-6 text-slate-400">{{ inv.createdAt | appDate: 'medium' }}</td>
                 <td class="py-4 px-6 font-bold text-white text-sm">
                   {{ inv.amount | currency: 'USD' }}
                 </td>
@@ -177,9 +185,9 @@ import { Invoice, VietQrResponse } from '../../../core/models';
                 <span class="text-slate-400 block text-[11px]">{{
                   i18n.t('inv.bank_amount')
                 }}</span>
-                <span class="font-bold text-amber-400 text-base"
-                  >{{ qrData()?.amountVnd | number }} VNĐ</span
-                >
+                <span class="font-bold text-amber-400 text-base">{{
+                  i18n.t('inv.vnd', { amount: (qrData()?.amountVnd | number) ?? '' })
+                }}</span>
                 <span class="text-[10px] text-slate-400 block"
                   >({{ qrData()?.amountUsd | currency: 'USD' }})</span
                 >
@@ -260,15 +268,16 @@ export class InvoicesComponent implements OnInit {
   generateInvoiceNow(): void {
     this.invoiceService.generateInvoice().subscribe({
       next: () => {
-        this.toastService.success('Tự động kết toán hóa đơn thành công!');
+        this.toastService.success(this.i18n.t('inv.generated'));
         this.loadInvoices();
       },
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi kết toán'),
+      error: (err) =>
+        this.toastService.error(err.error?.message || this.i18n.t('inv.generate_failed')),
     });
   }
 
   downloadPdf(inv: Invoice): void {
-    this.toastService.info('Đang tải tệp hóa đơn PDF...');
+    this.toastService.info(this.i18n.t('inv.pdf_downloading'));
     this.invoiceService.downloadInvoicePdf(inv.id).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
@@ -279,13 +288,13 @@ export class InvoicesComponent implements OnInit {
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-        this.toastService.success('Đã tải hóa đơn PDF thành công!');
+        this.toastService.success(this.i18n.t('inv.pdf_done'));
       },
       error: (err) => {
         if (inv.s3PdfUrl) {
           window.open(inv.s3PdfUrl, '_blank');
         } else {
-          this.toastService.error(err.error?.message || 'Lỗi khi tải file PDF');
+          this.toastService.error(err.error?.message || this.i18n.t('inv.pdf_failed'));
         }
       },
     });
@@ -295,7 +304,7 @@ export class InvoicesComponent implements OnInit {
     this.activeInvoiceId.set(invoiceId);
     this.invoiceService.getVietQr(invoiceId).subscribe({
       next: (res) => this.qrData.set(res.data),
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi tạo mã VietQR'),
+      error: (err) => this.toastService.error(err.error?.message || this.i18n.t('inv.qr_failed')),
     });
   }
 
@@ -306,16 +315,17 @@ export class InvoicesComponent implements OnInit {
     // Sandbox: the backend replays the same settlement path a signed bank webhook triggers.
     this.invoiceService.simulateVietQrTransfer(id).subscribe({
       next: () => {
-        this.toastService.success('Đã ghi nhận chuyển khoản (sandbox), hóa đơn đã được gạch nợ.');
+        this.toastService.success(this.i18n.t('inv.sandbox_paid'));
         this.qrData.set(null);
         this.loadInvoices();
       },
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi xác nhận thanh toán'),
+      error: (err) =>
+        this.toastService.error(err.error?.message || this.i18n.t('inv.confirm_failed')),
     });
   }
 
   exportCsv(): void {
-    this.toastService.info('Đang chuẩn bị file xuất CSV...');
+    this.toastService.info(this.i18n.t('inv.csv_preparing'));
     this.invoiceService.exportInvoicesCsv().subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
@@ -326,10 +336,10 @@ export class InvoicesComponent implements OnInit {
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-        this.toastService.success('Đã tải xuống danh sách hóa đơn CSV thành công!');
+        this.toastService.success(this.i18n.t('inv.csv_done'));
       },
       error: (err) => {
-        this.toastService.error(err.error?.message || 'Lỗi khi xuất file CSV');
+        this.toastService.error(err.error?.message || this.i18n.t('inv.csv_failed'));
       },
     });
   }

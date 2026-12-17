@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { LanguagePickerComponent } from '../../core/components/language-picker.component';
 import { TranslationService } from '../../core/services/translation.service';
 
 @Component({
   selector: 'app-auth-layout',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, LanguagePickerComponent],
   template: `
     <!-- html/body never scroll (see styles.scss), so this layout is its own scroll container. -->
     <div class="h-full overflow-y-auto bg-slate-950">
@@ -14,17 +15,7 @@ import { TranslationService } from '../../core/services/translation.service';
       >
         <!-- Top Right Language Switcher -->
         <div class="absolute top-6 right-6 z-20">
-          <button
-            (click)="i18n.toggleLanguage()"
-            class="px-3.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-xs font-bold text-slate-200 border border-slate-800 flex items-center gap-2 shadow-lg backdrop-blur-md transition-all"
-          >
-            <span>{{ i18n.currentLang() === 'vi' ? '🇻🇳 Tiếng Việt' : '🇬🇧 English' }}</span>
-            <span
-              class="text-[10px] text-brand-400 font-mono uppercase bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800"
-            >
-              {{ i18n.currentLang() === 'vi' ? 'VI' : 'EN' }}
-            </span>
-          </button>
+          <app-language-picker />
         </div>
 
         <!-- Background Ambient Glow -->

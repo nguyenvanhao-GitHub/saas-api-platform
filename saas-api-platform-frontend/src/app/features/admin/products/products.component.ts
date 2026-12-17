@@ -2,7 +2,9 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../../core/services/product.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { Product, UpsertProductDto } from '../../../core/models';
+import { TranslationService } from '../../../core/services/translation.service';
 
 @Component({
   selector: 'app-admin-products',
@@ -13,10 +15,10 @@ import { Product, UpsertProductDto } from '../../../core/models';
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-white tracking-tight">
-            Quản Lý Gói Dịch Vụ API Catalog
+            {{ i18n.t('products.title') }}
           </h1>
           <p class="text-sm text-slate-400 mt-1">
-            Cấu hình danh mục gói, hạn mức Rate Limit và giá cước (Redis Caching)
+            {{ i18n.t('products.subtitle') }}
           </p>
         </div>
 
@@ -24,7 +26,7 @@ import { Product, UpsertProductDto } from '../../../core/models';
           (click)="showModal.set(true)"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
         >
-          + Thêm Gói API Mới
+          {{ i18n.t('products.create_btn') }}
         </button>
       </div>
 
@@ -36,13 +38,13 @@ import { Product, UpsertProductDto } from '../../../core/models';
         <div
           class="glass-panel p-6 rounded-2xl border border-slate-700 max-w-lg w-full space-y-4 shadow-2xl"
         >
-          <h3 class="text-lg font-bold text-white">Thêm Gói Dịch Vụ Mới</h3>
+          <h3 class="text-lg font-bold text-white">{{ i18n.t('products.modal_title') }}</h3>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Mã Gói</label
+                >{{ i18n.t('products.field_code') }}</label
               >
               <input
                 [(ngModel)]="newCode"
@@ -53,7 +55,7 @@ import { Product, UpsertProductDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Tên Gói</label
+                >{{ i18n.t('products.field_name') }}</label
               >
               <input
                 [(ngModel)]="newName"
@@ -64,12 +66,13 @@ import { Product, UpsertProductDto } from '../../../core/models';
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Mô Tả</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ i18n.t('products.field_desc') }}</label
             >
             <input
               [(ngModel)]="newDesc"
-              placeholder="Mô tả gói cước..."
+              [placeholder]="i18n.t('products.desc_placeholder')"
               class="w-full px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
             />
           </div>
@@ -78,7 +81,7 @@ import { Product, UpsertProductDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Giá Cơ Sở ($)</label
+                >{{ i18n.t('products.field_price') }}</label
               >
               <input
                 type="number"
@@ -89,7 +92,7 @@ import { Product, UpsertProductDto } from '../../../core/models';
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Loại Gói</label
+                >{{ i18n.t('products.field_type') }}</label
               >
               <select
                 [(ngModel)]="newType"
@@ -97,12 +100,13 @@ import { Product, UpsertProductDto } from '../../../core/models';
               >
                 <option value="FIXED">FIXED</option>
                 <option value="METERED">METERED</option>
+                <option value="TIERED">TIERED</option>
               </select>
             </div>
             <div>
               <label
                 class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >Rate Limit</label
+                >{{ i18n.t('products.field_rate') }}</label
               >
               <input
                 type="number"
@@ -117,13 +121,13 @@ import { Product, UpsertProductDto } from '../../../core/models';
               (click)="showModal.set(false)"
               class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
             >
-              Hủy
+              {{ i18n.t('btn.cancel') }}
             </button>
             <button
               (click)="createProduct()"
               class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
             >
-              Lưu Gói API
+              {{ i18n.t('products.save_btn') }}
             </button>
           </div>
         </div>
@@ -137,12 +141,12 @@ import { Product, UpsertProductDto } from '../../../core/models';
               class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
             >
               <tr>
-                <th class="py-3.5 px-6">Mã Gói</th>
-                <th class="py-3.5 px-6">Tên Gói</th>
-                <th class="py-3.5 px-6">Giá Cơ Sở</th>
-                <th class="py-3.5 px-6">Loại Gói</th>
-                <th class="py-3.5 px-6">Hạn Mức</th>
-                <th class="py-3.5 px-6 text-right">Thao Tác</th>
+                <th class="py-3.5 px-6">{{ i18n.t('products.th_code') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('products.th_name') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('products.th_price') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('products.th_type') }}</th>
+                <th class="py-3.5 px-6">{{ i18n.t('products.th_limit') }}</th>
+                <th class="py-3.5 px-6 text-right">{{ i18n.t('products.th_actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
@@ -157,12 +161,14 @@ import { Product, UpsertProductDto } from '../../../core/models';
                     {{ p.planType }}
                   </span>
                 </td>
-                <td class="py-4 px-6 text-slate-300">{{ p.rateLimitPerMinute }} req/phút</td>
+                <td class="py-4 px-6 text-slate-300">
+                  {{ i18n.t('products.req_per_min', { n: p.rateLimitPerMinute }) }}
+                </td>
                 <td class="py-4 px-6 text-right">
                   <button
                     (click)="deleteProduct(p.id)"
                     class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-all"
-                    title="Xóa"
+                    [title]="i18n.t('btn.delete')"
                   >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
@@ -183,7 +189,9 @@ import { Product, UpsertProductDto } from '../../../core/models';
   `,
 })
 export class AdminProductsComponent implements OnInit {
+  protected readonly i18n = inject(TranslationService);
   private productService = inject(ProductService);
+  private toast = inject(ToastService);
 
   public products = signal<Product[]>([]);
   public showModal = signal(false);
@@ -206,7 +214,10 @@ export class AdminProductsComponent implements OnInit {
   }
 
   createProduct(): void {
-    if (!this.newCode || !this.newName) return;
+    if (!this.newCode || !this.newName) {
+      this.toast.warning(this.i18n.t('products.required'));
+      return;
+    }
     this.productService
       .createProduct({
         code: this.newCode.toUpperCase(),
@@ -218,17 +229,22 @@ export class AdminProductsComponent implements OnInit {
       })
       .subscribe({
         next: () => {
+          this.toast.success(this.i18n.t('products.created'));
           this.showModal.set(false);
           this.loadProducts();
         },
-        error: (err) => alert(err.error?.message || 'Lỗi khi tạo gói API'),
+        error: (err) =>
+          this.toast.error(err.error?.detail || this.i18n.t('products.create_failed')),
       });
   }
 
   deleteProduct(id: string): void {
-    if (confirm('Xóa mềm gói API này?')) {
+    if (confirm(this.i18n.t('products.confirm_delete'))) {
       this.productService.deleteProduct(id).subscribe({
-        next: () => this.loadProducts(),
+        next: () => {
+          this.toast.success(this.i18n.t('products.deleted'));
+          this.loadProducts();
+        },
       });
     }
   }

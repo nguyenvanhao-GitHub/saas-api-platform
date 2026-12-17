@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { TranslationService } from './translation.service';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -16,6 +17,7 @@ export interface ToastItem {
 })
 export class ToastService {
   public toasts = signal<ToastItem[]>([]);
+  private readonly i18n = inject(TranslationService);
 
   show(type: ToastType, message: string, title?: string, duration: number = 4500): void {
     const id = Math.random().toString(36).substring(2, 9);
@@ -67,35 +69,35 @@ export class ToastService {
   private getDefaultTitle(type: ToastType): string {
     switch (type) {
       case 'success':
-        return 'Thành Công';
+        return this.i18n.t('toast.success');
       case 'error':
-        return 'Thông Báo Lỗi';
+        return this.i18n.t('toast.error');
       case 'warning':
-        return 'Lưu Ý';
+        return this.i18n.t('toast.warning');
       case 'info':
-        return 'Thông Tin Hệ Thống';
+        return this.i18n.t('toast.info');
     }
   }
 
   private humanizeMessage(raw: string): string {
-    if (!raw) return 'Đã xử lý yêu cầu thành công.';
+    if (!raw) return this.i18n.t('toast.done');
     if (typeof raw !== 'string') return JSON.stringify(raw);
 
     if (raw.includes('Http failure response') || raw.includes('Unknown Error')) {
-      return 'Không thể kết nối đến máy chủ Backend. Vui lòng kiểm tra lại dịch vụ NestJS đang chạy trên cổng 3000.';
+      return this.i18n.t('toast.offline');
     }
     if (raw.includes('401') || raw.includes('Unauthorized') || raw.includes('Bad credentials')) {
-      return 'Thông tin đăng nhập hoặc phiên làm việc không hợp lệ. Vui lòng kiểm tra lại tài khoản hoặc đăng nhập lại.';
+      return this.i18n.t('toast.unauthorized');
     }
     if (raw.includes('403') || raw.includes('Forbidden') || raw.includes('Access Denied')) {
-      return 'Bạn không có quyền thực hiện thao tác này trên hệ thống.';
+      return this.i18n.t('toast.forbidden');
     }
     if (
       raw.includes('429') ||
       raw.includes('Too Many Requests') ||
       raw.includes('Rate limit exceeded')
     ) {
-      return 'Tần suất gửi yêu cầu quá nhanh đã vượt quá hạn mức Rate Limit. Vui lòng thử lại sau giây lát.';
+      return this.i18n.t('toast.rate_limited');
     }
     return raw;
   }

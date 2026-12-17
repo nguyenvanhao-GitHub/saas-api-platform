@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
+import { TranslationService } from '../../core/services/translation.service';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -18,11 +19,11 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">API upstream</h1>
+          <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('apis.title') }}</h1>
           <p class="text-sm text-slate-400 mt-1">
-            Các API của tổ chức
-            <span class="font-mono text-brand-300">{{ auth.organization()?.slug }}</span> được
-            gateway proxy tại
+            {{ i18n.t('apis.subtitle_org') }}
+            <span class="font-mono text-brand-300">{{ auth.organization()?.slug }}</span> ·
+            {{ i18n.t('apis.subtitle_proxy') }}
             <span class="font-mono">/gw/{{ auth.organization()?.slug }}/&lt;slug&gt;/...</span>
           </p>
         </div>
@@ -31,7 +32,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
           (click)="openCreate()"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
         >
-          + Thêm API
+          {{ i18n.t('apis.add_btn') }}
         </button>
       </div>
 
@@ -50,14 +51,14 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
             (click)="load()"
             class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs"
           >
-            Thử lại
+            {{ i18n.t('common.retry') }}
           </button>
         </div>
       } @else if (apis().length === 0) {
         <div class="glass-panel p-10 rounded-2xl border border-slate-800 text-center">
-          <p class="text-slate-300 font-semibold">Chưa có API nào</p>
+          <p class="text-slate-300 font-semibold">{{ i18n.t('apis.empty_title') }}</p>
           <p class="text-sm text-slate-400 mt-1">
-            Thêm API đầu tiên để bắt đầu proxy request qua gateway.
+            {{ i18n.t('apis.empty_hint') }}
           </p>
         </div>
       } @else {
@@ -65,12 +66,12 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
           <table class="w-full text-sm">
             <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
               <tr>
-                <th class="text-left px-4 py-3">API</th>
-                <th class="text-left px-4 py-3">Đường dẫn gateway</th>
-                <th class="text-left px-4 py-3">Upstream</th>
-                <th class="text-right px-4 py-3">Timeout</th>
-                <th class="text-right px-4 py-3">Cache</th>
-                <th class="text-right px-4 py-3">Giới hạn</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_path') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_upstream') }}</th>
+                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_timeout') }}</th>
+                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_cache') }}</th>
+                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_limit') }}</th>
                 <th class="px-4 py-3"></th>
               </tr>
             </thead>
@@ -85,7 +86,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                     <button
                       (click)="copy(gatewayUrl(api))"
                       class="font-mono text-xs text-brand-300 hover:text-brand-200"
-                      title="Sao chép URL"
+                      [title]="i18n.t('common.copy_url')"
                     >
                       {{ api.gatewayPath }}
                     </button>
@@ -95,10 +96,10 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                   </td>
                   <td class="px-4 py-3 text-right text-slate-300">{{ api.timeoutMs }} ms</td>
                   <td class="px-4 py-3 text-right text-slate-300">
-                    {{ api.cacheTtlSeconds ? api.cacheTtlSeconds + ' s' : 'tắt' }}
+                    {{ api.cacheTtlSeconds ? api.cacheTtlSeconds + ' s' : i18n.t('common.off') }}
                   </td>
                   <td class="px-4 py-3 text-right text-slate-300">
-                    {{ api.rateLimitPerMinute }}/phút
+                    {{ i18n.t('common.per_min', { n: api.rateLimitPerMinute }) }}
                   </td>
                   <td class="px-4 py-3 text-right whitespace-nowrap">
                     <span
@@ -116,19 +117,19 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                         (click)="openEdit(api)"
                         class="text-xs text-slate-300 hover:text-white mr-2"
                       >
-                        Sửa
+                        {{ i18n.t('common.edit') }}
                       </button>
                       <button
                         (click)="toggle(api)"
                         class="text-xs text-amber-300 hover:text-amber-200 mr-2"
                       >
-                        {{ api.isActive ? 'Tạm dừng' : 'Bật' }}
+                        {{ api.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
                       </button>
                       <button
                         (click)="remove(api)"
                         class="text-xs text-rose-400 hover:text-rose-300"
                       >
-                        Xóa
+                        {{ i18n.t('btn.delete') }}
                       </button>
                     </ng-container>
                   </td>
@@ -149,41 +150,39 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
             class="glass-panel w-full max-w-lg rounded-2xl border border-slate-700 p-6 space-y-4"
           >
             <h2 class="text-lg font-bold text-white">
-              {{ editingId() ? 'Sửa API' : 'Thêm API upstream' }}
+              {{ editingId() ? i18n.t('apis.edit_title') : i18n.t('apis.create_title') }}
             </h2>
 
             <label class="block text-xs text-slate-300">
-              Tên hiển thị
+              {{ i18n.t('apis.field_name') }}
               <input
                 formControlName="name"
                 class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
               />
             </label>
             <label class="block text-xs text-slate-300">
-              Slug (dùng trong URL)
+              {{ i18n.t('apis.field_slug') }}
               <input
                 formControlName="slug"
                 placeholder="fx-rates"
                 class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
               />
               @if (form.controls.slug.touched && form.controls.slug.invalid) {
-                <span class="text-rose-400">Chỉ gồm chữ thường, số và dấu gạch ngang</span>
+                <span class="text-rose-400">{{ i18n.t('apis.slug_hint') }}</span>
               }
             </label>
             <label class="block text-xs text-slate-300">
-              Base URL của upstream
+              {{ i18n.t('apis.field_base_url') }}
               <input
                 formControlName="baseUrl"
                 placeholder="https://api.example.com/v1"
                 class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
               />
-              <span class="text-slate-500"
-                >Địa chỉ nội bộ (127.0.0.1, 10.x, 169.254.x...) sẽ bị từ chối.</span
-              >
+              <span class="text-slate-500">{{ i18n.t('apis.base_url_hint') }}</span>
             </label>
             <div class="grid grid-cols-3 gap-3">
               <label class="block text-xs text-slate-300">
-                Timeout (ms)
+                {{ i18n.t('apis.field_timeout') }}
                 <input
                   type="number"
                   formControlName="timeoutMs"
@@ -191,7 +190,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                 />
               </label>
               <label class="block text-xs text-slate-300">
-                Cache GET (s)
+                {{ i18n.t('apis.field_cache') }}
                 <input
                   type="number"
                   formControlName="cacheTtlSeconds"
@@ -199,7 +198,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                 />
               </label>
               <label class="block text-xs text-slate-300">
-                Giới hạn/phút
+                {{ i18n.t('apis.field_limit') }}
                 <input
                   type="number"
                   formControlName="rateLimitPerMinute"
@@ -214,14 +213,14 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                 (click)="formOpen.set(false)"
                 class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs"
               >
-                Hủy
+                {{ i18n.t('btn.cancel') }}
               </button>
               <button
                 type="submit"
                 [disabled]="form.invalid || saving()"
                 class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
               >
-                {{ saving() ? 'Đang lưu...' : 'Lưu' }}
+                {{ saving() ? i18n.t('common.saving') : i18n.t('common.save') }}
               </button>
             </div>
           </form>
@@ -231,6 +230,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
   `,
 })
 export class UpstreamApisPage implements OnInit {
+  protected readonly i18n = inject(TranslationService);
   protected readonly auth = inject(AuthService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
@@ -265,7 +265,7 @@ export class UpstreamApisPage implements OnInit {
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.error.set(err.error?.detail ?? 'Không tải được danh sách API');
+        this.error.set(err.error?.detail ?? this.i18n.t('apis.load_failed'));
         this.loading.set(false);
       },
     });
@@ -305,12 +305,12 @@ export class UpstreamApisPage implements OnInit {
       next: () => {
         this.saving.set(false);
         this.formOpen.set(false);
-        this.toast.success(id ? 'Đã cập nhật API' : 'Đã thêm API');
+        this.toast.success(this.i18n.t(id ? 'apis.updated' : 'apis.created'));
         this.load();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.toast.error(err.error?.detail ?? 'Không lưu được API');
+        this.toast.error(err.error?.detail ?? this.i18n.t('apis.save_failed'));
       },
     });
   }
@@ -319,25 +319,28 @@ export class UpstreamApisPage implements OnInit {
     this.gateway.updateApi(api.id, { isActive: !api.isActive }).subscribe({
       next: (updated) =>
         this.apis.update((list) => list.map((a) => (a.id === api.id ? { ...a, ...updated } : a))),
-      error: (err: HttpErrorResponse) => this.toast.error(err.error?.detail ?? 'Thao tác thất bại'),
+      error: (err: HttpErrorResponse) =>
+        this.toast.error(err.error?.detail ?? this.i18n.t('common.action_failed')),
     });
   }
 
   remove(api: UpstreamApi): void {
-    if (!confirm(`Xóa API "${api.name}"? Các request tới ${api.gatewayPath} sẽ trả về 404.`))
+    if (
+      !confirm(this.i18n.t('apis.confirm_delete', { name: api.name, path: api.gatewayPath ?? '' }))
+    )
       return;
     this.gateway.deleteApi(api.id).subscribe({
       next: () => {
         this.apis.update((list) => list.filter((a) => a.id !== api.id));
-        this.toast.success('Đã xóa API');
+        this.toast.success(this.i18n.t('apis.deleted'));
       },
       error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? 'Không xóa được API'),
+        this.toast.error(err.error?.detail ?? this.i18n.t('apis.delete_failed')),
     });
   }
 
   copy(text: string): void {
     void navigator.clipboard.writeText(text);
-    this.toast.info('Đã sao chép URL');
+    this.toast.info(this.i18n.t('common.url_copied'));
   }
 }

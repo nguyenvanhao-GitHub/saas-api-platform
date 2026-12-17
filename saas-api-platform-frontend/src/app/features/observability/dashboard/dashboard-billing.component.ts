@@ -5,11 +5,13 @@ import { DeveloperDashboard } from '../../../core/models';
 import { TranslationService } from '../../../core/services/translation.service';
 
 /** Active subscriptions and the latest invoices of the organization, on the dashboard. */
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-dashboard-billing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, LocalizedDatePipe],
   template: `
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Active Subscriptions -->
@@ -78,7 +80,7 @@ import { TranslationService } from '../../../core/services/translation.service';
             <span class="text-xs font-mono font-bold text-white block">{{
               inv.invoiceNumber
             }}</span>
-            <p class="text-xs text-slate-400">{{ inv.createdAt | date: 'short' }}</p>
+            <p class="text-xs text-slate-400">{{ inv.createdAt | appDate: 'short' }}</p>
           </div>
           <div class="text-right">
             <span class="text-sm font-bold text-white block">{{

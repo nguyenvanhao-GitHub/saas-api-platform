@@ -89,7 +89,7 @@ import { TranslationService } from '../../../core/services/translation.service';
                 <div class="text-2xl font-extrabold text-amber-400 font-mono">
                   {{ wf.totalDurationMs }}ms
                 </div>
-                <div class="text-[11px] text-slate-500">Total Latency Breakdown</div>
+                <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
               </div>
             </div>
 
@@ -112,20 +112,24 @@ import { TranslationService } from '../../../core/services/translation.service';
             <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
               <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
                 <div class="text-[11px] text-slate-500 font-medium">
-                  Định tuyến, tường lửa, API key
+                  {{ t('tracing.stage_auth') }}
                 </div>
                 <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
                   {{ wf.authLatencyMs }}ms
                 </div>
               </div>
               <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                <div class="text-[11px] text-slate-500 font-medium">Rate limit, cache, breaker</div>
+                <div class="text-[11px] text-slate-500 font-medium">
+                  {{ t('tracing.stage_limits') }}
+                </div>
                 <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
                   {{ wf.gatewayLatencyMs }}ms
                 </div>
               </div>
               <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                <div class="text-[11px] text-slate-500 font-medium">Upstream</div>
+                <div class="text-[11px] text-slate-500 font-medium">
+                  {{ t('tracing.stage_upstream') }}
+                </div>
                 <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
                   {{ wf.upstreamLatencyMs }}ms
                 </div>

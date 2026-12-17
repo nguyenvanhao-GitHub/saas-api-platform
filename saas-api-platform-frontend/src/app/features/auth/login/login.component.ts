@@ -27,9 +27,9 @@ import { DemoAccount } from '../../../../environments/demo-account';
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-          >Email</label
-        >
+        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">{{
+          i18n.t('auth.email')
+        }}</label>
         <input
           type="email"
           formControlName="email"
@@ -127,7 +127,7 @@ export class LoginComponent {
     this.authService.login({ email: email!, password: password! }).subscribe({
       next: (res) => {
         this.isLoading.set(false);
-        this.toastService.success('Đăng nhập thành công!');
+        this.toastService.success(this.i18n.t('auth.login_ok'));
         if (res.data.role === 'ADMIN') {
           this.router.navigate(['/admin/dashboard']);
         } else {
@@ -136,8 +136,8 @@ export class LoginComponent {
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.errorMessage.set(err.error?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại!');
-        this.toastService.error('Đăng nhập thất bại. Vui lòng kiểm tra lại!');
+        this.errorMessage.set(err.error?.detail || this.i18n.t('auth.login_failed'));
+        this.toastService.error(this.i18n.t('auth.login_failed'));
       },
     });
   }

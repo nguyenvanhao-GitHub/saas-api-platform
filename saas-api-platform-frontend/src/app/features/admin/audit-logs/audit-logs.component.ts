@@ -5,10 +5,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { AuditLog } from '../../../core/models';
 import { PaginationComponent } from '../../../core/components/pagination.component';
 
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-admin-audit-logs',
   standalone: true,
-  imports: [CommonModule, PaginationComponent],
+  imports: [CommonModule, PaginationComponent, LocalizedDatePipe],
   template: `
     <div class="space-y-8">
       <div>
@@ -41,7 +43,7 @@ import { PaginationComponent } from '../../../core/components/pagination.compone
               </tr>
               <tr *ngFor="let log of logs()" class="hover:bg-slate-900/40 transition-all">
                 <td class="py-4 px-6 text-slate-400 font-sans">
-                  {{ log.createdAt | date: 'medium' }}
+                  {{ log.createdAt | appDate: 'medium' }}
                 </td>
                 <td class="py-4 px-6 text-white font-semibold">{{ log.userEmail }}</td>
                 <td class="py-4 px-6">

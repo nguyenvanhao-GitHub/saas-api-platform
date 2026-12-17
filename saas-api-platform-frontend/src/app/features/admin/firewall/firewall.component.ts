@@ -21,7 +21,7 @@ import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
             <span
               class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20"
             >
-              {{ scope() === 'platform' ? 'Toàn nền tảng' : 'Tổ chức hiện tại' }}
+              {{ scope() === 'platform' ? t('firewall.scope_platform') : t('firewall.scope_org') }}
             </span>
           </h1>
           <p class="text-sm text-slate-400 mt-1">{{ t('firewall.subtitle') }}</p>
@@ -52,36 +52,39 @@ import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Loại Quy Tắc (Action)</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ t('firewall.field_action') }}</label
             >
             <select
               [(ngModel)]="newRuleType"
               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-rose-500"
             >
-              <option value="DENY">⛔ DENY (Chặn truy cập Gateway)</option>
-              <option value="ALLOW">✅ ALLOW (Cho phép ưu tiên)</option>
+              <option value="DENY">{{ t('firewall.deny_option') }}</option>
+              <option value="ALLOW">{{ t('firewall.allow_option') }}</option>
             </select>
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Địa Chỉ IP / CIDR Subnet</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ t('firewall.field_cidr') }}</label
             >
             <input
               [(ngModel)]="newCidr"
-              placeholder="e.g. 192.168.1.0/24 hoặc 203.0.113.5"
+              [placeholder]="t('firewall.cidr_placeholder')"
               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs font-mono outline-none focus:border-rose-500"
             />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Mô Tả / Lý Do</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ t('firewall.field_desc') }}</label
             >
             <input
               [(ngModel)]="newDesc"
-              placeholder="e.g. Chặn botnet quét lỗ hổng"
+              [placeholder]="t('firewall.desc_placeholder')"
               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-rose-500"
             />
           </div>
@@ -111,12 +114,12 @@ import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
               class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
             >
               <tr>
-                <th class="py-3.5 px-6">Quy Tắc</th>
-                <th class="py-3.5 px-6">IP / CIDR Subnet</th>
-                <th class="py-3.5 px-6">Mô Tả</th>
-                <th class="py-3.5 px-6 text-center">Số Lần Chặn</th>
-                <th class="py-3.5 px-6">Trạng Thái</th>
-                <th class="py-3.5 px-6 text-right">Thao Tác</th>
+                <th class="py-3.5 px-6">{{ t('firewall.th_rule') }}</th>
+                <th class="py-3.5 px-6">{{ t('firewall.th_cidr') }}</th>
+                <th class="py-3.5 px-6">{{ t('firewall.th_desc') }}</th>
+                <th class="py-3.5 px-6 text-center">{{ t('firewall.th_hits') }}</th>
+                <th class="py-3.5 px-6">{{ t('firewall.th_status') }}</th>
+                <th class="py-3.5 px-6 text-right">{{ t('firewall.th_actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
@@ -139,16 +142,18 @@ import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
                   </span>
                 </td>
                 <td class="py-4 px-6 font-mono font-bold text-white">{{ r.cidrIp }}</td>
-                <td class="py-4 px-6 text-slate-300">{{ r.description || '(Không có)' }}</td>
+                <td class="py-4 px-6 text-slate-300">
+                  {{ r.description || t('firewall.no_desc') }}
+                </td>
                 <td class="py-4 px-6 text-center font-mono font-bold text-rose-400">
-                  {{ r.blockedHits }} hits
+                  {{ t('firewall.hits', { n: r.blockedHits }) }}
                 </td>
                 <td class="py-4 px-6">
                   <span
                     [class]="r.isActive ? 'text-emerald-400' : 'text-slate-500'"
                     class="font-semibold text-xs"
                   >
-                    {{ r.isActive ? 'Đang Hoạt Động' : 'Tắt' }}
+                    {{ r.isActive ? t('firewall.active') : t('common.off_cap') }}
                   </span>
                 </td>
                 <td class="py-4 px-6 text-right space-x-2">
@@ -156,12 +161,12 @@ import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
                     (click)="toggleRule(r.id)"
                     class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
                   >
-                    {{ r.isActive ? 'Tắt' : 'Bật' }}
+                    {{ r.isActive ? t('common.disable') : t('common.enable') }}
                   </button>
                   <button
                     (click)="deleteRule(r.id)"
                     class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
-                    title="Xóa"
+                    [title]="t('btn.delete')"
                   >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
@@ -193,9 +198,9 @@ export class FirewallComponent implements OnInit {
 
   public newRuleType: CreateFirewallDto['ruleType'] = 'DENY';
   public newCidr = '192.168.1.0/24';
-  public newDesc = 'Chặn botnet spam';
+  public newDesc = '';
 
-  public t = (k: string) => this.translationService.t(k);
+  public t = (k: string, p?: Record<string, string | number>) => this.translationService.t(k, p);
 
   ngOnInit(): void {
     this.loadRules();
@@ -209,7 +214,7 @@ export class FirewallComponent implements OnInit {
 
   createRule(): void {
     if (!this.newCidr.trim()) {
-      this.toastService.warning('Vui lòng nhập Địa chỉ IP / CIDR!');
+      this.toastService.warning(this.t('firewall.cidr_required'));
       return;
     }
 
@@ -221,28 +226,29 @@ export class FirewallComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Đã thêm quy tắc tường lửa IP thành công!');
+          this.toastService.success(this.t('firewall.created'));
           this.showCreateModal.set(false);
           this.loadRules();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi tạo quy tắc'),
+        error: (err) =>
+          this.toastService.error(err.error?.detail || this.t('firewall.create_failed')),
       });
   }
 
   toggleRule(id: string): void {
     this.firewallService.toggleRule(this.scope(), id).subscribe({
       next: () => {
-        this.toastService.success('Đã cập nhật trạng thái quy tắc');
+        this.toastService.success(this.t('firewall.toggled'));
         this.loadRules();
       },
     });
   }
 
   deleteRule(id: string): void {
-    if (confirm('Xóa quy tắc tường lửa này?')) {
+    if (confirm(this.t('firewall.confirm_delete'))) {
       this.firewallService.deleteRule(this.scope(), id).subscribe({
         next: () => {
-          this.toastService.success('Đã xóa quy tắc tường lửa');
+          this.toastService.success(this.t('firewall.deleted'));
           this.loadRules();
         },
       });

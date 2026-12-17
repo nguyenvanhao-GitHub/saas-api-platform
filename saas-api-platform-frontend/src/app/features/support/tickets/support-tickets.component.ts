@@ -5,21 +5,23 @@ import { Subscription } from 'rxjs';
 import { RealtimeSocketService } from '../../../core/services/realtime-socket.service';
 import { SupportTicket, SupportTicketService } from '../../../core/services/support-ticket.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TranslationService } from '../../../core/services/translation.service';
+
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
 
 @Component({
   selector: 'app-support-tickets',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, LocalizedDatePipe],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-white tracking-tight">
-            Support Tickets &amp; SLA Desk
+            {{ i18n.t('support.title') }}
           </h1>
           <p class="text-sm text-slate-400 mt-1">
-            Clean Architecture ITSM workflow with automatic priority SLA deadlines &amp; realtime
-            Socket.IO updates
+            {{ i18n.t('support.subtitle') }}
           </p>
         </div>
         <select
@@ -27,8 +29,8 @@ import { ToastService } from '../../../core/services/toast.service';
           (change)="loadTickets()"
           class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2"
         >
-          <option value="ALL">All Statuses</option>
-          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+          <option value="ALL">{{ i18n.t('support.all_statuses') }}</option>
+          <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
         </select>
       </div>
 
@@ -37,19 +39,19 @@ import { ToastService } from '../../../core/services/toast.service';
           *ngFor="let s of statuses"
           class="bg-slate-900/80 border border-slate-800 rounded-xl p-4"
         >
-          <div class="text-[11px] font-semibold text-slate-400">{{ s }}</div>
+          <div class="text-[11px] font-semibold text-slate-400">{{ statusLabel(s) }}</div>
           <div class="text-2xl font-bold text-white mt-1">{{ summary()[s] || 0 }}</div>
         </div>
       </div>
 
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
-        <h2 class="text-sm font-bold text-white mb-4">Create Support Ticket</h2>
+        <h2 class="text-sm font-bold text-white mb-4">{{ i18n.t('support.create_title') }}</h2>
         <form (ngSubmit)="createTicket()" class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <input
             [(ngModel)]="form.title"
             name="title"
             required
-            placeholder="Issue title (e.g. Increase rate limit)"
+            [placeholder]="i18n.t('support.title_placeholder')"
             class="md:col-span-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
           />
           <select
@@ -65,14 +67,14 @@ import { ToastService } from '../../../core/services/toast.service';
           <input
             [(ngModel)]="form.category"
             name="category"
-            placeholder="Category (API_GATEWAY, BILLING...)"
+            [placeholder]="i18n.t('support.category_placeholder')"
             class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
           />
           <input
             [(ngModel)]="form.description"
             name="description"
             required
-            placeholder="Describe technical details..."
+            [placeholder]="i18n.t('support.desc_placeholder')"
             class="md:col-span-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
           />
           <div class="md:col-span-3 flex justify-end">
@@ -80,7 +82,7 @@ import { ToastService } from '../../../core/services/toast.service';
               type="submit"
               class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
             >
-              + Submit Support Ticket
+              {{ i18n.t('support.submit') }}
             </button>
           </div>
         </form>
@@ -104,7 +106,7 @@ import { ToastService } from '../../../core/services/toast.service';
                       : 'bg-emerald-500/15 text-emerald-300'
                   "
                 >
-                  {{ t.slaBreached ? 'SLA BREACHED' : 'SLA ON TRACK' }}
+                  {{ t.slaBreached ? i18n.t('support.breached') : i18n.t('support.on_track') }}
                 </span>
                 <span
                   class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300"
@@ -114,8 +116,12 @@ import { ToastService } from '../../../core/services/toast.service';
               </div>
               <p class="text-xs text-slate-400 mt-1">{{ t.description }}</p>
               <div class="text-[11px] text-slate-500 mt-1">
-                Category: {{ t.category }} • Resolution Due:
-                {{ t.slaResolutionDueAt | date: 'short' }}
+                {{
+                  i18n.t('support.meta', {
+                    category: t.category,
+                    due: (t.slaResolutionDueAt | appDate: 'short') ?? '',
+                  })
+                }}
               </div>
             </div>
             <select
@@ -123,7 +129,7 @@ import { ToastService } from '../../../core/services/toast.service';
               (ngModelChange)="transition(t.id, $event)"
               class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
             >
-              <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+              <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
             </select>
           </div>
 
@@ -139,31 +145,39 @@ import { ToastService } from '../../../core/services/toast.service';
           <div class="flex gap-2 pt-1">
             <input
               [(ngModel)]="commentDrafts[t.id]"
-              placeholder="Add reply comment..."
+              [placeholder]="i18n.t('support.reply_placeholder')"
               class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
             />
             <button
               (click)="postComment(t.id)"
               class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
             >
-              Send
+              {{ i18n.t('support.send') }}
             </button>
           </div>
         </div>
 
         <div *ngIf="tickets().length === 0" class="text-center text-xs text-slate-500 py-8">
-          No support tickets found. Create your first SLA-tracked ticket above.
+          {{ i18n.t('support.empty') }}
         </div>
       </div>
     </div>
   `,
 })
 export class SupportTicketsComponent implements OnInit, OnDestroy {
+  protected readonly i18n = inject(TranslationService);
   private service = inject(SupportTicketService);
   private realtime = inject(RealtimeSocketService);
   private toast = inject(ToastService);
 
   statuses = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'];
+  private readonly statusKeys: Record<string, string> = {
+    OPEN: 'support.status_open',
+    IN_PROGRESS: 'support.status_in_progress',
+    WAITING_CUSTOMER: 'support.status_waiting',
+    RESOLVED: 'support.status_resolved',
+    CLOSED: 'support.status_closed',
+  };
   statusFilter = 'ALL';
   tickets = signal<SupportTicket[]>([]);
   summary = signal<Record<string, number>>({});
@@ -187,6 +201,10 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
   }
 
+  statusLabel(status: string): string {
+    return this.statusKeys[status] ? this.i18n.t(this.statusKeys[status]) : status;
+  }
+
   loadTickets() {
     this.service.list(this.statusFilter).subscribe({
       next: (res) => {
@@ -202,22 +220,22 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
     if (!this.form.title.trim() || !this.form.description.trim()) return;
     this.service.create(this.form).subscribe({
       next: (res) => {
-        this.toast.success(res.message || 'Ticket created');
+        this.toast.success(res.message || this.i18n.t('support.created'));
         this.form = { title: '', description: '', category: 'API_GATEWAY', priority: 'HIGH' };
         this.loadTickets();
       },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to create ticket'),
+      error: (err) => this.toast.error(err?.error?.message || this.i18n.t('support.create_failed')),
     });
   }
 
   transition(id: string, nextStatus: string) {
     this.service.transition(id, nextStatus).subscribe({
       next: (res) => {
-        this.toast.success(res.message || 'Status updated');
+        this.toast.success(res.message || this.i18n.t('support.status_updated'));
         this.loadTickets();
       },
       error: (err) => {
-        this.toast.error(err?.error?.message || 'Invalid workflow transition');
+        this.toast.error(err?.error?.message || this.i18n.t('support.transition_failed'));
         this.loadTickets();
       },
     });

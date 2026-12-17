@@ -70,24 +70,28 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
           <div class="space-y-1">
             <span
               class="text-[11px] font-semibold text-brand-400 uppercase tracking-wider font-mono"
-              >Gateway endpoint</span
+              >{{ i18n.t('dash.gateway_endpoint') }}</span
             >
             <p class="font-mono text-sm text-white">{{ gatewayBase() }}/&lt;api&gt;/&lt;path&gt;</p>
             <p class="text-xs text-slate-400">
-              {{ usage()?.upstreamApis ?? 0 }} API upstream · {{ usage()?.activeApiKeys ?? 0 }} API
-              key đang hoạt động
+              {{
+                i18n.t('dash.gateway_counts', {
+                  apis: usage()?.upstreamApis ?? 0,
+                  keys: usage()?.activeApiKeys ?? 0,
+                })
+              }}
             </p>
           </div>
           <div class="flex items-center gap-2">
             <a
               routerLink="/apis"
               class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
-              >Quản lý API</a
+              >{{ i18n.t('dash.manage_apis') }}</a
             >
             <a
               routerLink="/api-keys"
               class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
-              >API keys</a
+              >{{ i18n.t('keys.title') }}</a
             >
           </div>
         </div>
@@ -118,7 +122,7 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
             {{ usage()?.totalRequests ?? 0 | number }}
           </div>
           <p class="text-[11px] text-slate-400 mt-1">
-            24 giờ qua · {{ usage()?.successRate ?? 0 }}% thành công
+            {{ i18n.t('dash.last_24h_success', { rate: usage()?.successRate ?? 0 }) }}
           </p>
         </div>
 
@@ -145,15 +149,15 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
             {{ usage()?.requestsLastMinute ?? 0 }}
             <span class="text-xs text-slate-400 font-normal">req</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">60 giây gần nhất</p>
+          <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.last_60s') }}</p>
         </div>
 
         <!-- Rate Limit Remaining -->
         <div class="glass-card p-5 rounded-2xl border border-slate-800">
           <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider"
-              >Độ trễ p95</span
-            >
+            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+              i18n.t('dash.p95_latency')
+            }}</span>
             <div
               class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center"
             >
@@ -172,8 +176,12 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
             <span class="text-xs text-slate-400 font-normal">ms</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">
-            Trung bình {{ usage()?.avgLatencyMs ?? 0 }} ms · {{ usage()?.rateLimited ?? 0 }} lần bị
-            429
+            {{
+              i18n.t('dash.latency_summary', {
+                avg: usage()?.avgLatencyMs ?? 0,
+                limited: usage()?.rateLimited ?? 0,
+              })
+            }}
           </p>
         </div>
 
@@ -199,7 +207,7 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
           <div class="text-2xl font-bold text-white">
             {{ dashboard()?.totalSpent || 0 | currency: 'USD' }}
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Settled Invoices</p>
+          <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
         </div>
       </div>
 
@@ -211,11 +219,11 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
         <!-- HTTP Status Breakdown -->
         <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">Phân bố mã phản hồi</h3>
+            <h3 class="font-bold text-base text-white">{{ i18n.t('dash.status_breakdown') }}</h3>
             <span
               class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
             >
-              {{ analytics()?.successRate }}% Success
+              {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
             </span>
           </div>
 
@@ -223,7 +231,7 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
             @for (bar of statusBars(); track bar.label) {
               <div>
                 <div class="flex justify-between text-xs font-semibold mb-1">
-                  <span [class]="bar.text">{{ bar.label }}</span>
+                  <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
                   <span class="text-white font-mono">{{ bar.percent }}%</span>
                 </div>
                 <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
@@ -240,13 +248,13 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
               class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
             >
               <span
-                >Độ trễ trung bình:
+                >{{ i18n.t('dash.avg_latency') }}
                 <strong class="text-brand-400 font-mono"
                   >{{ analytics()?.avgLatencyMs }}ms</strong
                 ></span
               >
               <span
-                >Bị chặn rate limit:
+                >{{ i18n.t('dash.rate_limited') }}
                 <strong class="text-amber-400 font-mono"
                   >{{ analytics()?.rateLimitBlocks }} req</strong
                 ></span
@@ -258,8 +266,8 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
         <!-- Top Consumed Endpoints -->
         <div class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">Endpoint được gọi nhiều nhất</h3>
-            <span class="text-xs text-slate-400">24h qua</span>
+            <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
+            <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
           </div>
 
           <div class="overflow-x-auto">
@@ -268,10 +276,10 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
                 class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
               >
                 <tr>
-                  <th class="pb-2">API Endpoint</th>
-                  <th class="pb-2">Phân Loại</th>
-                  <th class="pb-2 text-center">Số Lần Gọi</th>
-                  <th class="pb-2 text-right">Độ Trễ</th>
+                  <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
+                  <th class="pb-2">{{ i18n.t('dash.th_category') }}</th>
+                  <th class="pb-2 text-center">{{ i18n.t('dash.th_calls') }}</th>
+                  <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/40">
@@ -333,19 +341,19 @@ export class DeveloperDashboardComponent implements OnInit {
     const server = series.reduce((sum, p) => sum + p.serverErrors, 0);
     return [
       {
-        label: '2xx/3xx thành công',
+        label: 'dash.status_2xx',
         percent: pct(total - client - server),
         text: 'text-emerald-400',
         fill: 'bg-emerald-500',
       },
       {
-        label: '4xx lỗi phía client (gồm 429)',
+        label: 'dash.status_4xx',
         percent: pct(client),
         text: 'text-amber-400',
         fill: 'bg-amber-500',
       },
       {
-        label: '5xx lỗi upstream/gateway',
+        label: 'dash.status_5xx',
         percent: pct(server),
         text: 'text-rose-400',
         fill: 'bg-rose-500',

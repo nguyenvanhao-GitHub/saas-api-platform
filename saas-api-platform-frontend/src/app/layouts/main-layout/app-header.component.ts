@@ -15,6 +15,7 @@ import { environment } from '../../../environments/environment';
 import { OrgSwitcherComponent } from '../../core/components/org-switcher.component';
 import { PublicStatusData } from '../../core/models';
 import { StatusService } from '../../core/services/status.service';
+import { LanguagePickerComponent } from '../../core/components/language-picker.component';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationBellComponent } from './notification-bell.component';
 
@@ -48,7 +49,7 @@ const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> 
   selector: 'app-header',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OrgSwitcherComponent, NotificationBellComponent],
+  imports: [RouterLink, OrgSwitcherComponent, NotificationBellComponent, LanguagePickerComponent],
   template: `
     <header
       class="h-16 bg-slate-900/60 border-b border-slate-800/90 px-3 sm:px-6 flex items-center justify-between gap-2 backdrop-blur-xl shrink-0 z-10"
@@ -85,18 +86,7 @@ const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> 
         <app-org-switcher></app-org-switcher>
         <app-notification-bell></app-notification-bell>
 
-        <button
-          type="button"
-          (click)="i18n.toggleLanguage()"
-          class="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700/80 flex items-center gap-2 transition-all hover:border-slate-600"
-        >
-          <span class="hidden lg:inline">{{
-            i18n.currentLang() === 'vi' ? '🇻🇳 Tiếng Việt' : '🇬🇧 English'
-          }}</span>
-          <span class="text-[10px] text-brand-400 font-mono uppercase">{{
-            i18n.currentLang() === 'vi' ? 'VI' : 'EN'
-          }}</span>
-        </button>
+        <app-language-picker [compact]="true" />
 
         <a
           [href]="swaggerUrl"

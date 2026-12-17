@@ -39,7 +39,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
         <div class="flex items-center gap-2 w-full sm:w-auto">
           <input
             [(ngModel)]="couponCode"
-            placeholder="Promo code..."
+            [placeholder]="i18n.t('market.promo_placeholder')"
             class="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-white text-xs font-mono uppercase outline-none focus:border-brand-500 w-full sm:w-48"
           />
           <button
@@ -55,11 +55,12 @@ import { Coupon, Product, Subscription } from '../../../core/models';
         *ngIf="appliedCoupon()"
         class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center justify-between"
       >
-        <span
-          >✅ Applied Coupon <strong>{{ appliedCoupon()?.code }}</strong>: -{{
-            appliedCoupon()?.discountValue
-          }}%!</span
-        >
+        <span>{{
+          i18n.t('market.coupon_applied', {
+            code: appliedCoupon()?.code ?? '',
+            discount: discountLabel(appliedCoupon()),
+          })
+        }}</span>
         <button
           (click)="appliedCoupon.set(null)"
           class="text-xs text-slate-400 hover:text-white underline"
@@ -99,10 +100,14 @@ import { Coupon, Product, Subscription } from '../../../core/models';
                 <span class="text-3xl font-extrabold text-white">
                   {{ calculateFinalPrice(product.basePrice) | currency: 'USD' }}
                 </span>
-                <span class="text-xs text-slate-400">/ mo</span>
+                <span class="text-xs text-slate-400">{{ i18n.t('market.per_month') }}</span>
               </div>
               <span *ngIf="appliedCoupon()" class="text-xs text-slate-400 line-through">
-                Original: {{ product.basePrice | currency: 'USD' }}
+                {{
+                  i18n.t('market.original_price', {
+                    price: (product.basePrice | currency: 'USD') ?? '',
+                  })
+                }}
               </span>
             </div>
 
@@ -123,7 +128,8 @@ import { Coupon, Product, Subscription } from '../../../core/models';
                   />
                 </svg>
                 <span
-                  >Limit: <strong>{{ product.rateLimitPerMinute }} req/min</strong></span
+                  >{{ i18n.t('market.limit') }}
+                  <strong>{{ product.rateLimitPerMinute }} req/min</strong></span
                 >
               </li>
               <li class="flex items-center gap-2">
@@ -141,7 +147,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
                   />
                 </svg>
                 <span
-                  >Loại gói: <strong>{{ product.planType }}</strong></span
+                  >{{ i18n.t('market.plan_type') }} <strong>{{ product.planType }}</strong></span
                 >
               </li>
               <li class="flex items-center gap-2">
@@ -158,7 +164,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
                     d="M5 13l4 4L19 7"
                   />
                 </svg>
-                <span>Hóa đơn PDF và thanh toán VietQR</span>
+                <span>{{ i18n.t('market.feature_invoices') }}</span>
               </li>
               <li class="flex items-center gap-2">
                 <svg
@@ -174,7 +180,7 @@ import { Coupon, Product, Subscription } from '../../../core/models';
                     d="M5 13l4 4L19 7"
                   />
                 </svg>
-                <span>Webhook có chữ ký HMAC-SHA256</span>
+                <span>{{ i18n.t('market.feature_webhooks') }}</span>
               </li>
             </ul>
           </div>
@@ -232,18 +238,30 @@ export class MarketplaceComponent implements OnInit {
 
   applyCoupon(): void {
     if (!this.couponCode.trim()) {
-      this.toastService.warning('Vui lòng nhập mã giảm giá!');
+      this.toastService.warning(this.i18n.t('market.coupon_required'));
       return;
     }
     this.couponService.validateCoupon(this.couponCode.trim(), 100).subscribe({
       next: (res) => {
         this.appliedCoupon.set(res.data);
         this.toastService.success(
-          `Áp dụng mã ${res.data.code} thành công! Giảm ${res.data.discountType === 'PERCENTAGE' ? res.data.discountValue + '%' : '$' + res.data.discountValue}`,
+          this.i18n.t('market.coupon_ok', {
+            code: res.data.code,
+            discount: this.discountLabel(res.data),
+          }),
         );
       },
-      error: (err) => this.toastService.error(err.error?.message || 'Mã giảm giá không hợp lệ!'),
+      error: (err) =>
+        this.toastService.error(err.error?.message || this.i18n.t('market.coupon_invalid')),
     });
+  }
+
+  /** "20%" for a percentage coupon, "$5" for a fixed amount. */
+  discountLabel(coupon: Coupon | null): string {
+    if (!coupon) return '';
+    return coupon.discountType === 'PERCENTAGE'
+      ? `${coupon.discountValue}%`
+      : `$${coupon.discountValue}`;
   }
 
   calculateFinalPrice(basePrice: number): number {
@@ -256,13 +274,14 @@ export class MarketplaceComponent implements OnInit {
   }
 
   subscribeProduct(product: Product): void {
-    if (confirm(`Xác nhận đăng ký gói ${product.name}?`)) {
+    if (confirm(this.i18n.t('market.confirm_subscribe', { name: product.name }))) {
       this.subscriptionService.subscribe(product.id).subscribe({
         next: () => {
-          this.toastService.success(`Đăng ký gói ${product.name} thành công!`);
+          this.toastService.success(this.i18n.t('market.subscribed', { name: product.name }));
           this.loadData();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Đăng ký thất bại'),
+        error: (err) =>
+          this.toastService.error(err.error?.message || this.i18n.t('market.subscribe_failed')),
       });
     }
   }

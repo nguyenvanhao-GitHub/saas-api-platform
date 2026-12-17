@@ -5,10 +5,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { PaginationComponent } from '../../../core/components/pagination.component';
 import { User } from '../../../core/models';
 
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, PaginationComponent],
+  imports: [CommonModule, PaginationComponent, LocalizedDatePipe],
   template: `
     <div class="space-y-8">
       <div>
@@ -60,7 +62,7 @@ import { User } from '../../../core/models';
                     {{ user.status }}
                   </span>
                 </td>
-                <td class="py-4 px-6 text-slate-400">{{ user.createdAt | date: 'short' }}</td>
+                <td class="py-4 px-6 text-slate-400">{{ user.createdAt | appDate: 'short' }}</td>
               </tr>
             </tbody>
           </table>

@@ -46,8 +46,9 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Target URL (HTTPS)</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ t('wh.field_url') }}</label
             >
             <input
               [(ngModel)]="newUrl"
@@ -57,8 +58,9 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >Sự Kiện Đăng Ký (Events)</label
+            <label
+              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+              >{{ t('wh.field_events') }}</label
             >
             <input
               [(ngModel)]="newEvents"
@@ -66,7 +68,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs font-mono outline-none focus:border-brand-500"
             />
             <p class="text-[11px] text-slate-500 mt-1">
-              Hỗ trợ: invoice.paid, subscription.created, hoặc * cho mọi sự kiện
+              {{ t('wh.events_hint') }}
             </p>
           </div>
 
@@ -93,7 +95,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
           *ngIf="endpoints().length === 0"
           class="glass-panel p-12 text-center rounded-2xl border border-slate-800 text-slate-400 text-xs"
         >
-          Chưa có webhook endpoint nào.
+          {{ t('wh.empty') }}
         </div>
 
         <div
@@ -188,11 +190,11 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
                 <span
                   class="text-xs px-2.5 py-0.5 rounded-full bg-brand-500/10 text-brand-400 border border-brand-500/20 font-mono"
                 >
-                  {{ selectedLogs()?.length || 0 }} events
+                  {{ t('wh.events_count', { n: selectedLogs()?.length || 0 }) }}
                 </span>
               </h3>
               <p class="text-xs text-slate-400 mt-0.5">
-                Kiểm tra chi tiết Payload, Response HTTP code, độ trễ và số lần thử lại
+                {{ t('wh.logs_hint') }}
               </p>
             </div>
             <button
@@ -263,7 +265,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
                   </div>
                   <pre
                     class="p-3 rounded-lg bg-black/60 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto max-h-36 whitespace-pre-wrap"
-                    >{{ log.responseBody || '(Empty response body)' }}</pre>
+                    >{{ log.responseBody || t('wh.empty_body') }}</pre>
                 </div>
               </div>
             </div>
@@ -295,7 +297,7 @@ export class WebhooksComponent implements OnInit {
   public newUrl = 'https://webhook.site/test-endpoint';
   public newEvents = 'invoice.paid,subscription.created';
 
-  public t = (k: string) => this.translationService.t(k);
+  public t = (k: string, p?: Record<string, string | number>) => this.translationService.t(k, p);
 
   ngOnInit(): void {
     this.loadEndpoints();
@@ -309,27 +311,27 @@ export class WebhooksComponent implements OnInit {
 
   createEndpoint(): void {
     if (!this.newUrl.trim()) {
-      this.toastService.warning('Vui lòng nhập Target URL!');
+      this.toastService.warning(this.t('wh.url_required'));
       return;
     }
     this.webhookService
       .registerEndpoint({ targetUrl: this.newUrl.trim(), events: this.newEvents })
       .subscribe({
         next: (res) => {
-          this.toastService.success('Đăng ký Webhook Endpoint thành công!');
+          this.toastService.success(this.t('wh.created'));
           this.showCreateModal.set(false);
           this.revealed.set(res.data);
           this.loadEndpoints();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi đăng ký Webhook'),
+        error: (err) => this.toastService.error(err.error?.message || this.t('wh.create_failed')),
       });
   }
 
   testPing(id: string): void {
-    this.toastService.info('Đang gửi tín hiệu Test Ping...');
+    this.toastService.info(this.t('wh.ping_sending'));
     this.webhookService.testEndpoint(id).subscribe({
-      next: () => this.toastService.success('Đã gửi ping, ký trong header X-Webhook-Signature.'),
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi gửi ping test'),
+      next: () => this.toastService.success(this.t('wh.ping_sent')),
+      error: (err) => this.toastService.error(err.error?.message || this.t('wh.ping_failed')),
     });
   }
 
@@ -340,25 +342,25 @@ export class WebhooksComponent implements OnInit {
         this.revealed.set(res.data);
         this.loadEndpoints();
       },
-      error: (err) => this.toastService.error(err.error?.message || 'Không đổi được secret'),
+      error: (err) => this.toastService.error(err.error?.message || this.t('wh.rotate_failed')),
     });
   }
 
   viewLogs(id: string): void {
     this.webhookService.getDeliveryLogs(id).subscribe({
       next: (res) => this.selectedLogs.set(res.data),
-      error: (err) => this.toastService.error(err.error?.message || 'Không thể tải logs'),
+      error: (err) => this.toastService.error(err.error?.message || this.t('wh.logs_failed')),
     });
   }
 
   deleteEndpoint(id: string): void {
-    if (confirm('Xóa Webhook Endpoint này?')) {
+    if (confirm(this.t('wh.confirm_delete'))) {
       this.webhookService.deleteEndpoint(id).subscribe({
         next: () => {
-          this.toastService.success('Đã xóa webhook endpoint');
+          this.toastService.success(this.t('wh.deleted'));
           this.loadEndpoints();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi xóa endpoint'),
+        error: (err) => this.toastService.error(err.error?.message || this.t('wh.delete_failed')),
       });
     }
   }

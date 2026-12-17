@@ -7,10 +7,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { CreateAlertDto, UsageAlert } from '../../../core/models';
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-alerts',
   standalone: true,
-  imports: [CommonModule, FormsModule, HasPermissionDirective],
+  imports: [CommonModule, FormsModule, HasPermissionDirective, LocalizedDatePipe],
   template: `
     <div class="space-y-8">
       <!-- Header -->
@@ -60,7 +62,7 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
               <span>50%</span>
               <span>80%</span>
               <span>90%</span>
-              <span>100% (Full Quota)</span>
+              <span>{{ t('alerts.full_quota') }}</span>
             </div>
           </div>
 
@@ -72,9 +74,9 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
             <div
               class="p-3 rounded-xl border border-brand-500 bg-brand-500/20 text-brand-400 text-xs font-semibold"
             >
-              🔔 Thông báo trong ứng dụng
+              {{ t('alerts.channel_in_app') }}
             </div>
-            <p class="text-[11px] text-slate-500 mt-1.5">Email và Slack chưa được hỗ trợ.</p>
+            <p class="text-[11px] text-slate-500 mt-1.5">{{ t('alerts.channel_hint') }}</p>
           </div>
 
           <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
@@ -113,7 +115,7 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                 <span
                   class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20"
                 >
-                  {{ a.thresholdPercentage }}% Quota
+                  {{ t('alerts.threshold_badge', { n: a.thresholdPercentage }) }}
                 </span>
                 <span
                   class="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-800 text-slate-300 border border-slate-700"
@@ -124,16 +126,18 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                   *ngIf="a.isTriggered"
                   class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse"
                 >
-                  Triggered
+                  {{ t('alerts.triggered') }}
                 </span>
               </div>
               <p
                 class="text-xs text-slate-400 truncate max-w-sm font-mono mt-2"
                 *ngIf="a.destination"
               >
-                Target: <span class="text-slate-200">{{ a.destination }}</span>
+                {{ t('alerts.target') }} <span class="text-slate-200">{{ a.destination }}</span>
               </p>
-              <p class="text-[11px] text-slate-500">Tạo ngày: {{ a.createdAt | date: 'short' }}</p>
+              <p class="text-[11px] text-slate-500">
+                {{ t('alerts.created_at', { date: (a.createdAt | appDate: 'short') ?? '' }) }}
+              </p>
             </div>
 
             <div class="flex items-center gap-2">
@@ -141,15 +145,15 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                 *appHasPermission="'alert:write'"
                 (click)="testAlert(a.id)"
                 class="px-3 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-semibold border border-brand-500/20 transition-all"
-                title="Gửi test"
+                [title]="t('alerts.test_title')"
               >
-                ⚡ Test Ping
+                {{ t('alerts.test_btn') }}
               </button>
               <button
                 *appHasPermission="'alert:write'"
                 (click)="deleteAlert(a.id)"
                 class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs transition-all"
-                title="Xóa"
+                [title]="t('btn.delete')"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -178,7 +182,7 @@ export class AlertsComponent implements OnInit {
   public threshold = 80;
   public channel: CreateAlertDto['channel'] = 'IN_APP';
 
-  public t = (k: string) => this.translationService.t(k);
+  public t = (k: string, p?: Record<string, string | number>) => this.translationService.t(k, p);
 
   ngOnInit(): void {
     this.loadAlerts();
@@ -198,33 +202,31 @@ export class AlertsComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Đã lưu cấu hình cảnh báo hạn mức!');
+          this.toastService.success(this.t('alerts.saved'));
           this.showModal.set(false);
           this.loadAlerts();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi tạo cảnh báo'),
+        error: (err) => this.toastService.error(err.error?.message || this.t('alerts.save_failed')),
       });
   }
 
   testAlert(id: string): void {
-    this.toastService.info('Đang gửi tín hiệu kiểm thử cảnh báo...');
+    this.toastService.info(this.t('alerts.test_sending'));
     this.alertService.testAlert(id).subscribe({
-      next: () =>
-        this.toastService.success(
-          'Bắn tín hiệu kiểm thử cảnh báo thành công! Kiểm tra notification.',
-        ),
-      error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi gửi test'),
+      next: () => this.toastService.success(this.t('alerts.test_sent')),
+      error: (err) => this.toastService.error(err.error?.message || this.t('alerts.test_failed')),
     });
   }
 
   deleteAlert(id: string): void {
-    if (confirm('Xóa quy tắc cảnh báo này?')) {
+    if (confirm(this.t('alerts.confirm_delete'))) {
       this.alertService.deleteAlert(id).subscribe({
         next: () => {
-          this.toastService.success('Đã xóa quy tắc cảnh báo');
+          this.toastService.success(this.t('alerts.deleted'));
           this.loadAlerts();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi xóa'),
+        error: (err) =>
+          this.toastService.error(err.error?.message || this.t('alerts.delete_failed')),
       });
     }
   }

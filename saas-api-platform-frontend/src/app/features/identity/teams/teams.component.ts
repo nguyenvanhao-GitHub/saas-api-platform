@@ -8,10 +8,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { MemberRole, Organization } from '../../../core/models';
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+
 @Component({
   selector: 'app-teams',
   standalone: true,
-  imports: [CommonModule, FormsModule, HasPermissionDirective],
+  imports: [CommonModule, FormsModule, HasPermissionDirective, LocalizedDatePipe],
   template: `
     <div class="space-y-8">
       <!-- Header -->
@@ -44,7 +46,7 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
           <div>
             <h3 class="text-base font-bold text-white">{{ org()?.name }}</h3>
             <p class="text-xs text-slate-400 font-mono">
-              Workspace Slug: <span class="text-brand-400">{{ org()?.slug }}</span>
+              {{ t('teams.slug') }} <span class="text-brand-400">{{ org()?.slug }}</span>
             </p>
           </div>
         </div>
@@ -53,7 +55,7 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
           <span
             class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-mono text-xs font-semibold"
           >
-            👥 {{ org()?.members?.length || 0 }} Thành Viên
+            {{ t('teams.member_count', { n: org()?.members?.length || 0 }) }}
           </span>
         </div>
       </div>
@@ -94,10 +96,10 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
               [(ngModel)]="inviteRole"
               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
             >
-              <option value="ADMIN">Admin (Toàn quyền quản lý Key & Nhóm)</option>
-              <option value="DEVELOPER">Developer (Tạo Key & Gọi Gateway)</option>
-              <option value="SUPPORT">Support (Xem & xử lý ticket)</option>
-              <option value="VIEWER">Viewer (Chỉ xem Dashboard & Báo Cáo)</option>
+              <option value="ADMIN">{{ t('teams.role_admin') }}</option>
+              <option value="DEVELOPER">{{ t('teams.role_developer') }}</option>
+              <option value="SUPPORT">{{ t('teams.role_support') }}</option>
+              <option value="VIEWER">{{ t('teams.role_viewer') }}</option>
             </select>
           </div>
 
@@ -143,7 +145,7 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                       {{ (m.user?.fullName || m.invitedEmail).charAt(0).toUpperCase() }}
                     </div>
                     <div>
-                      <span class="block">{{ m.user?.fullName || 'Chưa đăng ký' }}</span>
+                      <span class="block">{{ m.user?.fullName || t('teams.not_registered') }}</span>
                       <span class="block text-[11px] font-mono text-slate-400">{{
                         m.user?.email || m.invitedEmail
                       }}</span>
@@ -189,14 +191,14 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                   </span>
                 </td>
                 <td class="py-4 px-6 text-slate-400 font-mono text-[11px]">
-                  {{ m.createdAt | date: 'mediumDate' }}
+                  {{ m.createdAt | appDate: 'mediumDate' }}
                 </td>
                 <td class="py-4 px-6 text-right">
                   <button
                     *ngIf="m.role !== 'OWNER' && canManage()"
                     (click)="removeMember(m.id)"
                     class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
-                    title="Xóa thành viên"
+                    [title]="t('teams.remove_title')"
                   >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
@@ -207,9 +209,9 @@ import { HasPermissionDirective } from '../../../core/directives/has-permission.
                       />
                     </svg>
                   </button>
-                  <span *ngIf="m.role === 'OWNER'" class="text-[11px] text-slate-500 font-medium"
-                    >Chủ sở hữu</span
-                  >
+                  <span *ngIf="m.role === 'OWNER'" class="text-[11px] text-slate-500 font-medium">{{
+                    t('teams.owner')
+                  }}</span>
                 </td>
               </tr>
             </tbody>
@@ -234,7 +236,7 @@ export class TeamsComponent implements OnInit {
   public readonly assignableRoles: MemberRole[] = ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'];
   public canManage = () => this.auth.can('member:manage');
 
-  public t = (k: string) => this.translationService.t(k);
+  public t = (k: string, p?: Record<string, string | number>) => this.translationService.t(k, p);
 
   ngOnInit(): void {
     this.loadOrg();
@@ -248,7 +250,7 @@ export class TeamsComponent implements OnInit {
 
   sendInvite(): void {
     if (!this.inviteEmail.trim()) {
-      this.toastService.warning('Vui lòng nhập Email thành viên!');
+      this.toastService.warning(this.t('teams.email_required'));
       return;
     }
 
@@ -259,36 +261,38 @@ export class TeamsComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.toastService.success('Đã gửi lời mời tham gia tổ chức thành công!');
+          this.toastService.success(this.t('teams.invited'));
           this.showInviteModal.set(false);
           this.inviteEmail = '';
           this.loadOrg();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi gửi lời mời'),
+        error: (err) =>
+          this.toastService.error(err.error?.message || this.t('teams.invite_failed')),
       });
   }
 
   changeRole(memberId: string, role: MemberRole): void {
     this.teamService.updateMemberRole(memberId, role).subscribe({
       next: () => {
-        this.toastService.success('Đã cập nhật vai trò');
+        this.toastService.success(this.t('teams.role_updated'));
         this.loadOrg();
       },
       error: (err) => {
-        this.toastService.error(err.error?.message || 'Không đổi được vai trò');
+        this.toastService.error(err.error?.message || this.t('teams.role_failed'));
         this.loadOrg();
       },
     });
   }
 
   removeMember(memberId: string): void {
-    if (confirm('Xóa thành viên này khỏi tổ chức?')) {
+    if (confirm(this.t('teams.confirm_remove'))) {
       this.teamService.removeMember(memberId).subscribe({
         next: () => {
-          this.toastService.success('Đã xóa thành viên khỏi tổ chức');
+          this.toastService.success(this.t('teams.removed'));
           this.loadOrg();
         },
-        error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi xóa'),
+        error: (err) =>
+          this.toastService.error(err.error?.message || this.t('teams.remove_failed')),
       });
     }
   }

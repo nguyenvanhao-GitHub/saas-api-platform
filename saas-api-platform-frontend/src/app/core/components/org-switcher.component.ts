@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { OrganizationSummary } from '../models';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
+import { TranslationService } from '../services/translation.service';
 
 /** Header dropdown to move the session into another organization the user belongs to. */
 @Component({
@@ -20,8 +21,10 @@ import { ToastService } from '../services/toast.service';
         >
           {{ auth.organization()?.name?.charAt(0) ?? '?' }}
         </span>
-        <span class="max-w-[140px] truncate">{{ auth.organization()?.name }}</span>
-        <span class="text-[10px] text-slate-400">{{ auth.organization()?.role }}</span>
+        <span class="max-w-[72px] sm:max-w-[140px] truncate">{{ auth.organization()?.name }}</span>
+        <span class="hidden sm:inline text-[10px] text-slate-400">{{
+          auth.organization()?.role
+        }}</span>
       </button>
 
       @if (open()) {
@@ -38,7 +41,7 @@ import { ToastService } from '../services/toast.service';
               <span class="text-[10px] font-mono text-slate-400">{{ org.role }}</span>
             </button>
           } @empty {
-            <div class="px-3 py-2 text-xs text-slate-400">Đang tải...</div>
+            <div class="px-3 py-2 text-xs text-slate-400">{{ i18n.t('org.loading') }}</div>
           }
         </div>
       }
@@ -46,6 +49,7 @@ import { ToastService } from '../services/toast.service';
   `,
 })
 export class OrgSwitcherComponent {
+  protected readonly i18n = inject(TranslationService);
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -66,14 +70,14 @@ export class OrgSwitcherComponent {
     this.auth.switchOrganization(org.id).subscribe({
       next: () => {
         this.open.set(false);
-        this.toast.success(`Đang làm việc trong ${org.name}`);
+        this.toast.success(this.i18n.t('org.switched', { name: org.name }));
         // Re-enter the current page so it reloads data for the new organization.
         const url = this.router.url;
         void this.router
           .navigateByUrl('/', { skipLocationChange: true })
           .then(() => this.router.navigateByUrl(url));
       },
-      error: () => this.toast.error('Không chuyển được tổ chức'),
+      error: () => this.toast.error(this.i18n.t('org.switch_failed')),
     });
   }
 }
