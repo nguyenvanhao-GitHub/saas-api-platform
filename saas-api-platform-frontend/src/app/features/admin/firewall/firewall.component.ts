@@ -5,7 +5,7 @@ import { FirewallScope, FirewallService } from '../../../core/services/firewall.
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { IpFirewallRule } from '../../../core/models';
+import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
 
 @Component({
   selector: 'app-firewall',
@@ -191,7 +191,7 @@ export class FirewallComponent implements OnInit {
   public rules = signal<IpFirewallRule[]>([]);
   public showCreateModal = signal(false);
 
-  public newRuleType = 'DENY';
+  public newRuleType: CreateFirewallDto['ruleType'] = 'DENY';
   public newCidr = '192.168.1.0/24';
   public newDesc = 'Chặn botnet spam';
 

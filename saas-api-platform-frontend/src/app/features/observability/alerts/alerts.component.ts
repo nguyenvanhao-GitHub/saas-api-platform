@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/services/alert.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { UsageAlert } from '../../../core/models';
+import { CreateAlertDto, UsageAlert } from '../../../core/models';
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 
 @Component({
@@ -176,7 +176,7 @@ export class AlertsComponent implements OnInit {
   public showModal = signal(false);
 
   public threshold = 80;
-  public channel = 'IN_APP';
+  public channel: CreateAlertDto['channel'] = 'IN_APP';
 
   public t = (k: string) => this.translationService.t(k);
 

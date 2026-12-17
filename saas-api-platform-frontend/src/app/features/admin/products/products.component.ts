@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../../core/services/product.service';
-import { Product } from '../../../core/models';
+import { Product, UpsertProductDto } from '../../../core/models';
 
 @Component({
   selector: 'app-admin-products',
@@ -192,7 +192,7 @@ export class AdminProductsComponent implements OnInit {
   public newName = '';
   public newDesc = '';
   public newPrice = 29;
-  public newType = 'FIXED';
+  public newType: UpsertProductDto['planType'] = 'FIXED';
   public newRate = 120;
 
   ngOnInit(): void {
@@ -213,7 +213,7 @@ export class AdminProductsComponent implements OnInit {
         name: this.newName,
         description: this.newDesc,
         basePrice: this.newPrice,
-        planType: this.newType as any,
+        planType: this.newType,
         rateLimitPerMinute: this.newRate,
       })
       .subscribe({

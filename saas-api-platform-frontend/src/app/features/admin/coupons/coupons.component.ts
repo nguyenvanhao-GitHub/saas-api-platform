@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CouponService } from '../../../core/services/coupon.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { Coupon } from '../../../core/models';
+import { Coupon, CreateCouponDto } from '../../../core/models';
 
 @Component({
   selector: 'app-admin-coupons',
@@ -171,7 +171,7 @@ export class AdminCouponsComponent implements OnInit {
   public showModal = signal(false);
 
   public newCode = '';
-  public newType = 'PERCENTAGE';
+  public newType: CreateCouponDto['discountType'] = 'PERCENTAGE';
   public newValue = 50;
   public newMaxUses = 500;
 
@@ -193,7 +193,7 @@ export class AdminCouponsComponent implements OnInit {
     this.couponService
       .createCoupon({
         code: this.newCode.toUpperCase(),
-        discountType: this.newType as any,
+        discountType: this.newType,
         discountValue: this.newValue,
         maxUses: this.newMaxUses,
       })

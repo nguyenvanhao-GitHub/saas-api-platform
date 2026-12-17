@@ -10,7 +10,8 @@
     "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
     "build:prod": "ng build --configuration production",
     "test": "jest",
-    "test:cov": "jest --coverage"
+    "test:cov": "jest --coverage",
+    "gen:api": "openapi-typescript ../contracts/openapi.json -o src/app/core/api/schema.d.ts && prettier --write src/app/core/api/schema.d.ts"
   },
   "private": true,
   "dependencies": {
@@ -41,6 +42,7 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "jest-preset-angular": "^14.6.2",
+    "openapi-typescript": "7.13.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^3.4.17",

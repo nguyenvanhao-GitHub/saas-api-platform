@@ -229,7 +229,7 @@ export class TeamsComponent implements OnInit {
   public showInviteModal = signal(false);
 
   public inviteEmail = '';
-  public inviteRole = 'DEVELOPER';
+  public inviteRole: MemberRole = 'DEVELOPER';
 
   public readonly assignableRoles: MemberRole[] = ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'];
   public canManage = () => this.auth.can('member:manage');

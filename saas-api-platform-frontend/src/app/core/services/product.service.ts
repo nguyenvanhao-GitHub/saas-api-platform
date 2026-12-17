@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Product } from '../models';
+import { ApiResponse, Product, UpsertProductDto } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -20,11 +20,11 @@ export class ProductService {
     return this.http.get<ApiResponse<Product>>(`${this.apiUrl}/${id}`);
   }
 
-  createProduct(data: Partial<Product>): Observable<ApiResponse<Product>> {
+  createProduct(data: UpsertProductDto): Observable<ApiResponse<Product>> {
     return this.http.post<ApiResponse<Product>>(this.apiUrl, data);
   }
 
-  updateProduct(id: string, data: Partial<Product>): Observable<ApiResponse<Product>> {
+  updateProduct(id: string, data: UpsertProductDto): Observable<ApiResponse<Product>> {
     return this.http.put<ApiResponse<Product>>(`${this.apiUrl}/${id}`, data);
   }
 

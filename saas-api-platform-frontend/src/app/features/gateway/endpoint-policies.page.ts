@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
-import { EndpointPolicy } from '../../core/models';
+import { CreateEndpointPolicyDto, EndpointPolicy } from '../../core/models';
 import { EndpointPolicyService } from '../../core/services/endpoint-policy.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
@@ -237,7 +237,7 @@ export class EndpointPoliciesPage implements OnInit {
       : this.policies(),
   );
 
-  protected draft = {
+  protected draft: CreateEndpointPolicyDto = {
     upstreamApiId: '',
     endpointPath: '/',
     httpMethod: '*',
