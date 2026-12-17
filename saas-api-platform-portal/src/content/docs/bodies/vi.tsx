@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { CodeBlock } from '@/components/code-block';
 import { config } from '@/lib/config';
-import type { DocSlug } from './index';
+import type { DocBodies } from '../index';
 
 const gw = (path: string) => `${config.gatewayOrigin}/gw/acme${path}`;
 
@@ -58,8 +57,8 @@ function GettingStarted() {
         <code>X-API-KEY</code> và cookie không bao giờ được chuyển tiếp.
       </p>
       <p>
-        Tiếp theo: đọc về <Link href="/docs/rate-limits">giới hạn tần suất</Link> và{' '}
-        <Link href="/docs/errors">mã lỗi</Link> để client xử lý đúng các trường hợp bị từ chối.
+        Tiếp theo: đọc về <Link href="/vi/docs/rate-limits">giới hạn tần suất</Link> và{' '}
+        <Link href="/vi/docs/errors">mã lỗi</Link> để client xử lý đúng các trường hợp bị từ chối.
       </p>
     </>
   );
@@ -382,7 +381,7 @@ function Errors() {
   );
 }
 
-export const DOC_BODIES: Record<DocSlug, () => ReactNode> = {
+export const vi: DocBodies = {
   'getting-started': GettingStarted,
   authentication: Authentication,
   'rate-limits': RateLimits,

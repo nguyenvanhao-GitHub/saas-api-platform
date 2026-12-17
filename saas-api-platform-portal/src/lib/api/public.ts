@@ -1,28 +1,31 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
+import type { Locale } from '@/i18n/locales';
 import { api, type Product, type PublicStatus, type Result } from './client';
-
-const UNREACHABLE = 'Không kết nối được tới API. Vui lòng thử lại sau ít phút.';
 
 /**
  * Plans change rarely: cached for an hour and served from the prerendered page.
  * A failed fetch gets the shortest lifetime, which keeps it out of the
  * prerender, so a build without the API never freezes an error into the page.
+ * Errors are codes; each page shows them in its own language. The list is
+ * asked for, and cached, per language so the API can answer in it.
  */
-export async function getProducts(): Promise<Result<Product[]>> {
+export async function getProducts(lang: Locale): Promise<Result<Product[]>> {
   'use cache';
   cacheTag('products');
   try {
-    const { data, error } = await api.GET('/api/v1/products');
+    const { data, error } = await api.GET('/api/v1/products', {
+      headers: { 'Accept-Language': lang },
+    });
     if (data) {
       cacheLife('hours');
       return { ok: true, data: data.data };
     }
     cacheLife('seconds');
-    return { ok: false, error: error ? 'API trả về lỗi khi lấy danh sách gói.' : UNREACHABLE };
+    return { ok: false, error: error ? 'failed' : 'unreachable' };
   } catch {
     cacheLife('seconds');
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: 'unreachable' };
   }
 }
 
@@ -39,9 +42,9 @@ export async function getPublicStatus(): Promise<Result<PublicStatus>> {
       return { ok: true, data: data.data };
     }
     cacheLife('seconds');
-    return { ok: false, error: 'API trả về lỗi khi lấy trạng thái hệ thống.' };
+    return { ok: false, error: 'failed' };
   } catch {
     cacheLife('seconds');
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: 'unreachable' };
   }
 }

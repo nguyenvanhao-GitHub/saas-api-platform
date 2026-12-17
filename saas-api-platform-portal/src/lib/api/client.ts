@@ -25,7 +25,8 @@ export const api = createClient<paths>({
  * Expected failures are returned, not thrown: these values cross the
  * 'use cache' boundary, where custom error classes do not survive.
  */
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+export type DataError = 'unreachable' | 'failed';
+export type Result<T> = { ok: true; data: T } | { ok: false; error: DataError };
 
 /** The backend answers with RFC 7807 problem details; keep only what a person can read. */
 export function problemMessage(error: unknown, fallback: string): string {

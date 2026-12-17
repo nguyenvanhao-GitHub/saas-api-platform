@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "title": "SaaS API Platform — 多租户 API 网关",
+    "description": "把你的 API 放在网关之后：API 密钥认证、频率限制、个人数据脱敏、缓存和按量计费。"
+  },
+  "nav": {
+    "pricing": "价格",
+    "docs": "文档",
+    "status": "状态",
+    "signIn": "登录",
+    "tryFree": "免费试用",
+    "main": "主导航",
+    "mainMobile": "主导航（移动端）",
+    "skip": "跳到正文",
+    "language": "语言"
+  },
+  "footer": {
+    "tagline": "SaaS API Platform · 个人开源项目",
+    "label": "页脚"
+  },
+  "home": {
+    "eyebrow": "多租户 API 网关",
+    "title": "发布你的 API，无需自己编写防护层",
+    "lead": "注册你的后端，向客户发放 API 密钥。认证、频率限制、个人数据脱敏、缓存和计费都由网关负责。",
+    "createOrg": "免费创建组织",
+    "readGuide": "阅读 5 分钟入门",
+    "sampleLabel": "通过网关调用 API",
+    "flowTitle": "请求如何经过网关",
+    "flowLead": "每一步都在请求到达你的后端之前执行。拒绝请求的步骤会返回带具体错误码的 RFC 7807 错误。",
+    "featuresTitle": "包含哪些功能",
+    "pricingTitle": "想知道你的流量要花多少钱？",
+    "pricingBody": "价格页有一个估算工具，直接使用平台自己的计费引擎。",
+    "pricingCta": "查看价格",
+    "pipeline": [
+      { "step": "路由", "detail": "/gw/{组织}/{api}/…" },
+      { "step": "IP 防火墙", "detail": "组织和平台的 CIDR 规则" },
+      { "step": "API 密钥", "detail": "SHA-256 哈希、范围、IP、有效期" },
+      { "step": "频率限制", "detail": "Redis 中的令牌桶" },
+      { "step": "GET 缓存", "detail": "未过期时立即返回" },
+      { "step": "熔断器", "detail": "上游持续出错时断开" },
+      { "step": "上游", "detail": "带超时地流式转发到后端" },
+      { "step": "PII 脱敏", "detail": "按端点策略" }
+    ],
+    "features": [
+      { "title": "API 密钥只存哈希", "body": "密钥只在创建时显示一次。可以限制可调用的 API、IP 网段并设置过期日期。" },
+      { "title": "精确的频率限制", "body": "令牌桶在 Redis 中原子执行。每个响应都带 X-RateLimit-Remaining，超出时返回带 Retry-After 的 429。" },
+      { "title": "个人数据脱敏", "body": "按端点开启：响应中的邮箱、电话号码和卡号在到达客户端前被遮盖。" },
+      { "title": "应对上游故障", "body": "按 API 设置的超时返回 504，熔断器在连续 5 次失败后断开，30 秒后自动重试。" },
+      { "title": "追踪每个请求", "body": "带时间瀑布图的追踪、按 API 的 p95、Socket.IO 实时日志，以及配额快用完时的告警。" },
+      { "title": "按量计费", "body": "固定、按量或阶梯套餐，优惠券，增值税，VietQR 付款和 PDF 发票。" }
+    ]
+  },
+  "pricing": {
+    "metaDescription": "按月的 API 套餐，以及按请求量估算费用的工具（含增值税和优惠券）。",
+    "title": "价格",
+    "lead": "每个套餐有月费和每分钟请求上限；超出包含量的部分按实际调用次数计费。标价不含 10% 增值税，下方的估算工具已包含增值税。",
+    "plansHeading": "套餐",
+    "estimatorTitle": "费用估算",
+    "couponHint": "试试优惠码 {code}，看看折扣如何生效。",
+    "perMonth": "/ 月",
+    "maxRpm": "每分钟最多 {n} 次请求",
+    "startWithPlan": "使用此套餐开始",
+    "noPlans": "还没有公开的套餐。",
+    "planTypes": { "FIXED": "固定", "METERED": "按量", "TIERED": "阶梯" }
+  },
+  "estimator": {
+    "planType": "套餐类型",
+    "plans": {
+      "FIXED": { "name": "固定", "hint": "每月固定价格" },
+      "METERED": { "name": "按量", "hint": "免费 1,000 次请求，之后 $0.005" },
+      "TIERED": { "name": "阶梯", "hint": "用得越多，单价越低" }
+    },
+    "basePrice": "套餐月费 (USD)",
+    "requests": "预计每月请求数",
+    "coupon": "优惠码（可选）",
+    "calculating": "计算中…",
+    "calculate": "计算费用",
+    "resultLabel": "报价结果",
+    "intro": "选择套餐类型和请求数，然后点击“计算费用”。报价由 API 自己的计费引擎计算，包含 10% 增值税和优惠券。",
+    "totalPerMonth": "每月合计",
+    "base": "套餐费",
+    "overage": "超额费用",
+    "subtotal": "小计",
+    "discount": "折扣",
+    "discountWithCode": "折扣（{code}）",
+    "vat": "增值税 10%",
+    "couponNotApplied": "优惠码“{code}”无法使用（不存在、已过期或已用完），因此未扣除折扣。",
+    "tiers": "按阶梯明细",
+    "thTier": "阶梯",
+    "thRequests": "请求数",
+    "thUnit": "单价",
+    "thAmount": "金额",
+    "failed": "无法计算报价，请重试。"
+  },
+  "validation": {
+    "planType": "请选择套餐类型",
+    "priceNumber": "请输入数字形式的套餐价格",
+    "priceMin": "套餐价格不能为负数",
+    "priceMax": "套餐价格最多 100,000 USD",
+    "requestsNumber": "请输入数字形式的请求数",
+    "requestsInt": "请求数必须是整数",
+    "requestsMin": "请求数不能为负数",
+    "requestsMax": "每月最多 10 亿次请求",
+    "couponMax": "优惠码最多 32 个字符",
+    "couponChars": "优惠码只能包含字母、数字、- 和 _"
+  },
+  "status": {
+    "title": "系统状态",
+    "metaDescription": "API 网关及其依赖服务的当前状态。",
+    "lead": "实时检查数据库、Redis、MongoDB 和网关。页面最多每 {seconds} 秒重新生成一次。",
+    "overall": {
+      "ALL_SYSTEMS_OPERATIONAL": "所有服务运行正常",
+      "DEGRADED_PERFORMANCE": "部分服务性能下降",
+      "MAJOR_OUTAGE": "正在发生重大故障"
+    },
+    "component": { "OPERATIONAL": "正常", "DEGRADED": "下降", "DOWN": "中断" },
+    "uptime": "运行时间",
+    "avgLatency": "平均检查耗时",
+    "operational": "正常的服务",
+    "updatedAt": "更新于 {time}（越南时间）"
+  },
+  "duration": {
+    "daysHours": "{d} 天 {h} 小时",
+    "hoursMinutes": "{h} 小时 {m} 分钟",
+    "minutes": "{m} 分钟"
+  },
+  "docs": {
+    "label": "文档",
+    "title": "开发者文档",
+    "metaDescription": "API 网关集成指南：认证、频率限制、缓存、PII 脱敏和错误码。",
+    "intro": "以下页面介绍如何通过网关调用你的 API。管理 API（创建 API、密钥、策略）以 OpenAPI 形式提供，位于",
+    "introLink": "后端的 /docs",
+    "overview": "概览",
+    "prevNext": "上一页和下一页"
+  },
+  "notFound": {
+    "title": "找不到页面",
+    "body": "链接可能已更改或从未存在。",
+    "home": "返回首页",
+    "docs": "查看文档"
+  },
+  "errors": {
+    "unreachable": "无法连接到 API，请几分钟后重试。",
+    "productsFailed": "获取套餐列表时 API 返回了错误。",
+    "statusFailed": "获取系统状态时 API 返回了错误。"
+  }
+}

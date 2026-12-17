@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "title": "SaaS API Platform — 멀티테넌트 API 게이트웨이",
+    "description": "API를 게이트웨이 뒤에 두고 API 키 인증, 요청 한도, 개인 정보 마스킹, 캐시, 사용량 기반 과금을 한 번에 제공합니다."
+  },
+  "nav": {
+    "pricing": "요금",
+    "docs": "문서",
+    "status": "상태",
+    "signIn": "로그인",
+    "tryFree": "무료로 시작",
+    "main": "주 메뉴",
+    "mainMobile": "주 메뉴 (모바일)",
+    "skip": "본문으로 건너뛰기",
+    "language": "언어"
+  },
+  "footer": {
+    "tagline": "SaaS API Platform · 개인 오픈 소스 프로젝트",
+    "label": "바닥글"
+  },
+  "home": {
+    "eyebrow": "멀티테넌트 API 게이트웨이",
+    "title": "보호 계층을 직접 만들지 않고 API를 출시하세요",
+    "lead": "백엔드를 등록하고 고객에게 API 키를 발급하세요. 인증, 요청 한도, 개인 정보 마스킹, 캐시, 과금은 게이트웨이가 처리합니다.",
+    "createOrg": "무료로 조직 만들기",
+    "readGuide": "5분 가이드 읽기",
+    "sampleLabel": "게이트웨이로 API 호출하기",
+    "flowTitle": "요청이 게이트웨이를 거치는 과정",
+    "flowLead": "모든 단계는 요청이 백엔드에 도달하기 전에 실행됩니다. 요청을 거부한 단계는 구체적인 오류 코드가 담긴 RFC 7807 오류를 반환합니다.",
+    "featuresTitle": "제공 기능",
+    "pricingTitle": "트래픽 비용이 궁금하신가요?",
+    "pricingBody": "요금 페이지에는 플랫폼의 결제 엔진을 그대로 쓰는 견적 도구가 있습니다.",
+    "pricingCta": "요금 보기",
+    "pipeline": [
+      { "step": "라우팅", "detail": "/gw/{조직}/{api}/…" },
+      { "step": "IP 방화벽", "detail": "조직 및 플랫폼 CIDR 규칙" },
+      { "step": "API 키", "detail": "SHA-256 해시, 범위, IP, 만료일" },
+      { "step": "요청 한도", "detail": "Redis 토큰 버킷" },
+      { "step": "GET 캐시", "detail": "유효하면 즉시 응답" },
+      { "step": "서킷 브레이커", "detail": "업스트림 오류가 계속되면 차단" },
+      { "step": "업스트림", "detail": "타임아웃과 함께 백엔드로 스트리밍" },
+      { "step": "PII 마스킹", "detail": "엔드포인트 정책에 따름" }
+    ],
+    "features": [
+      { "title": "API 키는 해시로만 저장", "body": "키는 생성할 때 한 번만 표시됩니다. API나 IP 범위로 제한하고 만료일을 정할 수 있습니다." },
+      { "title": "정확한 요청 한도", "body": "토큰 버킷이 Redis에서 원자적으로 동작합니다. 모든 응답에 X-RateLimit-Remaining이 붙고, 초과하면 Retry-After와 함께 429를 받습니다." },
+      { "title": "개인 정보 마스킹", "body": "엔드포인트별로 켭니다. 응답의 이메일, 전화번호, 카드 번호를 클라이언트에 도달하기 전에 가립니다." },
+      { "title": "업스트림 장애 대응", "body": "API별 타임아웃은 504를 반환하고, 서킷 브레이커는 5회 연속 실패 후 열렸다가 30초 뒤 다시 시도합니다." },
+      { "title": "모든 요청 추적", "body": "시간 워터폴이 있는 트레이스, API별 p95, Socket.IO 실시간 로그, 할당량이 거의 찼을 때의 알림." },
+      { "title": "사용량 기반 과금", "body": "고정, 종량, 단계 요금제, 쿠폰, VAT, VietQR 결제, PDF 청구서." }
+    ]
+  },
+  "pricing": {
+    "metaDescription": "월간 API 요금제와 요청 수로 비용을 계산하는 견적 도구 (VAT, 쿠폰 포함).",
+    "title": "요금",
+    "lead": "각 요금제에는 월 요금과 분당 요청 한도가 있으며, 포함량을 넘는 사용은 호출 수에 따라 과금됩니다. 표시 가격은 VAT 10% 별도이며, 아래 견적 도구는 VAT를 포함합니다.",
+    "plansHeading": "요금제",
+    "estimatorTitle": "비용 견적",
+    "couponHint": "코드 {code}를 입력해 할인이 적용되는 것을 확인해 보세요.",
+    "perMonth": "/ 월",
+    "maxRpm": "분당 최대 {n}건 요청",
+    "startWithPlan": "이 요금제로 시작",
+    "noPlans": "아직 공개된 요금제가 없습니다.",
+    "planTypes": { "FIXED": "고정", "METERED": "종량", "TIERED": "단계" }
+  },
+  "estimator": {
+    "planType": "요금제 유형",
+    "plans": {
+      "FIXED": { "name": "고정", "hint": "매달 같은 금액" },
+      "METERED": { "name": "종량", "hint": "요청 1,000건 무료, 이후 $0.005" },
+      "TIERED": { "name": "단계", "hint": "많이 쓸수록 단가가 낮아짐" }
+    },
+    "basePrice": "월 요금제 가격 (USD)",
+    "requests": "월 예상 요청 수",
+    "coupon": "쿠폰 코드 (선택)",
+    "calculating": "계산 중…",
+    "calculate": "비용 계산",
+    "resultLabel": "견적 결과",
+    "intro": "요금제 유형과 요청 수를 고른 뒤 \"비용 계산\"을 누르세요. 견적은 API의 결제 엔진이 계산하며 VAT 10%와 쿠폰을 포함합니다.",
+    "totalPerMonth": "월 합계",
+    "base": "요금제 요금",
+    "overage": "초과 요금",
+    "subtotal": "소계",
+    "discount": "할인",
+    "discountWithCode": "할인 ({code})",
+    "vat": "VAT 10%",
+    "couponNotApplied": "코드 \"{code}\"는 사용할 수 없습니다(없음, 만료 또는 사용 횟수 소진). 할인이 적용되지 않았습니다.",
+    "tiers": "구간별 상세",
+    "thTier": "구간",
+    "thRequests": "요청",
+    "thUnit": "단가",
+    "thAmount": "금액",
+    "failed": "견적을 계산할 수 없습니다. 다시 시도해 주세요."
+  },
+  "validation": {
+    "planType": "요금제 유형을 선택하세요",
+    "priceNumber": "요금제 가격을 숫자로 입력하세요",
+    "priceMin": "요금제 가격은 음수일 수 없습니다",
+    "priceMax": "요금제 가격은 최대 100,000 USD입니다",
+    "requestsNumber": "요청 수를 숫자로 입력하세요",
+    "requestsInt": "요청 수는 정수여야 합니다",
+    "requestsMin": "요청 수는 음수일 수 없습니다",
+    "requestsMax": "월 최대 10억 건까지입니다",
+    "couponMax": "쿠폰 코드는 최대 32자입니다",
+    "couponChars": "쿠폰 코드에는 영문자, 숫자, -, _만 쓸 수 있습니다"
+  },
+  "status": {
+    "title": "시스템 상태",
+    "metaDescription": "API 게이트웨이와 의존 서비스의 현재 상태.",
+    "lead": "데이터베이스, Redis, MongoDB, 게이트웨이를 실제로 확인합니다. 페이지는 최대 {seconds}초마다 다시 생성됩니다.",
+    "overall": {
+      "ALL_SYSTEMS_OPERATIONAL": "모든 서비스가 정상 작동 중입니다",
+      "DEGRADED_PERFORMANCE": "일부 서비스 성능이 저하되었습니다",
+      "MAJOR_OUTAGE": "대규모 장애가 발생했습니다"
+    },
+    "component": { "OPERATIONAL": "정상", "DEGRADED": "저하", "DOWN": "중단" },
+    "uptime": "가동 시간",
+    "avgLatency": "평균 확인 시간",
+    "operational": "정상 서비스",
+    "updatedAt": "업데이트: {time} (베트남 시간)"
+  },
+  "duration": {
+    "daysHours": "{d}일 {h}시간",
+    "hoursMinutes": "{h}시간 {m}분",
+    "minutes": "{m}분"
+  },
+  "docs": {
+    "label": "문서",
+    "title": "개발자 문서",
+    "metaDescription": "API 게이트웨이 연동 방법: 인증, 요청 한도, 캐시, PII 마스킹, 오류 코드.",
+    "intro": "아래 페이지는 게이트웨이를 통해 API를 호출하는 방법을 설명합니다. 관리 API(API, 키, 정책 생성)는 OpenAPI 형식으로 다음 위치에 있습니다:",
+    "introLink": "백엔드의 /docs",
+    "overview": "개요",
+    "prevNext": "이전 및 다음 페이지"
+  },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "body": "링크가 바뀌었거나 존재하지 않는 페이지입니다.",
+    "home": "홈으로",
+    "docs": "문서 보기"
+  },
+  "errors": {
+    "unreachable": "API에 연결할 수 없습니다. 몇 분 후 다시 시도해 주세요.",
+    "productsFailed": "요금제 목록을 가져오는 중 API가 오류를 반환했습니다.",
+    "statusFailed": "시스템 상태를 가져오는 중 API가 오류를 반환했습니다."
+  }
+}

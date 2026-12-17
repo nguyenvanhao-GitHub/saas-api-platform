@@ -1,6 +1,8 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { getDictionary } from '@/i18n/get-dictionary';
+import { DEFAULT_LOCALE, hasLocale } from '@/i18n/locales';
 import { api, problemMessage } from '@/lib/api/client';
 import { quoteFormSchema, type QuoteFormState } from './quote-form';
 
@@ -8,11 +10,16 @@ import { quoteFormSchema, type QuoteFormState } from './quote-form';
  * Server Action behind the price estimator. Runs on the portal's server, so
  * the browser never calls the API cross-origin. The quote endpoint is public,
  * so there is no session to check; input is validated here before it leaves.
+ * The form carries the page language, used for messages and Accept-Language.
  */
 export async function estimateQuote(
   _previous: QuoteFormState,
   formData: FormData,
 ): Promise<QuoteFormState> {
+  const requested = formData.get('lang');
+  const lang = typeof requested === 'string' && hasLocale(requested) ? requested : DEFAULT_LOCALE;
+  const t = await getDictionary(lang);
+
   const raw = {
     planType: formData.get('planType'),
     basePriceUsd: formData.get('basePriceUsd'),
@@ -23,7 +30,7 @@ export async function estimateQuote(
     Object.entries(raw).map(([key, value]) => [key, typeof value === 'string' ? value : '']),
   ) as QuoteFormState['values'];
 
-  const parsed = quoteFormSchema.safeParse(raw);
+  const parsed = quoteFormSchema(t.validation).safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
@@ -37,22 +44,14 @@ export async function estimateQuote(
     const { data, error } = await api.POST('/api/v1/billing/quote', {
       body: parsed.data,
       // Rate limits apply per client, not to the portal server as a whole.
-      headers: await forwardedFor(),
+      headers: { ...(await forwardedFor()), 'Accept-Language': lang },
     });
     if (!data) {
-      return {
-        status: 'error',
-        values,
-        message: problemMessage(error, 'Không tính được báo giá, vui lòng thử lại.'),
-      };
+      return { status: 'error', values, message: problemMessage(error, t.estimator.failed) };
     }
     return { status: 'success', values, quote: data.data };
   } catch {
-    return {
-      status: 'error',
-      values,
-      message: 'Không kết nối được tới API. Vui lòng thử lại sau ít phút.',
-    };
+    return { status: 'error', values, message: t.errors.unreachable };
   }
 }
 

@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import ko from '@/i18n/dictionaries/ko.json';
+import vi from '@/i18n/dictionaries/vi.json';
 import { StatusBoard } from './status-board';
+
+const viTexts = { ...vi.status, duration: vi.duration };
 
 const base = {
   uptimeSeconds: 90_061,
@@ -22,6 +26,8 @@ describe('StatusBoard', () => {
             { name: 'Redis', category: 'CACHE', status: 'OPERATIONAL', latencyMs: 1 },
           ],
         }}
+        lang="vi"
+        t={viTexts}
       />,
     );
     expect(screen.getByRole('status').textContent).toBe('Mọi dịch vụ hoạt động bình thường');
@@ -42,10 +48,31 @@ describe('StatusBoard', () => {
             { name: 'MongoDB', category: 'TELEMETRY', status: 'DEGRADED', latencyMs: 0 },
           ],
         }}
+        lang="vi"
+        t={viTexts}
       />,
     );
     expect(screen.getByRole('status').textContent).toBe('Một số dịch vụ đang suy giảm');
     expect(screen.getByText('1 / 2')).toBeTruthy();
     expect(screen.getByText('Suy giảm')).toBeTruthy();
+  });
+
+  it('renders labels, durations and the time in the chosen language', () => {
+    render(
+      <StatusBoard
+        status={{
+          ...base,
+          overallStatus: 'MAJOR_OUTAGE',
+          services: [{ name: 'Redis', category: 'CACHE', status: 'DOWN', latencyMs: 0 }],
+          servicesCount: 1,
+        }}
+        lang="ko"
+        t={{ ...ko.status, duration: ko.duration }}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe(ko.status.overall.MAJOR_OUTAGE);
+    expect(screen.getByText(ko.status.component.DOWN)).toBeTruthy();
+    expect(screen.getByText('1일 1시간')).toBeTruthy();
+    expect(screen.getByText(/오후 3:00:00/)).toBeTruthy();
   });
 });

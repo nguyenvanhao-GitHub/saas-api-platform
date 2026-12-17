@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { quoteFormSchema } from './quote-form';
+import en from '@/i18n/dictionaries/en.json';
+import vi from '@/i18n/dictionaries/vi.json';
+import { quoteFormSchema as schemaFor } from './quote-form';
+
+const quoteFormSchema = schemaFor(vi.validation);
 
 describe('quoteFormSchema', () => {
   it('turns form strings into the API request body', () => {
@@ -39,5 +43,15 @@ describe('quoteFormSchema', () => {
     expect(fields).toEqual(
       expect.arrayContaining(['planType', 'basePriceUsd', 'requestsUsed', 'couponCode']),
     );
+  });
+
+  it('words its messages in the language it is given', () => {
+    const result = schemaFor(en.validation).safeParse({
+      planType: 'FIXED',
+      basePriceUsd: '-1',
+      requestsUsed: '0',
+      couponCode: '',
+    });
+    expect(result.error?.issues[0].message).toBe(en.validation.priceMin);
   });
 });

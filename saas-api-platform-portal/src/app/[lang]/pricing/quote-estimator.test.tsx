@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import ja from '@/i18n/dictionaries/ja.json';
+import viTexts from '@/i18n/dictionaries/vi.json';
 import type { QuoteFormState } from './quote-form';
 import { QuoteEstimator } from './quote-estimator';
 
@@ -31,7 +33,7 @@ describe('QuoteEstimator', () => {
         quote,
       }),
     );
-    render(<QuoteEstimator action={action} />);
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
 
     await userEvent.type(screen.getByLabelText('Mã giảm giá (không bắt buộc)'), 'welcome50');
     await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
@@ -52,7 +54,7 @@ describe('QuoteEstimator', () => {
       values: { ...values, couponCode: 'nope' },
       quote: { ...quote, discountUsd: 0, appliedCouponCode: null },
     });
-    render(<QuoteEstimator action={action} />);
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
     await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
 
     expect(await screen.findByText(/Mã "NOPE" không dùng được/)).toBeTruthy();
@@ -64,7 +66,7 @@ describe('QuoteEstimator', () => {
       values: { ...values, requestsUsed: '-5' },
       fieldErrors: { requestsUsed: 'Số request không được âm' },
     });
-    render(<QuoteEstimator action={action} />);
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
     await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
 
     const input = screen.getByLabelText('Số request dự kiến mỗi tháng');
@@ -78,9 +80,28 @@ describe('QuoteEstimator', () => {
       values,
       message: 'Không kết nối được tới API. Vui lòng thử lại sau ít phút.',
     });
-    render(<QuoteEstimator action={action} />);
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
     await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('Không kết nối được');
+  });
+
+  it('speaks the page language and sends it with the form', async () => {
+    const action = vi.fn(
+      async (_state: QuoteFormState, form: FormData): Promise<QuoteFormState> => ({
+        status: 'success',
+        values: { ...values, couponCode: String(form.get('couponCode')) },
+        quote,
+      }),
+    );
+    render(<QuoteEstimator action={action} lang="ja" t={ja.estimator} />);
+
+    await userEvent.type(screen.getByLabelText('クーポンコード（任意）'), 'welcome50');
+    await userEvent.click(screen.getByRole('button', { name: '費用を計算' }));
+
+    expect(await screen.findByText('割引 (WELCOME50)')).toBeTruthy();
+    // Request counts use the reader's number format.
+    expect(screen.getByText('9,000')).toBeTruthy();
+    expect(action.mock.calls[0][1].get('lang')).toBe('ja');
   });
 });

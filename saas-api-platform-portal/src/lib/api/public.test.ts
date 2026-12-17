@@ -31,15 +31,22 @@ describe('public data layer', () => {
       timestamp: '',
       data: [{ id: '1', name: 'Growth' }],
     });
-    const result = await getProducts();
+    const result = await getProducts('vi');
     expect(result).toEqual({ ok: true, data: [{ id: '1', name: 'Growth' }] });
     expect(cacheLife).toHaveBeenCalledWith('hours');
   });
 
+  it('asks the API in the language of the page', async () => {
+    respond(200, { code: 1000, message: 'Success', timestamp: '', data: [] });
+    await getProducts('ja');
+    const [request] = vi.mocked(fetch).mock.calls[0];
+    expect(new Request(request).headers.get('accept-language')).toBe('ja');
+  });
+
   it('keeps failures out of the prerender with the shortest lifetime', async () => {
     respond(500, { status: 500, detail: 'boom' });
-    const result = await getProducts();
-    expect(result.ok).toBe(false);
+    const result = await getProducts('vi');
+    expect(result).toEqual({ ok: false, error: 'failed' });
     expect(cacheLife).toHaveBeenCalledWith('seconds');
   });
 
@@ -49,10 +56,8 @@ describe('public data layer', () => {
       vi.fn(async () => Promise.reject(new TypeError('fetch failed'))),
     );
     const result = await getPublicStatus();
-    expect(result).toEqual({
-      ok: false,
-      error: 'Không kết nối được tới API. Vui lòng thử lại sau ít phút.',
-    });
+    // A code, not a sentence: each page words it in its own language.
+    expect(result).toEqual({ ok: false, error: 'unreachable' });
     expect(cacheLife).toHaveBeenCalledWith('seconds');
   });
 
