@@ -101,6 +101,13 @@ repository settings:
 Use a key made for this purpose only (`ssh-keygen -t ed25519 -f deploy_key`), not your
 personal one.
 
+Migrations that rewrite data run on the next start of the backend. Take a backup first
+(see below) when an update brings one, such as
+`20261217000000_billing_belongs_to_organization`, which moves plans, invoices, payments,
+webhooks and alert rules from users to their organization
+([ADR 0006](adr/0006-billing-belongs-to-the-organization.md)). It cannot be undone except
+by restoring that backup.
+
 ## Backups
 
 PostgreSQL holds everything that matters (accounts, organizations, keys, invoices).
