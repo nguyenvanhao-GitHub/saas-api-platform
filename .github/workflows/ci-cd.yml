@@ -133,6 +133,20 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  deploy-config:
+    name: Deploy config (production compose file and Caddyfile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker-compose.prod.yml resolves with the example environment
+        run: docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod.example config --quiet
+      - name: Caddyfile is valid
+        run: |
+          docker run --rm \
+            -e APP_DOMAIN=app.example.com -e SITE_DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
   e2e:
     name: E2E (Playwright against the full Docker Compose stack)
     needs: [backend, frontend, portal]
@@ -187,19 +201,23 @@ jobs:
         run: docker compose down -v
 
   deploy:
-    name: Deploy to EC2
-    needs: [backend, frontend, portal, sample-upstream]
+    name: Deploy to the VPS
+    needs: [backend, frontend, portal, sample-upstream, deploy-config, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    concurrency: deploy-production
     steps:
-      - name: SSH and deploy with Docker Compose
+      - name: SSH and deploy with Docker Compose (see docs/deploy-vps.md)
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
           script: |
+            set -e
             cd ~/saas-api-platform
-            git pull origin main
-            docker compose up -d --build
-            docker compose exec -T backend npx prisma migrate deploy
+            git fetch --depth 1 origin main
+            git reset --hard origin/main
+            # Migrations run when the backend container starts.
+            docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build --remove-orphans
+            docker image prune -f
