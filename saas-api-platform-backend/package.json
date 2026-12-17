@@ -105,7 +105,10 @@
     "testEnvironment": "node",
     "coverageThreshold": {
       "global": {
-        "lines": 18
+        "lines": 65,
+        "statements": 63,
+        "branches": 58,
+        "functions": 53
       }
     }
   }
