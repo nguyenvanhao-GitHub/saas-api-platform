@@ -88,6 +88,8 @@ jobs:
           cache-dependency-path: saas-api-platform-frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: Unit tests (Jest)
+        run: npm test -- --ci
       - run: npm run build:prod
 
   portal:
