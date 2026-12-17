@@ -101,6 +101,8 @@ model ApiProduct {
 
 model Subscription {
   id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  /// Member who subscribed; the subscription belongs to the organization.
   userId            String   @map("user_id") @db.Uuid
   productId         String   @map("product_id") @db.Uuid
   status            String   @default("ACTIVE") @db.VarChar(32)
@@ -111,51 +113,57 @@ model Subscription {
   updatedBy         String?  @map("updated_by") @db.VarChar(64)
   isDeleted         Boolean  @default(false) @map("is_deleted")
 
-  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product ApiProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product      ApiProduct   @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, productId], map: "uq_user_product")
-  @@index([userId, status], map: "idx_subscriptions_user_status")
+  @@unique([organizationId, productId], map: "uq_org_product")
+  @@index([organizationId, status], map: "idx_subscriptions_org_status")
   @@map("subscriptions")
 }
 
 model Invoice {
-  id            String   @id @default(uuid()) @db.Uuid
-  invoiceNumber String   @unique @map("invoice_number") @db.VarChar(64)
-  userId        String   @map("user_id") @db.Uuid
-  amount        Decimal  @db.Decimal(12, 2)
-  s3PdfUrl      String?  @map("s3_pdf_url") @db.VarChar(255)
-  status        String   @default("PENDING") @db.VarChar(32)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy     String?  @map("created_by") @db.VarChar(64)
-  updatedBy     String?  @map("updated_by") @db.VarChar(64)
-  isDeleted     Boolean  @default(false) @map("is_deleted")
+  id             String   @id @default(uuid()) @db.Uuid
+  invoiceNumber  String   @unique @map("invoice_number") @db.VarChar(64)
+  organizationId String   @map("organization_id") @db.Uuid
+  /// Member who issued the invoice and receives payment notices.
+  userId         String   @map("user_id") @db.Uuid
+  amount         Decimal  @db.Decimal(12, 2)
+  s3PdfUrl       String?  @map("s3_pdf_url") @db.VarChar(255)
+  status         String   @default("PENDING") @db.VarChar(32)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.VarChar(64)
+  updatedBy      String?  @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean  @default(false) @map("is_deleted")
 
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions PaymentTransaction[]
 
-  @@index([userId, createdAt(sort: Desc)], map: "idx_invoices_user_created")
+  @@index([organizationId, createdAt(sort: Desc)], map: "idx_invoices_org_created")
   @@map("invoices")
 }
 
 model WebhookEndpoint {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  targetUrl String   @map("target_url") @db.VarChar(255)
-  secretKey String   @map("secret_key") @db.VarChar(64)
-  events    String   @default("invoice.paid,subscription.created") @db.VarChar(255)
-  status    String   @default("ACTIVE") @db.VarChar(32)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy String?  @map("created_by") @db.VarChar(64)
-  updatedBy String?  @map("updated_by") @db.VarChar(64)
-  isDeleted Boolean  @default(false) @map("is_deleted")
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  targetUrl      String   @map("target_url") @db.VarChar(255)
+  secretKey      String   @map("secret_key") @db.VarChar(64)
+  events         String   @default("invoice.paid,subscription.created") @db.VarChar(255)
+  status         String   @default("ACTIVE") @db.VarChar(32)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.VarChar(64)
+  updatedBy      String?  @map("updated_by") @db.VarChar(64)
+  isDeleted      Boolean  @default(false) @map("is_deleted")
 
-  user User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  logs WebhookDeliveryLog[]
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs         WebhookDeliveryLog[]
 
-  @@index([userId, status], map: "idx_webhooks_user")
+  @@index([organizationId, status], map: "idx_webhooks_org")
   @@map("webhook_endpoints")
 }
 
@@ -185,6 +193,7 @@ model WebhookDeliveryLog {
 
 model PaymentTransaction {
   id                     String   @id @default(uuid()) @db.Uuid
+  organizationId         String   @map("organization_id") @db.Uuid
   userId                 String   @map("user_id") @db.Uuid
   invoiceId              String?  @map("invoice_id") @db.Uuid
   paymentMethod          String   @default("CREDIT_CARD") @map("payment_method") @db.VarChar(32)
@@ -199,10 +208,11 @@ model PaymentTransaction {
   updatedBy              String?  @map("updated_by") @db.VarChar(64)
   isDeleted              Boolean  @default(false) @map("is_deleted")
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
-  @@index([userId, invoiceId], map: "idx_payments_user_inv")
+  @@index([organizationId, invoiceId], map: "idx_payments_org_inv")
   @@map("payment_transactions")
 }
 
@@ -299,6 +309,7 @@ model ApiKey {
 
 model UsageAlert {
   id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
   userId              String    @map("user_id") @db.Uuid
   thresholdPercentage Int       @default(80) @map("threshold_percentage")
   channel             String    @default("IN_APP") @db.VarChar(30)
@@ -311,9 +322,10 @@ model UsageAlert {
   updatedBy           String?   @map("updated_by") @db.VarChar(64)
   isDeleted           Boolean   @default(false) @map("is_deleted")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId], map: "idx_usage_alerts_user_id")
+  @@index([organizationId], map: "idx_usage_alerts_org_id")
   @@map("usage_alerts")
 }
 
@@ -328,12 +340,17 @@ model Organization {
   updatedBy String?  @map("updated_by") @db.VarChar(64)
   isDeleted Boolean  @default(false) @map("is_deleted")
 
-  owner            User             @relation(fields: [ownerId], references: [id])
+  owner            User                 @relation(fields: [ownerId], references: [id])
   members          TeamMember[]
   upstreamApis     UpstreamApi[]
   apiKeys          ApiKey[]
   firewallRules    IpFirewallRule[]
   endpointPolicies EndpointPolicy[]
+  subscriptions    Subscription[]
+  invoices         Invoice[]
+  payments         PaymentTransaction[]
+  webhookEndpoints WebhookEndpoint[]
+  usageAlerts      UsageAlert[]
 
   @@map("organizations")
 }

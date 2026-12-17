@@ -11,10 +11,16 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser } from '../../../../shared/auth/auth-user';
-import { CurrentUser } from '../../../../shared/auth/decorators';
+import { CurrentUser, RequirePermission } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { WebhooksService } from '../../application/webhooks.service';
 import { CreateWebhookDto } from './dto/webhook.dto';
+import {
+  WebhookDeliveryLogResponse,
+  WebhookEndpointResponse,
+  WebhookWithSecretResponse,
+} from './dto/webhook.responses';
 
 @ApiTags('Webhooks')
 @ApiBearerAuth()
@@ -23,30 +29,52 @@ export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
   @Get('me')
+  @RequirePermission('webhook:read')
+  @ApiOperation({ summary: 'Webhook endpoints of the active organization' })
+  @ApiOkEnvelope(WebhookEndpointResponse, { isArray: true })
   async list(@CurrentUser() user: AuthUser) {
     return ok(await this.webhooks.list(user));
   }
 
   @Post()
-  @ApiOperation({ summary: 'Register an endpoint. Internal / private addresses are rejected.' })
+  @RequirePermission('webhook:write')
+  @ApiOperation({
+    summary: 'Register an endpoint. Internal / private addresses are rejected.',
+    description: 'The response carries the signing secret; it is not shown again.',
+  })
+  @ApiOkEnvelope(WebhookWithSecretResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateWebhookDto) {
     return ok(await this.webhooks.create(user, dto), 'Đăng ký webhook thành công');
   }
 
+  @Post(':id/rotate-secret')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('webhook:write')
+  @ApiOperation({ summary: 'Replace the signing secret; the new one is shown once' })
+  @ApiOkEnvelope(WebhookWithSecretResponse)
+  async rotateSecret(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.webhooks.rotateSecret(user, id), 'Đã đổi secret ký webhook');
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('webhook:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.webhooks.remove(user, id);
   }
 
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
+  @RequirePermission('webhook:write')
   @ApiOperation({ summary: 'Send a real HMAC-signed ping and return the delivery result' })
+  @ApiOkEnvelope(WebhookDeliveryLogResponse)
   async test(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.webhooks.sendTest(user, id), 'Đã gửi sự kiện kiểm thử');
   }
 
   @Get(':id/logs')
+  @RequirePermission('webhook:read')
+  @ApiOkEnvelope(WebhookDeliveryLogResponse, { isArray: true })
   async logs(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.webhooks.logs(user, id));
   }

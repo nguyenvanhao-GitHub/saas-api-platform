@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './config/env.validation';
@@ -25,6 +26,7 @@ import { SharedModule } from './shared/shared.module';
         skipIf: () => config.get('THROTTLE_ENABLED') === 'false',
       }),
     }),
+    ScheduleModule.forRoot(),
     SharedModule,
     IdentityModule,
     GatewayModule,

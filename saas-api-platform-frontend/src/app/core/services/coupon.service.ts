@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Coupon } from '../models';
+import { ApiResponse, Coupon, CreateCouponDto } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class CouponService {
   private readonly apiUrl = `${environment.apiBaseUrl}/coupons`;
@@ -20,7 +20,7 @@ export class CouponService {
     return this.http.post<ApiResponse<Coupon>>(`${this.apiUrl}/validate`, { code, originalPrice });
   }
 
-  createCoupon(data: Partial<Coupon>): Observable<ApiResponse<Coupon>> {
+  createCoupon(data: CreateCouponDto): Observable<ApiResponse<Coupon>> {
     return this.http.post<ApiResponse<Coupon>>(this.apiUrl, data);
   }
 

@@ -12,6 +12,17 @@ html, body {
   background-color: #020617;
 }
 
+/*
+ * Angular inserts a routed component right after its <router-outlet>, as a
+ * custom element that is display: inline by default. An inline host wrapping
+ * block content is split by the browser into anonymous boxes, which breaks
+ * hit testing (document.elementsFromPoint reports the host above its own
+ * buttons) and margin collapsing. Routed pages are blocks.
+ */
+router-outlet + * {
+  display: block;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

@@ -54,6 +54,7 @@ export function createApp() {
 
   // Request log middleware: one line per request, written when it finishes.
   app.use((req, res, next) => {
+    if (process.env.NODE_ENV === 'test') return next();
     const started = process.hrtime.bigint();
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - started) / 1e6;
@@ -125,8 +126,15 @@ export function createApp() {
   });
 
   // Error-handling middleware: Express recognises it by its four arguments.
-  app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
-    const status = error instanceof HttpError ? error.status : 500;
+  // Errors from express.json() (malformed JSON, body too large) carry their
+  // own 4xx status and must not turn into a 500.
+  app.use((error: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      error instanceof HttpError
+        ? error.status
+        : error.status && error.status >= 400 && error.status < 500
+          ? error.status
+          : 500;
     res.status(status).json({ error: status === 500 ? 'Internal error' : error.message });
   });
 

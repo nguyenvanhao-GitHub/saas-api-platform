@@ -117,6 +117,9 @@ export class ProxyService {
     }
     trace.organizationId = route.organizationId;
     trace.upstreamApiId = route.api.id;
+    // Known early so a request rejected by the firewall, the key check or the
+    // rate limit is still traced with the path it asked for. Step 5 validates it.
+    trace.path = safePath(input.rawPath);
 
     // 2. Firewall (platform rules + the organization's own) ---------------
     const verdict = CidrMatcherRules.evaluate(
@@ -345,6 +348,14 @@ export class ProxyService {
       'UPSTREAM_UNAVAILABLE',
       'Không kết nối được tới upstream',
     );
+  }
+}
+
+function safePath(rawPath: string): string | undefined {
+  try {
+    return normalizeProxyPath(rawPath);
+  } catch {
+    return undefined;
   }
 }
 

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { quoteFormSchema } from './quote-form';
+
+describe('quoteFormSchema', () => {
+  it('turns form strings into the API request body', () => {
+    const parsed = quoteFormSchema.parse({
+      planType: 'TIERED',
+      basePriceUsd: '49',
+      requestsUsed: '15000',
+      couponCode: ' welcome50 ',
+    });
+    expect(parsed).toEqual({
+      planType: 'TIERED',
+      basePriceUsd: 49,
+      requestsUsed: 15000,
+      couponCode: 'welcome50',
+    });
+  });
+
+  it('drops an empty coupon instead of sending ""', () => {
+    const parsed = quoteFormSchema.parse({
+      planType: 'FIXED',
+      basePriceUsd: '0',
+      requestsUsed: '0',
+      couponCode: '',
+    });
+    expect(parsed.couponCode).toBeUndefined();
+  });
+
+  it('rejects what the API would reject, with a message per field', () => {
+    const result = quoteFormSchema.safeParse({
+      planType: 'FREE',
+      basePriceUsd: '-1',
+      requestsUsed: '1.5',
+      couponCode: 'bad code!',
+    });
+    expect(result.success).toBe(false);
+    const fields = result.error?.issues.map((issue) => issue.path[0]);
+    expect(fields).toEqual(
+      expect.arrayContaining(['planType', 'basePriceUsd', 'requestsUsed', 'couponCode']),
+    );
+  });
+});

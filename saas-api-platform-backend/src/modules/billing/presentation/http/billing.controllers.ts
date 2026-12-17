@@ -19,8 +19,9 @@ import { Throttle } from '@nestjs/throttler';
 import { UserRole } from '@prisma/client';
 import { Response } from 'express';
 import { AuthUser } from '../../../../shared/auth/auth-user';
-import { CurrentUser, Public, Roles } from '../../../../shared/auth/decorators';
+import { CurrentUser, Public, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { CatalogService } from '../../application/catalog.service';
@@ -33,6 +34,13 @@ import {
   ValidateCouponDto,
   VietQrCallbackDto,
 } from './dto/billing.dto';
+import {
+  InvoiceResponse,
+  ProductResponse,
+  QuoteResponse,
+  SubscriptionResponse,
+  VietQrResponse,
+} from './dto/billing.responses';
 import { PaymentSignatureGuard } from './guards/payment-signature.guard';
 
 @ApiTags('Billing Engine')
@@ -47,6 +55,7 @@ export class BillingEngineController {
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Price quote for FIXED / METERED / TIERED plans, with coupon and VAT' })
+  @ApiOkEnvelope(QuoteResponse)
   async quote(@Body() dto: CalculateQuoteDto) {
     return ok(await this.catalog.quote(dto), this.i18n.t('billing.calculated'));
   }
@@ -59,12 +68,15 @@ export class ProductsController {
 
   @Public()
   @Get()
+  @ApiOperation({ summary: 'Public catalogue of API plans' })
+  @ApiOkEnvelope(ProductResponse, { isArray: true })
   async list() {
     return ok(await this.catalog.listProducts());
   }
 
   @Public()
   @Get(':id')
+  @ApiOkEnvelope(ProductResponse)
   async get(@Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.catalog.getProduct(id));
   }
@@ -99,6 +111,9 @@ export class SubscriptionsController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('me')
+  @RequirePermission('billing:read')
+  @ApiOperation({ summary: 'Plans of the active organization' })
+  @ApiOkEnvelope(SubscriptionResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.catalog.mySubscriptions(user));
   }
@@ -110,6 +125,8 @@ export class SubscriptionsController {
   }
 
   @Post(':productId')
+  @RequirePermission('billing:manage')
+  @ApiOkEnvelope(SubscriptionResponse, { status: 201 })
   async subscribe(
     @CurrentUser() user: AuthUser,
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -119,6 +136,7 @@ export class SubscriptionsController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
+  @RequirePermission('billing:manage')
   async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.catalog.cancelSubscription(user, id);
     return ok(null, 'Đã hủy gói đăng ký');
@@ -165,12 +183,17 @@ export class InvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
 
   @Post('generate')
-  @ApiOperation({ summary: 'Issue an invoice from active subscriptions and metered usage' })
+  @RequirePermission('billing:manage')
+  @ApiOperation({ summary: "Invoice the organization's plans and this month's gateway usage" })
+  @ApiOkEnvelope(InvoiceResponse, { status: 201 })
   async generate(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.generateFromUsage(user), 'Đã phát hành hóa đơn');
   }
 
   @Get('me')
+  @RequirePermission('billing:read')
+  @ApiOperation({ summary: 'Invoices of the active organization' })
+  @ApiOkEnvelope(InvoiceResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.mine(user));
   }
@@ -182,6 +205,7 @@ export class InvoicesController {
   }
 
   @Get('export/csv')
+  @RequirePermission('billing:read')
   async exportCsv(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
     res.set({
       'Content-Type': 'text/csv; charset=UTF-8',
@@ -191,6 +215,7 @@ export class InvoicesController {
   }
 
   @Get(':id/pdf')
+  @RequirePermission('billing:read')
   async pdf(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -212,6 +237,8 @@ export class PaymentsController {
 
   @Get('vietqr/:invoiceId')
   @ApiBearerAuth()
+  @RequirePermission('billing:read')
+  @ApiOkEnvelope(VietQrResponse)
   async vietQr(
     @CurrentUser() user: AuthUser,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
@@ -232,6 +259,7 @@ export class PaymentsController {
   @Post('sandbox/vietqr/:invoiceId/simulate')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
+  @RequirePermission('billing:manage')
   @ApiOperation({ summary: 'Sandbox only: simulate the customer completing the transfer' })
   async simulate(
     @CurrentUser() user: AuthUser,

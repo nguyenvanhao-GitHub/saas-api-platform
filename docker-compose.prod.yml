@@ -1,0 +1,141 @@
+# Production-like deployment on a single VPS, behind Caddy with automatic HTTPS.
+#
+#   cp deploy/.env.prod.example deploy/.env.prod   # then fill it in
+#   docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+#
+# Only Caddy publishes ports (80, 443). Databases are reachable from the
+# containers alone. See docs/deploy-vps.md.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: saas_api_platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env.prod}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d saas_api_platform']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    command: ['--wiredTigerCacheSizeGB', '0.25']
+    volumes:
+      - mongo_data:/data/db
+    logging: *logging
+
+  backend:
+    build: ./saas-api-platform-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      CORS_ORIGIN: https://${APP_DOMAIN:?set APP_DOMAIN}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/saas_api_platform?schema=public
+      MONGODB_URI: mongodb://mongo:27017/saas_api_telemetry
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ACCESS_TTL_SECONDS: 900
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
+      PAYMENTS_SANDBOX: ${PAYMENTS_SANDBOX:-true}
+      # Caddy is the single proxy hop in front of the API.
+      TRUST_PROXY_HOPS: 1
+      # The demo upstream lives on the internal Docker network.
+      OUTBOUND_ALLOW_PRIVATE_HOSTS: sample-upstream
+      SAMPLE_UPSTREAM_URL: http://sample-upstream:4000
+      # Read by `npm run prisma:seed:prod` only.
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_DEV_PASSWORD: ${SEED_DEV_PASSWORD:-}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      sample-upstream:
+        condition: service_started
+    logging: *logging
+
+  sample-upstream:
+    build: ./services/sample-upstream
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    build:
+      context: ./saas-api-platform-frontend
+      args:
+        PORTAL_URL: https://${SITE_DOMAIN:?set SITE_DOMAIN}
+    restart: unless-stopped
+    logging: *logging
+
+  portal:
+    build:
+      context: ./saas-api-platform-portal
+      args:
+        NEXT_PUBLIC_CONSOLE_URL: https://${APP_DOMAIN}
+        NEXT_PUBLIC_GATEWAY_ORIGIN: https://${APP_DOMAIN}
+        NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN}
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://backend:3000/api/v1
+    depends_on:
+      - backend
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+      - portal
+    logging: *logging
+
+volumes:
+  pg_data:
+  redis_data:
+  mongo_data:
+  caddy_data:
+  caddy_config:

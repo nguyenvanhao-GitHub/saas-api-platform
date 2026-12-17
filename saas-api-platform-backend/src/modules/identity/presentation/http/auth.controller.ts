@@ -11,6 +11,8 @@ import { ok } from '../../../../shared/http/api-response';
 import { AuthService, IssuedSession } from '../../application/auth.service';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { SwitchOrganizationDto } from './dto/organization.dto';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
+import { AuthSessionResponse } from './dto/auth.responses';
 
 export const REFRESH_COOKIE = 'refresh_token';
 
@@ -40,6 +42,7 @@ export class AuthController {
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Create an account and a personal organization' })
+  @ApiOkEnvelope(AuthSessionResponse, { status: 201 })
   async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
     return ok(this.respond(res, await this.auth.register(dto)), 'Đăng ký tài khoản thành công');
   }
@@ -49,6 +52,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Log in; the refresh token is set as an httpOnly cookie' })
+  @ApiOkEnvelope(AuthSessionResponse)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     return ok(this.respond(res, await this.auth.login(dto)), 'Đăng nhập thành công');
   }
@@ -56,8 +60,19 @@ export class AuthController {
   @Public()
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rotate the refresh cookie and get a new access token' })
+  @ApiOperation({
+    summary: 'Rotate the refresh cookie and get a new access token',
+    description:
+      '204 when the request carries no refresh cookie (nobody is signed in), ' +
+      '401 when the cookie is invalid, expired or replayed.',
+  })
+  @ApiOkEnvelope(AuthSessionResponse)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // A first visit has no session to restore; that is not an error.
+    if (!this.cookie(req)) {
+      res.status(HttpStatus.NO_CONTENT);
+      return;
+    }
     try {
       return ok(this.respond(res, await this.auth.refresh(this.cookie(req))));
     } catch (error) {
@@ -70,6 +85,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Continue the session inside another organization' })
+  @ApiOkEnvelope(AuthSessionResponse)
   async switchOrganization(
     @CurrentUser() user: AuthUser,
     @Body() dto: SwitchOrganizationDto,
@@ -109,10 +125,12 @@ export class AuthController {
   }
 
   private respond(res: Response, session: IssuedSession) {
-    res.cookie(REFRESH_COOKIE, session.refreshToken, {
-      ...this.cookieOptions,
-      maxAge: this.auth.refreshCookieMaxAgeMs,
-    });
+    if (session.refreshToken) {
+      res.cookie(REFRESH_COOKIE, session.refreshToken, {
+        ...this.cookieOptions,
+        maxAge: this.auth.refreshCookieMaxAgeMs,
+      });
+    }
     return session.view;
   }
 }

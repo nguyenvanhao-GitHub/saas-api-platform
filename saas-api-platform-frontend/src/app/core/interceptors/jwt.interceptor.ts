@@ -15,8 +15,9 @@ function withToken(req: HttpRequest<unknown>, token: string | null): HttpRequest
 
 /**
  * Attaches the access token and, when the API answers 401, refreshes it once
- * through the httpOnly cookie and replays the request. Only if the refresh
- * itself fails is the user sent back to the login page.
+ * through the httpOnly cookie and replays the request. Only if the API refuses
+ * the refresh is the user sent back to the login page; a network error during
+ * the refresh fails the request but keeps the session.
  */
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   if (isExcluded(req.url)) return next(req);
@@ -30,6 +31,8 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
       return auth.refreshAccessToken().pipe(
+        // The refresh could not reach the API: keep the session, fail this request.
+        catchError(() => throwError(() => error)),
         switchMap((token) => {
           if (!token) {
             auth.clearSession();

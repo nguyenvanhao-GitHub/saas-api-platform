@@ -8,6 +8,10 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+# The console links to the public site; its address is known only at deploy time.
+ARG PORTAL_URL=http://localhost:3001
+RUN sed -i "s#portalUrl: '[^']*'#portalUrl: '${PORTAL_URL}'#" src/environments/environment.production.ts \
+  && grep -q "portalUrl: '${PORTAL_URL}'" src/environments/environment.production.ts
 RUN npm run build -- --configuration production
 
 # ==========================================
@@ -18,7 +22,8 @@ WORKDIR /usr/share/nginx/html
 
 RUN rm -rf ./*
 
-COPY --from=builder /app/dist/saas-api-platform-frontend ./
+# The application builder puts the site in browser/, not at the output root.
+COPY --from=builder /app/dist/saas-api-platform-frontend/browser ./
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

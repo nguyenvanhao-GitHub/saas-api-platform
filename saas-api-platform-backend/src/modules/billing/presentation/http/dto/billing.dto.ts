@@ -16,7 +16,7 @@ import {
 } from 'class-validator';
 import { PlanType } from '../../../domain/pricing.rules';
 
-const PLAN_TYPES: PlanType[] = ['FIXED', 'METERED', 'TIERED'];
+export const PLAN_TYPES: PlanType[] = ['FIXED', 'METERED', 'TIERED'];
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 

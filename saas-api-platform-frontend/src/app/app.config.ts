@@ -10,6 +10,7 @@ import { routes } from './app.routes';
 import { jwtInterceptor } from './core/interceptors/jwt.interceptor';
 import { correlationIdInterceptor } from './core/interceptors/correlation-id.interceptor';
 import { AuthService } from './core/services/auth.service';
+import { TranslationService } from './core/services/translation.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -24,6 +25,15 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => {
         const auth = inject(AuthService);
         return () => auth.restoreSession();
+      },
+    },
+    // Texts of the stored language are loaded before the first render.
+    {
+      provide: APP_INITIALIZER,
+      multi: true,
+      useFactory: () => {
+        const i18n = inject(TranslationService);
+        return () => i18n.init();
       },
     },
   ],

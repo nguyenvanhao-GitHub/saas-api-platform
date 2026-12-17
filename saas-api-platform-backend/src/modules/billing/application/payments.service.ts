@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -12,6 +13,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { VietQrRules } from '../domain/vietqr.rules';
 import { VietQrCallbackDto } from '../presentation/http/dto/billing.dto';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 
 export interface PaymentResult {
   transactionId: string;
@@ -32,6 +34,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    private readonly webhooks: WebhooksService,
     config: ConfigService,
   ) {
     this.usdVndRate = Number(config.get('USD_VND_RATE', 25450));
@@ -46,7 +49,7 @@ export class PaymentsService {
 
   async vietQrInfo(user: AuthUser, invoiceId: string) {
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id: invoiceId, userId: user.userId, isDeleted: false },
+      where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
     if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
 
@@ -81,9 +84,10 @@ export class PaymentsService {
   async simulateTransfer(user: AuthUser, invoiceId: string) {
     if (!this.sandbox) throw new ForbiddenException('Chế độ sandbox đang tắt');
     const invoice = await this.prisma.invoice.findFirst({
-      where: { id: invoiceId, userId: user.userId, isDeleted: false },
+      where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
     if (!invoice) throw new NotFoundException('Không tìm thấy hóa đơn');
+    if (invoice.status === 'PAID') throw new ConflictException('Hóa đơn đã được thanh toán');
     return this.settle({
       transactionReference: `SANDBOX-${randomUUID().slice(0, 12).toUpperCase()}`,
       amount: VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate),
@@ -116,34 +120,60 @@ export class PaymentsService {
     }
 
     try {
-      const tx = await this.prisma.$transaction(async (db) => {
+      const { tx, firstPayment } = await this.prisma.$transaction(async (db) => {
+        // Conditional update: of two different transfers for the same invoice,
+        // only one can move it to PAID, even when they arrive at the same time.
+        const marked = await db.invoice.updateMany({
+          where: { id: invoice.id, status: { not: 'PAID' } },
+          data: { status: 'PAID' },
+        });
+        const firstPayment = marked.count === 1;
         const created = await db.paymentTransaction.create({
           data: {
+            organizationId: invoice.organizationId,
             userId: invoice.userId,
             invoiceId: invoice.id,
             paymentMethod: 'VIETQR_BANK_TRANSFER',
             amount: dto.amount,
             currency: 'VND',
             transactionReference: dto.transactionReference,
-            status: 'SUCCESS',
+            // The money arrived either way; a second transfer must be refunded.
+            status: firstPayment ? 'SUCCESS' : 'DUPLICATE_PAYMENT',
             paymentGatewayResponse: JSON.stringify(dto),
           },
         });
-        await db.invoice.update({ where: { id: invoice.id }, data: { status: 'PAID' } });
         await db.notification.create({
-          data: {
-            userId: invoice.userId,
-            title: 'Thanh toán thành công',
-            content: `Hóa đơn ${invoice.invoiceNumber} đã được thanh toán qua VietQR.`,
-            type: 'BILLING',
-          },
+          data: firstPayment
+            ? {
+                userId: invoice.userId,
+                title: 'Thanh toán thành công',
+                content: `Hóa đơn ${invoice.invoiceNumber} đã được thanh toán qua VietQR.`,
+                type: 'BILLING',
+              }
+            : {
+                userId: invoice.userId,
+                title: 'Nhận thêm một khoản chuyển',
+                content:
+                  `Hóa đơn ${invoice.invoiceNumber} đã được thanh toán trước đó. Khoản ` +
+                  `${dto.amount} VND (mã ${dto.transactionReference}) sẽ được hoàn lại.`,
+                type: 'WARNING',
+              },
         });
-        return created;
+        return { tx: created, firstPayment };
       });
-      this.realtime.emitNotification(invoice.userId, {
-        event: 'invoice:paid',
-        invoiceId: invoice.id,
-      });
+      if (firstPayment) {
+        this.realtime.emitNotification(invoice.userId, {
+          event: 'invoice:paid',
+          invoiceId: invoice.id,
+        });
+        await this.webhooks.publish(invoice.organizationId, 'invoice.paid', {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          amountUsd: Number(invoice.amount),
+          paidVnd: dto.amount,
+          transactionReference: dto.transactionReference,
+        });
+      }
       return this.toResult(tx, false);
     } catch (error) {
       // Two webhook deliveries raced each other: the unique constraint on

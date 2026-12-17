@@ -12,7 +12,7 @@ export interface ToastItem {
 }
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ToastService {
   public toasts = signal<ToastItem[]>([]);
@@ -22,16 +22,16 @@ export class ToastService {
     const friendlyMessage = this.humanizeMessage(message);
     const friendlyTitle = title || this.getDefaultTitle(type);
 
-    const newToast: ToastItem = { 
-      id, 
-      type, 
-      title: friendlyTitle, 
-      message: friendlyMessage, 
+    const newToast: ToastItem = {
+      id,
+      type,
+      title: friendlyTitle,
+      message: friendlyMessage,
       duration,
-      createdAt: Date.now()
+      createdAt: Date.now(),
     };
-    
-    this.toasts.update(current => [...current, newToast]);
+
+    this.toasts.update((current) => [...current, newToast]);
 
     if (duration > 0) {
       setTimeout(() => {
@@ -57,7 +57,7 @@ export class ToastService {
   }
 
   remove(id: string): void {
-    this.toasts.update(current => current.filter(t => t.id !== id));
+    this.toasts.update((current) => current.filter((t) => t.id !== id));
   }
 
   clear(): void {
@@ -66,10 +66,14 @@ export class ToastService {
 
   private getDefaultTitle(type: ToastType): string {
     switch (type) {
-      case 'success': return 'Thành Công';
-      case 'error': return 'Thông Báo Lỗi';
-      case 'warning': return 'Lưu Ý';
-      case 'info': return 'Thông Tin Hệ Thống';
+      case 'success':
+        return 'Thành Công';
+      case 'error':
+        return 'Thông Báo Lỗi';
+      case 'warning':
+        return 'Lưu Ý';
+      case 'info':
+        return 'Thông Tin Hệ Thống';
     }
   }
 
@@ -86,7 +90,11 @@ export class ToastService {
     if (raw.includes('403') || raw.includes('Forbidden') || raw.includes('Access Denied')) {
       return 'Bạn không có quyền thực hiện thao tác này trên hệ thống.';
     }
-    if (raw.includes('429') || raw.includes('Too Many Requests') || raw.includes('Rate limit exceeded')) {
+    if (
+      raw.includes('429') ||
+      raw.includes('Too Many Requests') ||
+      raw.includes('Rate limit exceeded')
+    ) {
       return 'Tần suất gửi yêu cầu quá nhanh đã vượt quá hạn mức Rate Limit. Vui lòng thử lại sau giây lát.';
     }
     return raw;

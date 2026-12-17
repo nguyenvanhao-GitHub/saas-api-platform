@@ -6,6 +6,6 @@ import { WebhooksController } from './presentation/http/webhooks.controller';
 @Module({
   controllers: [WebhooksController],
   providers: [WebhooksService, WebhookDispatcher],
-  exports: [WebhookDispatcher],
+  exports: [WebhookDispatcher, WebhooksService],
 })
 export class WebhooksModule {}
