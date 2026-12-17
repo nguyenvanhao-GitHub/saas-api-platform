@@ -58,4 +58,16 @@ describe('TicketSlaRules (Domain)', () => {
       reason: 'RESOLUTION_SLA',
     });
   });
+
+  it('flags a first response that came after the response deadline', () => {
+    const createdAt = new Date('2026-12-01T08:00:00Z');
+    const deadlines = TicketSlaRules.computeDeadlines('URGENT', createdAt);
+    const answeredLate = new Date(createdAt.getTime() + 20 * 60_000);
+    expect(
+      TicketSlaRules.evaluateSlaBreach(
+        { status: 'IN_PROGRESS', ...deadlines, firstRespondedAt: answeredLate, resolvedAt: null },
+        answeredLate,
+      ),
+    ).toEqual({ breached: true, reason: 'RESPONSE_SLA' });
+  });
 });
