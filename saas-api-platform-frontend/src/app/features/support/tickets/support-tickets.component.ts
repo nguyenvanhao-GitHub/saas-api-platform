@@ -3,10 +3,7 @@ import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { RealtimeSocketService } from '../../../core/services/realtime-socket.service';
-import {
-  SupportTicket,
-  SupportTicketService,
-} from '../../../core/services/support-ticket.service';
+import { SupportTicket, SupportTicketService } from '../../../core/services/support-ticket.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
@@ -17,9 +14,12 @@ import { ToastService } from '../../../core/services/toast.service';
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">Support Tickets &amp; SLA Desk</h1>
+          <h1 class="text-2xl font-bold text-white tracking-tight">
+            Support Tickets &amp; SLA Desk
+          </h1>
           <p class="text-sm text-slate-400 mt-1">
-            Clean Architecture ITSM workflow with automatic priority SLA deadlines &amp; realtime Socket.IO updates
+            Clean Architecture ITSM workflow with automatic priority SLA deadlines &amp; realtime
+            Socket.IO updates
           </p>
         </div>
         <select
@@ -33,7 +33,10 @@ import { ToastService } from '../../../core/services/toast.service';
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div *ngFor="let s of statuses" class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+        <div
+          *ngFor="let s of statuses"
+          class="bg-slate-900/80 border border-slate-800 rounded-xl p-4"
+        >
           <div class="text-[11px] font-semibold text-slate-400">{{ s }}</div>
           <div class="text-2xl font-bold text-white mt-1">{{ summary()[s] || 0 }}</div>
         </div>
@@ -95,17 +98,24 @@ import { ToastService } from '../../../core/services/toast.service';
                 <span class="text-sm font-bold text-white">{{ t.title }}</span>
                 <span
                   class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                  [ngClass]="t.slaBreached ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'"
+                  [ngClass]="
+                    t.slaBreached
+                      ? 'bg-rose-500/20 text-rose-300'
+                      : 'bg-emerald-500/15 text-emerald-300'
+                  "
                 >
                   {{ t.slaBreached ? 'SLA BREACHED' : 'SLA ON TRACK' }}
                 </span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300">
+                <span
+                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300"
+                >
                   {{ t.priority }}
                 </span>
               </div>
               <p class="text-xs text-slate-400 mt-1">{{ t.description }}</p>
               <div class="text-[11px] text-slate-500 mt-1">
-                Category: {{ t.category }} • Resolution Due: {{ t.slaResolutionDueAt | date:'short' }}
+                Category: {{ t.category }} • Resolution Due:
+                {{ t.slaResolutionDueAt | date: 'short' }}
               </div>
             </div>
             <select
@@ -118,7 +128,10 @@ import { ToastService } from '../../../core/services/toast.service';
           </div>
 
           <div *ngIf="t.comments?.length" class="border-t border-slate-800 pt-2 space-y-1.5">
-            <div *ngFor="let c of t.comments" class="text-xs text-slate-300 bg-slate-950/70 rounded-lg px-3 py-2">
+            <div
+              *ngFor="let c of t.comments"
+              class="text-xs text-slate-300 bg-slate-950/70 rounded-lg px-3 py-2"
+            >
               <span class="font-semibold text-brand-400">{{ c.authorEmail }}</span>: {{ c.body }}
             </div>
           </div>

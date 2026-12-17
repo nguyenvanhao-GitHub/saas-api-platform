@@ -7,10 +7,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 import { WebhookDeliveryLog, WebhookEndpoint, WebhookWithSecret } from '../../../core/models';
 
+import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component';
+
 @Component({
   selector: 'app-webhooks',
   standalone: true,
-  imports: [CommonModule, FormsModule, HasPermissionDirective],
+  imports: [CommonModule, FormsModule, HasPermissionDirective, WebhookSecretDialogComponent],
   template: `
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -167,39 +169,9 @@ import { WebhookDeliveryLog, WebhookEndpoint, WebhookWithSecret } from '../../..
         </div>
       </div>
 
-      <!-- The signing secret, shown once after creation or rotation -->
-      <div
-        *ngIf="revealed() as hook"
-        class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-      >
-        <div
-          class="glass-panel w-full max-w-lg rounded-2xl border border-amber-500/40 p-6 space-y-4"
-        >
-          <h2 class="text-lg font-bold text-white">{{ t('wh.secret_once_title') }}</h2>
-          <p class="text-sm text-amber-200">{{ t('wh.secret_once_hint') }}</p>
-          <p class="text-xs text-slate-400 font-mono break-all">{{ hook.targetUrl }}</p>
-          <div class="flex items-center gap-2">
-            <code
-              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
-              >{{ hook.secret }}</code
-            >
-            <button
-              (click)="copy(hook.secret)"
-              class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
-            >
-              {{ t('btn.copy') }}
-            </button>
-          </div>
-          <div class="flex justify-end">
-            <button
-              (click)="revealed.set(null)"
-              class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
-            >
-              {{ t('wh.secret_saved_btn') }}
-            </button>
-          </div>
-        </div>
-      </div>
+      @if (revealed(); as hook) {
+        <app-webhook-secret-dialog [hook]="hook" (closed)="revealed.set(null)" />
+      }
 
       <!-- Webhook Delivery Inspector Modal -->
       <div
@@ -370,12 +342,6 @@ export class WebhooksComponent implements OnInit {
       },
       error: (err) => this.toastService.error(err.error?.message || 'Không đổi được secret'),
     });
-  }
-
-  copy(text: string): void {
-    void navigator.clipboard
-      ?.writeText(text)
-      .then(() => this.toastService.success(this.t('btn.copied')));
   }
 
   viewLogs(id: string): void {

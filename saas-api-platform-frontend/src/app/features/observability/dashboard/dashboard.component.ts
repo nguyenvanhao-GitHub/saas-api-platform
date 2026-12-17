@@ -7,13 +7,14 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { TrafficChartComponent } from '../../../core/components/traffic-chart.component';
 import { AnalyticsOverview, DeveloperDashboard } from '../../../core/models';
-import { GatewayApiService } from '../../../features/gateway/gateway-api.service';
-import { UsageSummary } from '../../../features/gateway/gateway.models';
+import { GatewayApiService } from '../../gateway/gateway-api.service';
+import { UsageSummary } from '../../gateway/gateway.models';
+import { DashboardBillingComponent } from './dashboard-billing.component';
 
 @Component({
   selector: 'app-developer-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, TrafficChartComponent],
+  imports: [CommonModule, RouterLink, TrafficChartComponent, DashboardBillingComponent],
   template: `
     <div class="space-y-8">
       <!-- Welcome & Header Banner -->
@@ -304,92 +305,7 @@ import { UsageSummary } from '../../../features/gateway/gateway.models';
         </div>
       </div>
 
-      <!-- Active Subscriptions & Invoices Section -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Active Subscriptions -->
-        <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">{{ i18n.t('dashboard.active_subs') }}</h3>
-            <a
-              routerLink="/marketplace"
-              class="text-xs text-brand-400 hover:underline font-semibold"
-              >{{ i18n.t('dashboard.explore_more') }}</a
-            >
-          </div>
-
-          <div
-            *ngIf="dashboard()?.activeSubscriptions?.length === 0"
-            class="text-center py-8 text-slate-400 text-xs"
-          >
-            {{ i18n.t('dashboard.no_subs') }}
-          </div>
-
-          <div
-            *ngFor="let sub of dashboard()?.activeSubscriptions"
-            class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between"
-          >
-            <div>
-              <span class="text-xs font-mono font-bold text-brand-400 block">{{
-                sub.product.code
-              }}</span>
-              <p class="text-sm font-semibold text-white">{{ sub.product.name }}</p>
-              <p class="text-xs text-slate-400">
-                {{ sub.product.rateLimitPerMinute }} req/min •
-                {{ sub.product.basePrice | currency: 'USD' }}
-              </p>
-            </div>
-            <span
-              class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-            >
-              ACTIVE
-            </span>
-          </div>
-        </div>
-
-        <!-- Recent Invoices -->
-        <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">
-              {{ i18n.t('dashboard.recent_invoices') }}
-            </h3>
-            <a
-              routerLink="/invoices"
-              class="text-xs text-brand-400 hover:underline font-semibold"
-              >{{ i18n.t('dashboard.explore_more') }}</a
-            >
-          </div>
-
-          <div
-            *ngIf="dashboard()?.recentInvoices?.length === 0"
-            class="text-center py-8 text-slate-400 text-xs"
-          >
-            {{ i18n.t('dashboard.no_invoices') }}
-          </div>
-
-          <div
-            *ngFor="let inv of dashboard()?.recentInvoices"
-            class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between"
-          >
-            <div>
-              <span class="text-xs font-mono font-bold text-white block">{{
-                inv.invoiceNumber
-              }}</span>
-              <p class="text-xs text-slate-400">{{ inv.createdAt | date: 'short' }}</p>
-            </div>
-            <div class="text-right">
-              <span class="text-sm font-bold text-white block">{{
-                inv.amount | currency: 'USD'
-              }}</span>
-              <span
-                [class]="inv.status === 'PAID' ? 'text-emerald-400' : 'text-amber-400'"
-                class="text-[11px] font-semibold"
-              >
-                {{ inv.status }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <app-dashboard-billing [dashboard]="dashboard()"></app-dashboard-billing>
     </div>
   `,
 })
