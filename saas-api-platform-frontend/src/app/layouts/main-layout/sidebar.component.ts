@@ -75,7 +75,7 @@ const ACTIVE_ADMIN = 'bg-rose-600/20 text-rose-300 font-semibold border-l-2 bord
             <div class="space-y-1">
               @for (item of section.items; track item.label) {
                 @if (item.external) {
-                  <a [href]="portalDocsUrl" target="_blank" rel="noopener" [class]="linkClass">
+                  <a [href]="portalDocsUrl()" target="_blank" rel="noopener" [class]="linkClass">
                     <svg
                       [class]="iconClass(item)"
                       fill="none"
@@ -179,7 +179,10 @@ export class SidebarComponent {
   readonly closed = output<void>();
   readonly logout = output<void>();
 
-  readonly portalDocsUrl = `${environment.portalUrl}/docs`;
+  /** The portal serves every language under its own prefix; open the docs in the console's. */
+  readonly portalDocsUrl = computed(
+    () => `${environment.portalUrl}/${this.i18n.currentLang()}/docs`,
+  );
   readonly active = ACTIVE;
   readonly activeAdmin = ACTIVE_ADMIN;
   readonly linkClass =
