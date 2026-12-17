@@ -1236,6 +1236,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ApiEnvelopeDto: {
+            /** @example 1000 */
+            code: number;
+            /** @example Success */
+            message: string;
+            /** Format: date-time */
+            timestamp: string;
+        };
+        OrganizationSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Acme */
+            name: string;
+            /** @example acme */
+            slug: string;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "DEVELOPER" | "SUPPORT" | "VIEWER";
+        };
+        AuthSessionResponse: {
+            accessToken: string;
+            /**
+             * @description Seconds until the access token expires
+             * @example 900
+             */
+            expiresIn: number;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            fullName: string;
+            /**
+             * @description Platform role (ADMIN runs the platform)
+             * @enum {string}
+             */
+            role: "ADMIN" | "USER";
+            organization: components["schemas"]["OrganizationSummaryResponse"];
+            /**
+             * @example [
+             *       "apikey:read",
+             *       "usage:read"
+             *     ]
+             */
+            permissions: string[];
+        };
         RegisterDto: {
             /** @example dev@example.com */
             email: string;
@@ -1321,6 +1364,70 @@ export interface components {
             rateLimitPerMinute: number;
             isActive?: boolean;
         };
+        ApiKeyResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who created the key
+             */
+            userId: string;
+            /** @example Production backend */
+            keyName: string;
+            /** @example sk_live_a1b2 */
+            keyPrefix: string;
+            /** @example sk_live_a1b2•••••••• */
+            maskedKey: string;
+            /** @description API slugs this key may call; empty = all */
+            allowedApis: string[];
+            /** @example 203.0.113.0/24 */
+            ipWhitelist: string | null;
+            /** @example 60 */
+            rateLimitPerMinute: number;
+            isActive: boolean;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+        };
+        CreatedApiKeyResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who created the key
+             */
+            userId: string;
+            /** @example Production backend */
+            keyName: string;
+            /** @example sk_live_a1b2 */
+            keyPrefix: string;
+            /** @example sk_live_a1b2•••••••• */
+            maskedKey: string;
+            /** @description API slugs this key may call; empty = all */
+            allowedApis: string[];
+            /** @example 203.0.113.0/24 */
+            ipWhitelist: string | null;
+            /** @example 60 */
+            rateLimitPerMinute: number;
+            isActive: boolean;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** @example sk_live_a1b2c3d4e5f6... */
+            apiKey: string;
+        };
         CreateApiKeyDto: {
             /** @example Production backend */
             keyName: string;
@@ -1388,14 +1495,6 @@ export interface components {
             channel: "IN_APP";
             /** @example ops@example.com */
             destination?: string;
-        };
-        ApiEnvelopeDto: {
-            /** @example 1000 */
-            code: number;
-            /** @example Success */
-            message: string;
-            /** Format: date-time */
-            timestamp: string;
         };
         TierLineResponse: {
             /** @example Tier 2 (1,001 - 10,000) */
@@ -1477,6 +1576,35 @@ export interface components {
             /** @example 60 */
             rateLimitPerMinute: number;
         };
+        PublicUserResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example dev@saas-platform.com */
+            email: string;
+            /** @example Dev Nguyen */
+            fullName: string;
+        };
+        SubscriptionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who subscribed
+             */
+            userId: string;
+            /** Format: uuid */
+            productId: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "CANCELLED";
+            /** @example 0 */
+            totalRequestsUsed: number;
+            /** Format: date-time */
+            createdAt: string;
+            product: components["schemas"]["ProductResponse"];
+            user: components["schemas"]["PublicUserResponse"];
+        };
         ValidateCouponDto: {
             /** @example WELCOME50 */
             code: string;
@@ -1493,6 +1621,50 @@ export interface components {
             /** @default 100 */
             maxUses: number;
             expiresAt?: string;
+        };
+        InvoiceResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example INV-20261217-AB12CD */
+            invoiceNumber: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who issued it
+             */
+            userId: string;
+            /**
+             * @description USD, VAT included
+             * @example 96.8
+             */
+            amount: number;
+            /** @example /api/v1/invoices/{id}/pdf */
+            s3PdfUrl: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "PAID" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+            user: components["schemas"]["PublicUserResponse"];
+        };
+        VietQrResponse: {
+            invoiceNumber: string;
+            /** @example 96.8 */
+            amountUsd: number;
+            /** @example 2468400 */
+            amountVnd: number;
+            /** @example 970422 */
+            bankId: string;
+            /** @example MB Bank */
+            bankName: string;
+            accountNumber: string;
+            accountHolderName: string;
+            /** @description Transfer content to match the payment to the invoice */
+            transferMemo: string;
+            /** Format: uri */
+            qrImageUrl: string;
+            /** @description True when payments run in sandbox mode (demo) */
+            sandbox: boolean;
         };
         VietQrCallbackDto: {
             /** @example FT26349123456 */
@@ -1661,11 +1833,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["AuthSessionResponse"];
+                    };
+                };
             };
         };
     };
@@ -1682,11 +1859,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["AuthSessionResponse"];
+                    };
+                };
             };
         };
     };
@@ -1699,11 +1881,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["AuthSessionResponse"];
+                    };
+                };
             };
         };
     };
@@ -1720,11 +1907,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["AuthSessionResponse"];
+                    };
+                };
             };
         };
     };
@@ -2067,11 +2259,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["ApiKeyResponse"][];
+                    };
+                };
             };
         };
     };
@@ -2088,11 +2285,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["CreatedApiKeyResponse"];
+                    };
+                };
             };
         };
     };
@@ -2107,11 +2309,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["ApiKeyResponse"];
+                    };
+                };
             };
         };
     };
@@ -2709,6 +2916,7 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2730,6 +2938,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2774,6 +2983,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2837,11 +3047,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["SubscriptionResponse"][];
+                    };
+                };
             };
         };
     };
@@ -2876,11 +3091,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["SubscriptionResponse"];
+                    };
+                };
             };
         };
     };
@@ -2990,11 +3210,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["InvoiceResponse"];
+                    };
+                };
             };
         };
     };
@@ -3007,11 +3232,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["InvoiceResponse"][];
+                    };
+                };
             };
         };
     };
@@ -3082,11 +3312,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["VietQrResponse"];
+                    };
+                };
             };
         };
     };
@@ -3142,6 +3377,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3167,7 +3403,8 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3190,6 +3427,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3232,6 +3470,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3255,6 +3494,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3382,6 +3622,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;

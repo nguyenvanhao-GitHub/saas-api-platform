@@ -1,8 +1,8 @@
 import { applyDecorators, INestApplication, Type } from '@nestjs/common';
 import {
   ApiExtraModels,
-  ApiOkResponse,
   ApiProperty,
+  ApiResponse,
   DocumentBuilder,
   getSchemaPath,
   OpenAPIObject,
@@ -22,19 +22,22 @@ export class ApiEnvelopeDto {
 }
 
 /**
- * Documents a 200 response as the envelope with `data` of the given model,
- * so generated clients (the Next.js portal) get the real response type.
+ * Documents a success response as the envelope with `data` of the given
+ * model, so generated clients (portal and console) get the real response
+ * type. `status` is 201 for POST routes that create something.
  */
 export function ApiOkEnvelope<T extends Type<unknown>>(
   model: T,
-  options: { isArray?: boolean } = {},
+  options: { isArray?: boolean; status?: 200 | 201 } = {},
 ) {
   const data = options.isArray
     ? { type: 'array', items: { $ref: getSchemaPath(model) } }
     : { $ref: getSchemaPath(model) };
   return applyDecorators(
     ApiExtraModels(ApiEnvelopeDto, model),
-    ApiOkResponse({
+    ApiResponse({
+      status: options.status ?? 200,
+      description: options.status === 201 ? 'Created' : 'OK',
       schema: {
         allOf: [
           { $ref: getSchemaPath(ApiEnvelopeDto) },

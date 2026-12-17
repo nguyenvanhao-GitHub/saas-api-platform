@@ -16,6 +16,7 @@ import { UserRole } from '@prisma/client';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { maskPiiData } from '../../../../shared/utils/crypto.util';
 import { ApiKeysService } from '../../application/api-keys.service';
 import { GatewayPoliciesService } from '../../application/gateway-policies.service';
@@ -30,6 +31,7 @@ import {
   MaskPreviewDto,
   UpdateUpstreamApiDto,
 } from './dto/gateway.dto';
+import { ApiKeyResponse, CreatedApiKeyResponse } from './dto/gateway.responses';
 
 @ApiTags('Gateway: upstream APIs')
 @ApiBearerAuth()
@@ -82,6 +84,7 @@ export class ApiKeysController {
 
   @Get()
   @RequirePermission('apikey:read')
+  @ApiOkEnvelope(ApiKeyResponse, { isArray: true })
   async list(@CurrentUser() user: AuthUser) {
     return ok(await this.keys.list(user));
   }
@@ -89,12 +92,14 @@ export class ApiKeysController {
   @Post()
   @RequirePermission('apikey:write')
   @ApiOperation({ summary: 'Create a key. The full key is returned once and never stored.' })
+  @ApiOkEnvelope(CreatedApiKeyResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateApiKeyDto) {
     return ok(await this.keys.create(user, dto), 'Đã tạo API key, hãy lưu lại ngay');
   }
 
   @Patch(':id/toggle')
   @RequirePermission('apikey:write')
+  @ApiOkEnvelope(ApiKeyResponse)
   async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.keys.toggle(user, id));
   }

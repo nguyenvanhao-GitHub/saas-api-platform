@@ -1,0 +1,44 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { MemberRole, UserRole } from '@prisma/client';
+
+/** The organization the session acts in, with the member's role there. */
+export class OrganizationSummaryResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'Acme' })
+  name!: string;
+
+  @ApiProperty({ example: 'acme' })
+  slug!: string;
+
+  @ApiProperty({ enum: MemberRole })
+  role!: MemberRole;
+}
+
+/** Returned by register, login, refresh and switch-organization. The refresh token is a cookie. */
+export class AuthSessionResponse {
+  @ApiProperty()
+  accessToken!: string;
+
+  @ApiProperty({ example: 900, description: 'Seconds until the access token expires' })
+  expiresIn!: number;
+
+  @ApiProperty({ format: 'uuid' })
+  userId!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty()
+  fullName!: string;
+
+  @ApiProperty({ enum: UserRole, description: 'Platform role (ADMIN runs the platform)' })
+  role!: UserRole;
+
+  @ApiProperty({ type: OrganizationSummaryResponse })
+  organization!: OrganizationSummaryResponse;
+
+  @ApiProperty({ type: [String], example: ['apikey:read', 'usage:read'] })
+  permissions!: string[];
+}

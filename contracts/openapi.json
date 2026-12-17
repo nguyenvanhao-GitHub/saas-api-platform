@@ -17,7 +17,29 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AuthSessionResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "summary": "Create an account and a personal organization",
@@ -42,7 +64,29 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AuthSessionResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "summary": "Log in; the refresh token is set as an httpOnly cookie",
@@ -58,7 +102,29 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AuthSessionResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "summary": "Rotate the refresh cookie and get a new access token",
@@ -83,7 +149,29 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AuthSessionResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -558,7 +646,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApiKeyResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -585,7 +698,29 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CreatedApiKeyResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -614,7 +749,29 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ApiKeyResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1442,7 +1599,7 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1479,7 +1636,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1555,7 +1712,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1653,7 +1810,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SubscriptionResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1723,7 +1905,29 @@
         ],
         "responses": {
           "201": {
-            "description": ""
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SubscriptionResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1873,7 +2077,29 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": ""
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/InvoiceResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1893,7 +2119,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/InvoiceResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2010,7 +2261,29 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/VietQrResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2092,7 +2365,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2147,8 +2420,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -2199,7 +2472,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2278,7 +2551,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2329,7 +2602,7 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2565,7 +2838,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2614,6 +2887,115 @@
       }
     },
     "schemas": {
+      "ApiEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "number",
+            "example": 1000
+          },
+          "message": {
+            "type": "string",
+            "example": "Success"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "timestamp"
+        ]
+      },
+      "OrganizationSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme"
+          },
+          "slug": {
+            "type": "string",
+            "example": "acme"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "DEVELOPER",
+              "SUPPORT",
+              "VIEWER"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "role"
+        ]
+      },
+      "AuthSessionResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 900,
+            "description": "Seconds until the access token expires"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "USER"
+            ],
+            "description": "Platform role (ADMIN runs the platform)"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/OrganizationSummaryResponse"
+          },
+          "permissions": {
+            "example": [
+              "apikey:read",
+              "usage:read"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "userId",
+          "email",
+          "fullName",
+          "role",
+          "organization",
+          "permissions"
+        ]
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -2824,6 +3206,177 @@
           }
         }
       },
+      "ApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who created the key"
+          },
+          "keyName": {
+            "type": "string",
+            "example": "Production backend"
+          },
+          "keyPrefix": {
+            "type": "string",
+            "example": "sk_live_a1b2"
+          },
+          "maskedKey": {
+            "type": "string",
+            "example": "sk_live_a1b2••••••••"
+          },
+          "allowedApis": {
+            "description": "API slugs this key may call; empty = all",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ipWhitelist": {
+            "type": "string",
+            "nullable": true,
+            "example": "203.0.113.0/24"
+          },
+          "rateLimitPerMinute": {
+            "type": "number",
+            "example": 60
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "keyName",
+          "keyPrefix",
+          "maskedKey",
+          "allowedApis",
+          "ipWhitelist",
+          "rateLimitPerMinute",
+          "isActive",
+          "expiresAt",
+          "lastUsedAt",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "CreatedApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who created the key"
+          },
+          "keyName": {
+            "type": "string",
+            "example": "Production backend"
+          },
+          "keyPrefix": {
+            "type": "string",
+            "example": "sk_live_a1b2"
+          },
+          "maskedKey": {
+            "type": "string",
+            "example": "sk_live_a1b2••••••••"
+          },
+          "allowedApis": {
+            "description": "API slugs this key may call; empty = all",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ipWhitelist": {
+            "type": "string",
+            "nullable": true,
+            "example": "203.0.113.0/24"
+          },
+          "rateLimitPerMinute": {
+            "type": "number",
+            "example": 60
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "apiKey": {
+            "type": "string",
+            "example": "sk_live_a1b2c3d4e5f6..."
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "keyName",
+          "keyPrefix",
+          "maskedKey",
+          "allowedApis",
+          "ipWhitelist",
+          "rateLimitPerMinute",
+          "isActive",
+          "expiresAt",
+          "lastUsedAt",
+          "createdAt",
+          "createdBy",
+          "apiKey"
+        ]
+      },
       "CreateApiKeyDto": {
         "type": "object",
         "properties": {
@@ -2977,28 +3530,6 @@
         "required": [
           "thresholdPercentage",
           "channel"
-        ]
-      },
-      "ApiEnvelopeDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "number",
-            "example": 1000
-          },
-          "message": {
-            "type": "string",
-            "example": "Success"
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "timestamp"
         ]
       },
       "TierLineResponse": {
@@ -3214,6 +3745,82 @@
           "rateLimitPerMinute"
         ]
       },
+      "PublicUserResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "example": "dev@saas-platform.com"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Dev Nguyen"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "fullName"
+        ]
+      },
+      "SubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who subscribed"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "CANCELLED"
+            ]
+          },
+          "totalRequestsUsed": {
+            "type": "number",
+            "example": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductResponse"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PublicUserResponse"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "productId",
+          "status",
+          "totalRequestsUsed",
+          "createdAt",
+          "product",
+          "user"
+        ]
+      },
       "ValidateCouponDto": {
         "type": "object",
         "properties": {
@@ -3261,6 +3868,118 @@
           "code",
           "discountType",
           "discountValue"
+        ]
+      },
+      "InvoiceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "example": "INV-20261217-AB12CD"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who issued it"
+          },
+          "amount": {
+            "type": "number",
+            "example": 96.8,
+            "description": "USD, VAT included"
+          },
+          "s3PdfUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/v1/invoices/{id}/pdf"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PublicUserResponse"
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber",
+          "organizationId",
+          "userId",
+          "amount",
+          "s3PdfUrl",
+          "status",
+          "createdAt",
+          "user"
+        ]
+      },
+      "VietQrResponse": {
+        "type": "object",
+        "properties": {
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "amountUsd": {
+            "type": "number",
+            "example": 96.8
+          },
+          "amountVnd": {
+            "type": "number",
+            "example": 2468400
+          },
+          "bankId": {
+            "type": "string",
+            "example": "970422"
+          },
+          "bankName": {
+            "type": "string",
+            "example": "MB Bank"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "accountHolderName": {
+            "type": "string"
+          },
+          "transferMemo": {
+            "type": "string",
+            "description": "Transfer content to match the payment to the invoice"
+          },
+          "qrImageUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "True when payments run in sandbox mode (demo)"
+          }
+        },
+        "required": [
+          "invoiceNumber",
+          "amountUsd",
+          "amountVnd",
+          "bankId",
+          "bankName",
+          "accountNumber",
+          "accountHolderName",
+          "transferMemo",
+          "qrImageUrl",
+          "sandbox"
         ]
       },
       "VietQrCallbackDto": {

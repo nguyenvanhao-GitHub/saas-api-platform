@@ -42,7 +42,7 @@ export class WebhooksController {
     summary: 'Register an endpoint. Internal / private addresses are rejected.',
     description: 'The response carries the signing secret; it is not shown again.',
   })
-  @ApiOkEnvelope(WebhookWithSecretResponse)
+  @ApiOkEnvelope(WebhookWithSecretResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateWebhookDto) {
     return ok(await this.webhooks.create(user, dto), 'Đăng ký webhook thành công');
   }

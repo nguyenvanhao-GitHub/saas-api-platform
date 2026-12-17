@@ -34,7 +34,13 @@ import {
   ValidateCouponDto,
   VietQrCallbackDto,
 } from './dto/billing.dto';
-import { ProductResponse, QuoteResponse } from './dto/billing.responses';
+import {
+  InvoiceResponse,
+  ProductResponse,
+  QuoteResponse,
+  SubscriptionResponse,
+  VietQrResponse,
+} from './dto/billing.responses';
 import { PaymentSignatureGuard } from './guards/payment-signature.guard';
 
 @ApiTags('Billing Engine')
@@ -107,6 +113,7 @@ export class SubscriptionsController {
   @Get('me')
   @RequirePermission('billing:read')
   @ApiOperation({ summary: 'Plans of the active organization' })
+  @ApiOkEnvelope(SubscriptionResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.catalog.mySubscriptions(user));
   }
@@ -119,6 +126,7 @@ export class SubscriptionsController {
 
   @Post(':productId')
   @RequirePermission('billing:manage')
+  @ApiOkEnvelope(SubscriptionResponse, { status: 201 })
   async subscribe(
     @CurrentUser() user: AuthUser,
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -177,6 +185,7 @@ export class InvoicesController {
   @Post('generate')
   @RequirePermission('billing:manage')
   @ApiOperation({ summary: "Invoice the organization's plans and this month's gateway usage" })
+  @ApiOkEnvelope(InvoiceResponse, { status: 201 })
   async generate(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.generateFromUsage(user), 'Đã phát hành hóa đơn');
   }
@@ -184,6 +193,7 @@ export class InvoicesController {
   @Get('me')
   @RequirePermission('billing:read')
   @ApiOperation({ summary: 'Invoices of the active organization' })
+  @ApiOkEnvelope(InvoiceResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.mine(user));
   }
@@ -228,6 +238,7 @@ export class PaymentsController {
   @Get('vietqr/:invoiceId')
   @ApiBearerAuth()
   @RequirePermission('billing:read')
+  @ApiOkEnvelope(VietQrResponse)
   async vietQr(
     @CurrentUser() user: AuthUser,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
