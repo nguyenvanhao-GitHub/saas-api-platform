@@ -108,6 +108,15 @@ export class TranslationService {
       'play.copy_snippet': 'Sao Chép Mã',
 
       // Webhooks
+      'wh.secret_label': 'Secret ký HMAC:',
+      'wh.rotate_btn': 'Đổi secret',
+      'wh.rotate_confirm':
+        'Đổi secret ký của endpoint này? Secret cũ hết hiệu lực ngay, hãy cập nhật bên nhận.',
+      'wh.secret_once_title': 'Lưu secret ký ngay bây giờ',
+      'wh.secret_once_hint':
+        'Đây là lần duy nhất secret được hiển thị. Bên nhận dùng nó để kiểm tra header X-Webhook-Signature.',
+      'wh.secret_saved_btn': 'Tôi đã lưu secret',
+      'btn.delete': 'Xóa',
       'wh.title': 'Developer Webhooks Dispatcher',
       'wh.subtitle': 'Đăng ký Endpoint nhận bản tin sự kiện có ký bảo mật HMAC-SHA256',
       'wh.register_btn': '+ Đăng Ký Endpoint Mới',
@@ -518,6 +527,15 @@ export class TranslationService {
       'play.copy_snippet': 'Copy Snippet',
 
       // Webhooks
+      'wh.secret_label': 'HMAC signing secret:',
+      'wh.rotate_btn': 'Rotate secret',
+      'wh.rotate_confirm':
+        'Rotate the signing secret of this endpoint? The old secret stops working at once; update the receiver.',
+      'wh.secret_once_title': 'Save the signing secret now',
+      'wh.secret_once_hint':
+        'This is the only time the secret is shown. The receiver uses it to verify the X-Webhook-Signature header.',
+      'wh.secret_saved_btn': 'I have saved the secret',
+      'btn.delete': 'Delete',
       'wh.title': 'Developer Webhooks Dispatcher',
       'wh.subtitle': 'Register event endpoints with HMAC-SHA256 cryptographic payload verification',
       'wh.register_btn': '+ Register New Endpoint',

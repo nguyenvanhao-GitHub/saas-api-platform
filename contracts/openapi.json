@@ -2092,7 +2092,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WebhookEndpointResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2108,6 +2133,7 @@
     },
     "/api/v1/webhooks": {
       "post": {
+        "description": "The response carries the signing secret; it is not shown again.",
         "operationId": "WebhooksController_create",
         "parameters": [],
         "requestBody": {
@@ -2121,8 +2147,30 @@
           }
         },
         "responses": {
-          "201": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WebhookWithSecretResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2131,6 +2179,57 @@
           }
         ],
         "summary": "Register an endpoint. Internal / private addresses are rejected.",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}/rotate-secret": {
+      "post": {
+        "operationId": "WebhooksController_rotateSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WebhookWithSecretResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the signing secret; the new one is shown once",
         "tags": [
           "Webhooks"
         ]
@@ -2179,7 +2278,29 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WebhookDeliveryLogResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2208,7 +2329,32 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WebhookDeliveryLogResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3144,6 +3290,108 @@
           "content"
         ]
       },
+      "WebhookEndpointResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetUrl": {
+            "type": "string",
+            "example": "https://example.com/webhooks/saas"
+          },
+          "events": {
+            "type": "string",
+            "example": "invoice.paid,subscription.created"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          },
+          "secretPreview": {
+            "type": "string",
+            "example": "whsec_3f9a••••",
+            "description": "First characters of the signing secret, to tell endpoints apart"
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "dev@acme.test"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "targetUrl",
+          "events",
+          "status",
+          "secretPreview",
+          "createdAt"
+        ]
+      },
+      "WebhookWithSecretResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetUrl": {
+            "type": "string",
+            "example": "https://example.com/webhooks/saas"
+          },
+          "events": {
+            "type": "string",
+            "example": "invoice.paid,subscription.created"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          },
+          "secretPreview": {
+            "type": "string",
+            "example": "whsec_3f9a••••",
+            "description": "First characters of the signing secret, to tell endpoints apart"
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "dev@acme.test"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "secret": {
+            "type": "string",
+            "example": "whsec_3f9a…",
+            "description": "Full signing secret. Shown only in this response; store it now."
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "targetUrl",
+          "events",
+          "status",
+          "secretPreview",
+          "createdAt",
+          "secret"
+        ]
+      },
       "CreateWebhookDto": {
         "type": "object",
         "properties": {
@@ -3159,6 +3407,63 @@
         },
         "required": [
           "targetUrl"
+        ]
+      },
+      "WebhookDeliveryLogResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string",
+            "example": "invoice.paid"
+          },
+          "payload": {
+            "type": "string",
+            "description": "JSON body that was sent"
+          },
+          "responseStatus": {
+            "type": "number",
+            "nullable": true,
+            "example": 200
+          },
+          "responseBody": {
+            "type": "string",
+            "nullable": true
+          },
+          "latencyMs": {
+            "type": "number",
+            "example": 42
+          },
+          "retryCount": {
+            "type": "number",
+            "example": 0
+          },
+          "status": {
+            "type": "string",
+            "example": "DELIVERED"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "payload",
+          "responseStatus",
+          "responseBody",
+          "latencyMs",
+          "retryCount",
+          "status",
+          "success",
+          "createdAt"
         ]
       },
       "CreateSupportTicketRequest": {

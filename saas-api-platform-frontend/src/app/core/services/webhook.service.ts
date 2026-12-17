@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, WebhookDeliveryLog, WebhookEndpoint } from '../models';
+import { ApiResponse, WebhookDeliveryLog, WebhookEndpoint, WebhookWithSecret } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class WebhookService {
   private readonly apiUrl = `${environment.apiBaseUrl}/webhooks`;
@@ -16,8 +16,15 @@ export class WebhookService {
     return this.http.get<ApiResponse<WebhookEndpoint[]>>(`${this.apiUrl}/me`);
   }
 
-  registerEndpoint(data: { targetUrl: string; events: string }): Observable<ApiResponse<WebhookEndpoint>> {
-    return this.http.post<ApiResponse<WebhookEndpoint>>(this.apiUrl, data);
+  registerEndpoint(data: {
+    targetUrl: string;
+    events: string;
+  }): Observable<ApiResponse<WebhookWithSecret>> {
+    return this.http.post<ApiResponse<WebhookWithSecret>>(this.apiUrl, data);
+  }
+
+  rotateSecret(id: string): Observable<ApiResponse<WebhookWithSecret>> {
+    return this.http.post<ApiResponse<WebhookWithSecret>>(`${this.apiUrl}/${id}/rotate-secret`, {});
   }
 
   deleteEndpoint(id: string): Observable<void> {

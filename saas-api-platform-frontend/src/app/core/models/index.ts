@@ -100,11 +100,19 @@ export interface VietQrResponse {
 
 export interface WebhookEndpoint {
   id: string;
+  organizationId: string;
   targetUrl: string;
-  secretKey: string;
   events: string;
   status: string;
+  /** First characters of the signing secret; the secret itself is shown only once. */
+  secretPreview: string;
+  createdBy: string | null;
   createdAt: string;
+}
+
+/** Returned when an endpoint is created or its secret rotated. */
+export interface WebhookWithSecret extends WebhookEndpoint {
+  secret: string;
 }
 
 export interface WebhookDeliveryLog {

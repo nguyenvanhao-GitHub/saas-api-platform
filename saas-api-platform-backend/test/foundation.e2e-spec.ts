@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import { VietQrRules } from '../src/modules/billing/domain/vietqr.rules';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
+import { signWebhook } from '../src/modules/webhooks/infrastructure/webhook-dispatcher';
 import { createAdminAndLogin, createTestApp, registerAndLogin, resetDatabase } from './helpers';
 
 describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
@@ -348,25 +349,58 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
           .expect(201);
 
         const token = await registerAndLogin(app, 'hooks-user@test.local');
-        await http
+        const created = await http
           .post('/api/v1/webhooks')
           .set('Authorization', `Bearer ${token}`)
           .send({ targetUrl: `http://127.0.0.1:${port}/hook`, events: 'subscription.created' })
           .expect(201);
-        await http
-          .post(`/api/v1/subscriptions/${product.body.data.id}`)
-          .set('Authorization', `Bearer ${token}`)
-          .expect(201);
+        const { id, secret } = created.body.data as { id: string; secret: string };
+        expect(secret).toMatch(/^whsec_/);
 
-        for (let attempt = 0; attempt < 40 && received.length === 0; attempt++) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        expect(received).toHaveLength(1);
+        // Listed endpoints carry a preview, never the secret.
+        const listed = await http
+          .get('/api/v1/webhooks/me')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(JSON.stringify(listed.body.data)).not.toContain(secret);
+        expect(listed.body.data[0].secretPreview).toBe(`${secret.slice(0, 10)}••••`);
+
+        const subscribe = () =>
+          http
+            .post(`/api/v1/subscriptions/${product.body.data.id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .expect(201);
+        const waitFor = async (count: number) => {
+          for (let attempt = 0; attempt < 40 && received.length < count; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          expect(received).toHaveLength(count);
+        };
+        const signedWith = (delivery: (typeof received)[number], key: string) => {
+          const header = String(delivery.headers['x-webhook-signature']);
+          const timestamp = Number(/t=(\d+)/.exec(header)?.[1]);
+          return header === signWebhook(delivery.body, key, timestamp);
+        };
+
+        await subscribe();
+        await waitFor(1);
         expect(JSON.parse(received[0].body)).toMatchObject({
           type: 'subscription.created',
           data: { productCode: 'HOOKS', planType: 'FIXED' },
         });
-        expect(received[0].headers['x-webhook-signature']).toEqual(expect.any(String));
+        expect(signedWith(received[0], secret)).toBe(true);
+
+        // After a rotation, deliveries are signed with the new secret only.
+        const rotated = await http
+          .post(`/api/v1/webhooks/${id}/rotate-secret`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        const next = rotated.body.data.secret as string;
+        expect(next).not.toBe(secret);
+        await subscribe();
+        await waitFor(2);
+        expect(signedWith(received[1], next)).toBe(true);
+        expect(signedWith(received[1], secret)).toBe(false);
       } finally {
         receiver.closeAllConnections();
         await new Promise((resolve) => receiver.close(resolve));

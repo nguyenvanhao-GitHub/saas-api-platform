@@ -1069,8 +1069,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register an endpoint. Internal / private addresses are rejected. */
+        /**
+         * Register an endpoint. Internal / private addresses are rejected.
+         * @description The response carries the signing secret; it is not shown again.
+         */
         post: operations["WebhooksController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace the signing secret; the new one is shown once */
+        post: operations["WebhooksController_rotateSecret"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1487,6 +1507,53 @@ export interface components {
             /** @example Vietcombank */
             bankName?: string;
         };
+        WebhookEndpointResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** @example https://example.com/webhooks/saas */
+            targetUrl: string;
+            /** @example invoice.paid,subscription.created */
+            events: string;
+            /** @example ACTIVE */
+            status: string;
+            /**
+             * @description First characters of the signing secret, to tell endpoints apart
+             * @example whsec_3f9a••••
+             */
+            secretPreview: string;
+            /** @example dev@acme.test */
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookWithSecretResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** @example https://example.com/webhooks/saas */
+            targetUrl: string;
+            /** @example invoice.paid,subscription.created */
+            events: string;
+            /** @example ACTIVE */
+            status: string;
+            /**
+             * @description First characters of the signing secret, to tell endpoints apart
+             * @example whsec_3f9a••••
+             */
+            secretPreview: string;
+            /** @example dev@acme.test */
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description Full signing secret. Shown only in this response; store it now.
+             * @example whsec_3f9a…
+             */
+            secret: string;
+        };
         CreateWebhookDto: {
             /** @example https://example.com/webhooks/saas */
             targetUrl: string;
@@ -1495,6 +1562,26 @@ export interface components {
              * @example invoice.paid,subscription.created
              */
             events?: string;
+        };
+        WebhookDeliveryLogResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example invoice.paid */
+            eventType: string;
+            /** @description JSON body that was sent */
+            payload: string;
+            /** @example 200 */
+            responseStatus: number | null;
+            responseBody: string | null;
+            /** @example 42 */
+            latencyMs: number;
+            /** @example 0 */
+            retryCount: number;
+            /** @example DELIVERED */
+            status: string;
+            success: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         CreateSupportTicketRequest: {
             /** @example API Gateway returns 429 during peak load */
@@ -3059,7 +3146,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["WebhookEndpointResponse"][];
+                    };
+                };
             };
         };
     };
@@ -3076,11 +3167,38 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["WebhookWithSecretResponse"];
+                    };
+                };
+            };
+        };
+    };
+    WebhooksController_rotateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["WebhookWithSecretResponse"];
+                    };
+                };
             };
         };
     };
@@ -3118,7 +3236,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["WebhookDeliveryLogResponse"];
+                    };
+                };
             };
         };
     };
@@ -3137,7 +3259,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["WebhookDeliveryLogResponse"][];
+                    };
+                };
             };
         };
     };

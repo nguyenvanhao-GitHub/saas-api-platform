@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { WebhookService } from '../../../core/services/webhook.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
+import { WebhookDeliveryLog, WebhookEndpoint, WebhookWithSecret } from '../../../core/models';
 
 @Component({
   selector: 'app-webhooks',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HasPermissionDirective],
   template: `
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -19,6 +20,7 @@ import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
         </div>
 
         <button
+          *appHasPermission="'webhook:write'"
           (click)="showCreateModal.set(true)"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
         >
@@ -107,10 +109,10 @@ import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
                 <span class="font-mono text-sm font-bold text-white">{{ ep.targetUrl }}</span>
               </div>
               <p class="text-xs text-slate-400 mt-1.5 font-mono">
-                Secret HMAC:
+                {{ t('wh.secret_label') }}
                 <span
-                  class="text-brand-400 select-all bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800"
-                  >{{ ep.secretKey }}</span
+                  class="text-brand-400 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800"
+                  >{{ ep.secretPreview }}</span
                 >
               </p>
               <div class="flex flex-wrap gap-1.5 mt-2">
@@ -123,8 +125,9 @@ import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button
+                *appHasPermission="'webhook:write'"
                 (click)="testPing(ep.id)"
                 class="px-3.5 py-2 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-semibold border border-brand-500/20 transition-all flex items-center gap-1.5"
               >
@@ -137,9 +140,18 @@ import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
                 🔍 {{ t('wh.inspect_logs') }}
               </button>
               <button
+                *appHasPermission="'webhook:write'"
+                (click)="rotateSecret(ep)"
+                class="px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold border border-amber-500/20 transition-all"
+              >
+                {{ t('wh.rotate_btn') }}
+              </button>
+              <button
+                *appHasPermission="'webhook:write'"
                 (click)="deleteEndpoint(ep.id)"
                 class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs transition-all"
-                title="Xóa"
+                [title]="t('btn.delete')"
+                [attr.aria-label]="t('btn.delete')"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -151,6 +163,40 @@ import { WebhookDeliveryLog, WebhookEndpoint } from '../../../core/models';
                 </svg>
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- The signing secret, shown once after creation or rotation -->
+      <div
+        *ngIf="revealed() as hook"
+        class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
+      >
+        <div
+          class="glass-panel w-full max-w-lg rounded-2xl border border-amber-500/40 p-6 space-y-4"
+        >
+          <h2 class="text-lg font-bold text-white">{{ t('wh.secret_once_title') }}</h2>
+          <p class="text-sm text-amber-200">{{ t('wh.secret_once_hint') }}</p>
+          <p class="text-xs text-slate-400 font-mono break-all">{{ hook.targetUrl }}</p>
+          <div class="flex items-center gap-2">
+            <code
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
+              >{{ hook.secret }}</code
+            >
+            <button
+              (click)="copy(hook.secret)"
+              class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
+            >
+              {{ t('btn.copy') }}
+            </button>
+          </div>
+          <div class="flex justify-end">
+            <button
+              (click)="revealed.set(null)"
+              class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
+            >
+              {{ t('wh.secret_saved_btn') }}
+            </button>
           </div>
         </div>
       </div>
@@ -272,6 +318,7 @@ export class WebhooksComponent implements OnInit {
   public endpoints = signal<WebhookEndpoint[]>([]);
   public showCreateModal = signal(false);
   public selectedLogs = signal<WebhookDeliveryLog[] | null>(null);
+  public revealed = signal<WebhookWithSecret | null>(null);
 
   public newUrl = 'https://webhook.site/test-endpoint';
   public newEvents = 'invoice.paid,subscription.created';
@@ -296,9 +343,10 @@ export class WebhooksComponent implements OnInit {
     this.webhookService
       .registerEndpoint({ targetUrl: this.newUrl.trim(), events: this.newEvents })
       .subscribe({
-        next: () => {
+        next: (res) => {
           this.toastService.success('Đăng ký Webhook Endpoint thành công!');
           this.showCreateModal.set(false);
+          this.revealed.set(res.data);
           this.loadEndpoints();
         },
         error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi đăng ký Webhook'),
@@ -308,10 +356,26 @@ export class WebhooksComponent implements OnInit {
   testPing(id: string): void {
     this.toastService.info('Đang gửi tín hiệu Test Ping...');
     this.webhookService.testEndpoint(id).subscribe({
-      next: () =>
-        this.toastService.success('Gửi Ping Test thành công! Đã ký Header X-SaaS-Signature.'),
+      next: () => this.toastService.success('Đã gửi ping, ký trong header X-Webhook-Signature.'),
       error: (err) => this.toastService.error(err.error?.message || 'Lỗi khi gửi ping test'),
     });
+  }
+
+  rotateSecret(endpoint: WebhookEndpoint): void {
+    if (!confirm(this.t('wh.rotate_confirm'))) return;
+    this.webhookService.rotateSecret(endpoint.id).subscribe({
+      next: (res) => {
+        this.revealed.set(res.data);
+        this.loadEndpoints();
+      },
+      error: (err) => this.toastService.error(err.error?.message || 'Không đổi được secret'),
+    });
+  }
+
+  copy(text: string): void {
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => this.toastService.success(this.t('btn.copied')));
   }
 
   viewLogs(id: string): void {
