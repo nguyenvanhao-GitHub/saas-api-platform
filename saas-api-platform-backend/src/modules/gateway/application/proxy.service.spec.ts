@@ -171,6 +171,13 @@ describe('ProxyService pipeline', () => {
       expect(config.apiKey).not.toHaveBeenCalled();
     });
 
+    it('traces the requested path even when the request is rejected before the upstream', async () => {
+      const { service } = setup();
+      const trace = newTrace();
+      await rejection(service.handle(input({ headers: {} }), trace));
+      expect(trace.path).toBe('/rates');
+    });
+
     it('answers 401 when the key header is missing', async () => {
       const { service } = setup();
       await expect(rejection(service.handle(input({ headers: {} }), newTrace()))).resolves.toEqual({
