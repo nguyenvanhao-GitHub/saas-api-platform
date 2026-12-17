@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import en from '../i18n/en.json';
+import vi from '../i18n/vi.json';
 import { Language, TranslationService } from './translation.service';
 
 /** Every i18n key written literally in the console, e.g. t('nav.dashboard'). */
@@ -20,16 +22,17 @@ function keysUsedInSource(dir: string, found = new Set<string>()): Set<string> {
 describe('TranslationService', () => {
   let i18n: TranslationService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({});
     i18n = TestBed.inject(TranslationService);
+    await i18n.init();
   });
 
   it.each<Language>(['vi', 'en'])(
     'has a %s text for every key the console uses (no raw keys on screen)',
-    (lang) => {
-      i18n.setLanguage(lang);
+    async (lang) => {
+      await i18n.setLanguage(lang);
       const used = keysUsedInSource(join(__dirname, '..', '..'));
       expect(used.size).toBeGreaterThan(100);
       const missing = [...used].filter((key) => i18n.t(key) === key);
@@ -37,9 +40,13 @@ describe('TranslationService', () => {
     },
   );
 
-  it('defaults to Vietnamese and remembers the chosen language', () => {
+  it('has the same keys in both dictionaries', () => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(vi).sort());
+  });
+
+  it('defaults to Vietnamese and remembers the chosen language', async () => {
     expect(i18n.currentLang()).toBe('vi');
-    i18n.toggleLanguage();
+    await i18n.toggleLanguage();
     expect(i18n.currentLang()).toBe('en');
     expect(localStorage.getItem('saas_lang')).toBe('en');
   });
