@@ -4,12 +4,16 @@ Public site of the platform: landing page, pricing with a live price estimator,
 developer docs and the status page. The signed-in console stays in Angular
 (`../saas-api-platform-frontend`); this app has no session of its own.
 
+Every page exists in Vietnamese, English, Japanese, Korean and Simplified
+Chinese under `/{lang}` (`vi`, `en`, `ja`, `ko`, `zh`).
+
 | Route | Rendering | Data |
 |---|---|---|
-| `/` | Static | — |
-| `/pricing` | Prerendered, plans cached for 1 h | `GET /products`; the estimator posts through a Server Action to `POST /billing/quote` |
-| `/docs`, `/docs/[slug]` | Static (`generateStaticParams`), metadata per page | Content in `src/content/docs` |
-| `/status` | Regenerated at most every 60 s | `GET /public/status` |
+| `/{lang}` | Static | — |
+| `/{lang}/pricing` | Prerendered, plans cached for 1 h per language | `GET /products`; the estimator posts through a Server Action to `POST /billing/quote` |
+| `/{lang}/docs`, `/{lang}/docs/[slug]` | Static (`generateStaticParams`), metadata per page | Content in `src/content/docs` |
+| `/{lang}/status` | Regenerated at most every 60 s | `GET /public/status` |
+| any path without a language | Redirect (`src/proxy.ts`) | `NEXT_LOCALE` cookie, then `Accept-Language`, then `vi` |
 | `/sitemap.xml`, `/robots.txt` | Static | — |
 
 ## How it is built
@@ -27,7 +31,12 @@ developer docs and the status page. The signed-in console stays in Angular
   validates the input with zod and forwards the client IP for rate limiting.
   The browser never talks to the API, so no CORS setup is needed.
 - **Server Components by default.** Client code is limited to the estimator
-  form, the active navigation link and the error boundary.
+  form, the active navigation link, the language menu and the error boundary.
+- **Languages.** Texts are JSON dictionaries in `src/i18n/dictionaries`, loaded
+  only on the server; client components receive the texts they need as props.
+  Each page declares hreflang alternates and the sitemap lists every language.
+  Tests fail when a dictionary misses a key or a placeholder
+  ([ADR 0007](../docs/adr/0007-five-languages.md)).
 
 ## Run locally
 

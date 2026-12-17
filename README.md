@@ -38,12 +38,17 @@ sign in as `viewer@saas-platform.com` / `Viewer@123456` (read-only), or create y
    isolation tested against IDOR; SSRF checks at save time and again at connect time
    (DNS rebinding); constant-time signature checks on payment callbacks; idempotent
    settlement under concurrent deliveries ([ADR 0003](docs/adr/0003-security-baseline.md)).
-3. **Tested at three levels, all in CI.** 233 backend unit tests (72% line coverage, CI
-   threshold 65%), 27 HTTP tests against real PostgreSQL and Redis, including one that
+3. **Tested at three levels, all in CI.** 256 backend unit tests (72% line coverage, CI
+   threshold 65%), 29 HTTP tests against real PostgreSQL and Redis, including one that
    validates real responses against the OpenAPI document, and a Playwright suite that signs
    up, puts an API behind the gateway, calls it and finds that request in the traces, on
    the full Docker Compose stack and on a phone-sized screen. The console and the portal
    compile against types generated from that document, and CI fails when they drift.
+4. **Five languages end to end.** Vietnamese, English, Japanese, Korean and Simplified
+   Chinese: the API answers errors, validation messages and notifications in the
+   `Accept-Language` of the request, the console switches without a reload, and the portal
+   serves each language under its own URL with hreflang for search engines
+   ([ADR 0007](docs/adr/0007-five-languages.md)).
 
 | Playground | Request trace |
 |---|---|
@@ -106,7 +111,8 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 [security baseline](docs/adr/0003-security-baseline.md),
 [gateway data plane](docs/adr/0004-gateway-data-plane.md),
 [Next.js portal and API contract](docs/adr/0005-nextjs-portal-and-api-contract.md),
-[billing belongs to the organization](docs/adr/0006-billing-belongs-to-the-organization.md).
+[billing belongs to the organization](docs/adr/0006-billing-belongs-to-the-organization.md),
+[five languages](docs/adr/0007-five-languages.md).
 
 ## What is in it
 
@@ -141,11 +147,12 @@ shown once and owners can rotate it.
 playground that calls the gateway with an API key, live logs, team management with an
 organization switcher. Buttons and routes follow the member's permissions. Pages are grouped
 by domain under `features/`, API shapes come from the generated OpenAPI types, texts live in
-`core/i18n/{vi,en}.json`, and below the `md` breakpoint the menu becomes a drawer.
+`core/i18n/{vi,en,ja,ko,zh}.json` (loaded on demand, sent to the API as `Accept-Language`),
+and below the `md` breakpoint the menu becomes a drawer.
 
 **Portal** (Next.js 16, App Router): the public site, with landing, pricing with a live
 estimator (Server Action → billing engine), developer docs and a status page regenerated
-every 60 seconds. It calls the API through types generated from `contracts/openapi.json`,
+every 60 seconds, in five languages under `/{lang}` (`proxy.ts` sends visitors to theirs). It calls the API through types generated from `contracts/openapi.json`,
 which CI keeps in sync with the backend. See [`saas-api-platform-portal/`](saas-api-platform-portal/).
 
 `services/sample-upstream` is a small plain Express service (routers, an async handler, error
@@ -217,10 +224,11 @@ without them, so a public demo only exposes the viewer account.
 ```bash
 cd saas-api-platform-backend
 npm run lint && npm run format:check && npm run typecheck
-npm run test:cov    # 233 unit tests, CI fails under 65% line coverage
-npm run test:e2e    # 27 HTTP tests against real PostgreSQL + Redis and a stub upstream
+npm run test:cov    # 256 unit tests, CI fails under 65% line coverage
+npm run test:e2e    # 29 HTTP tests against real PostgreSQL + Redis and a stub upstream
 
-cd saas-api-platform-frontend && npm run lint && npm test   # console: 30 Jest tests
+cd saas-api-platform-frontend && npm run lint && npm test   # console: 37 Jest tests
+cd saas-api-platform-portal && npm run lint && npm test     # portal: 48 Vitest tests
 cd services/sample-upstream && npm test                     # Express: 13 Supertest tests
 
 cd e2e              # browser tests against a running stack (docker compose up first)
@@ -229,10 +237,11 @@ npm ci && npx playwright install chromium && npx playwright test
 
 | Level | What it covers |
 |---|---|
-| Unit (Jest) | every stage and error code of the proxy pipeline, circuit breaker states, trace timing split, payment settlement (idempotency, races, underpayment), pricing and coupons, login and refresh rotation, SLA rules, permission guards, RFC 7807 errors, SSRF guard |
-| HTTP (Jest + Supertest) | registration and refresh rotation, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), organization billing and roles, usage alerts, payment callbacks, webhook delivery and secret rotation, responses against the OpenAPI document (ajv) |
-| Console (Jest) | one shared token refresh, sessions kept on network or server errors, the token never sent to the gateway, route guards, translations complete in both languages, menu by permission, phone drawer |
-| Browser (Playwright) | sign up, add an upstream API, create a key shown once, call the gateway, find that request in the traces; access control on the console; the drawer and page width on a phone |
+| Unit (Jest) | every stage and error code of the proxy pipeline, circuit breaker states, trace timing split, payment settlement (idempotency, races, underpayment), pricing and coupons, login and refresh rotation, SLA rules, permission guards, RFC 7807 errors, SSRF guard, language negotiation and catalogs with the same keys and placeholders |
+| HTTP (Jest + Supertest) | registration and refresh rotation, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), organization billing and roles, usage alerts, payment callbacks, webhook delivery and secret rotation, responses against the OpenAPI document (ajv), errors and notifications in the request's language |
+| Console (Jest) | one shared token refresh, sessions kept on network or server errors, the token never sent to the gateway, route guards, translations complete in all five languages, `Accept-Language` on API calls, menu by permission, phone drawer |
+| Portal (Vitest) | language negotiation and redirect, dictionary and docs parity, the quote estimator, validation and status board in several languages |
+| Browser (Playwright) | sign up, add an upstream API, create a key shown once, call the gateway, find that request in the traces; access control on the console; the drawer and page width on a phone; switching the console to Japanese and reading an API error in it |
 | Load (k6) | cache hits, calls through the upstream, rate-limit accuracy under concurrency ([results](loadtest/README.md)) |
 
 The portal has its own checks (`npm run lint`, `typecheck`, `test` with Vitest and React
