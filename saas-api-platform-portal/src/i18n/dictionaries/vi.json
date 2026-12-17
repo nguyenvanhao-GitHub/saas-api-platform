@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "title": "SaaS API Platform — API gateway đa tổ chức",
+    "description": "Đưa API của bạn ra sau một gateway: xác thực bằng API key, giới hạn tần suất, che dữ liệu cá nhân, cache và tính cước theo lượt gọi."
+  },
+  "nav": {
+    "pricing": "Bảng giá",
+    "docs": "Tài liệu",
+    "status": "Trạng thái",
+    "signIn": "Đăng nhập",
+    "tryFree": "Dùng thử miễn phí",
+    "main": "Chính",
+    "mainMobile": "Chính (di động)",
+    "skip": "Bỏ qua điều hướng",
+    "language": "Ngôn ngữ"
+  },
+  "footer": {
+    "tagline": "SaaS API Platform · dự án cá nhân, mã nguồn mở",
+    "label": "Chân trang"
+  },
+  "home": {
+    "eyebrow": "API gateway đa tổ chức",
+    "title": "Đưa API của bạn ra thị trường, không phải tự viết lớp bảo vệ",
+    "lead": "Đăng ký backend của bạn, phát API key cho khách hàng. Gateway lo xác thực, giới hạn tần suất, che dữ liệu cá nhân, cache và tính cước.",
+    "createOrg": "Tạo tổ chức miễn phí",
+    "readGuide": "Đọc hướng dẫn 5 phút",
+    "sampleLabel": "Gọi API qua gateway",
+    "flowTitle": "Một request đi qua gateway thế nào",
+    "flowLead": "Mọi bước chạy trước khi request tới backend của bạn. Bước nào từ chối thì trả lỗi theo chuẩn RFC 7807 với mã lỗi cụ thể.",
+    "featuresTitle": "Có sẵn những gì",
+    "pricingTitle": "Muốn biết chi phí cho lưu lượng của bạn?",
+    "pricingBody": "Bảng giá có công cụ ước tính dùng chính billing engine của hệ thống.",
+    "pricingCta": "Xem bảng giá",
+    "pipeline": [
+      { "step": "Định tuyến", "detail": "/gw/{tổ chức}/{api}/…" },
+      { "step": "Tường lửa IP", "detail": "Luật CIDR của tổ chức và nền tảng" },
+      { "step": "API key", "detail": "Băm SHA-256, phạm vi, IP, hạn dùng" },
+      { "step": "Rate limit", "detail": "Token bucket trong Redis" },
+      { "step": "Cache GET", "detail": "Trả ngay nếu còn hạn" },
+      { "step": "Circuit breaker", "detail": "Ngắt khi upstream lỗi liên tục" },
+      { "step": "Upstream", "detail": "Stream tới backend, có timeout" },
+      { "step": "Che PII", "detail": "Theo chính sách endpoint" }
+    ],
+    "features": [
+      { "title": "API key chỉ lưu bản băm", "body": "Key hiện đúng một lần khi tạo. Có thể giới hạn theo API, theo dải IP và đặt ngày hết hạn." },
+      { "title": "Giới hạn tần suất chính xác", "body": "Token bucket chạy nguyên tử trong Redis. Mỗi phản hồi có X-RateLimit-Remaining; vượt mức nhận 429 kèm Retry-After." },
+      { "title": "Che dữ liệu cá nhân", "body": "Bật theo từng endpoint: email, số điện thoại, số thẻ trong phản hồi được che trước khi tới client." },
+      { "title": "Chịu lỗi upstream", "body": "Timeout theo từng API trả 504, circuit breaker ngắt sau 5 lỗi liên tiếp và tự thử lại sau 30 giây." },
+      { "title": "Theo dõi từng request", "body": "Trace có waterfall thời gian, p95 theo API, live log qua Socket.IO và cảnh báo khi dùng gần hết hạn mức." },
+      { "title": "Tính cước theo lượt gọi", "body": "Gói cố định, theo lượt hoặc bậc thang, mã giảm giá, VAT, thanh toán VietQR và hóa đơn PDF." }
+    ]
+  },
+  "pricing": {
+    "metaDescription": "Các gói API theo tháng và công cụ ước tính chi phí theo số request, gồm VAT và mã giảm giá.",
+    "title": "Bảng giá",
+    "lead": "Mỗi gói có một mức phí tháng và giới hạn request mỗi phút; phần vượt mức tính theo lượt gọi thực tế. Giá niêm yết chưa gồm VAT 10%, công cụ ước tính bên dưới đã tính cả VAT.",
+    "plansHeading": "Các gói",
+    "estimatorTitle": "Ước tính chi phí",
+    "couponHint": "Thử mã {code} để thấy giảm giá được áp dụng.",
+    "perMonth": "/ tháng",
+    "maxRpm": "Tối đa {n} request mỗi phút",
+    "startWithPlan": "Bắt đầu với gói này",
+    "noPlans": "Chưa có gói nào được công bố.",
+    "planTypes": { "FIXED": "Cố định", "METERED": "Theo lượt", "TIERED": "Bậc thang" }
+  },
+  "estimator": {
+    "planType": "Loại gói",
+    "plans": {
+      "FIXED": { "name": "Cố định", "hint": "Trả một mức mỗi tháng" },
+      "METERED": { "name": "Theo lượt", "hint": "1.000 request miễn phí, sau đó $0.005" },
+      "TIERED": { "name": "Bậc thang", "hint": "Càng dùng nhiều, đơn giá càng giảm" }
+    },
+    "basePrice": "Giá gói mỗi tháng (USD)",
+    "requests": "Số request dự kiến mỗi tháng",
+    "coupon": "Mã giảm giá (không bắt buộc)",
+    "calculating": "Đang tính…",
+    "calculate": "Tính chi phí",
+    "resultLabel": "Kết quả báo giá",
+    "intro": "Chọn loại gói và số request, rồi bấm \"Tính chi phí\". Báo giá được tính bởi chính billing engine của API, gồm VAT 10% và mã giảm giá.",
+    "totalPerMonth": "Tổng mỗi tháng",
+    "base": "Phí gói",
+    "overage": "Phí vượt mức",
+    "subtotal": "Tạm tính",
+    "discount": "Giảm giá",
+    "discountWithCode": "Giảm giá ({code})",
+    "vat": "VAT 10%",
+    "couponNotApplied": "Mã \"{code}\" không dùng được (không tồn tại, đã hết hạn hoặc hết lượt), nên báo giá chưa trừ giảm giá.",
+    "tiers": "Chi tiết theo bậc",
+    "thTier": "Bậc",
+    "thRequests": "Request",
+    "thUnit": "Đơn giá",
+    "thAmount": "Thành tiền",
+    "failed": "Không tính được báo giá, vui lòng thử lại."
+  },
+  "validation": {
+    "planType": "Chọn một loại gói",
+    "priceNumber": "Nhập giá gói bằng số",
+    "priceMin": "Giá gói không được âm",
+    "priceMax": "Giá gói tối đa 100.000 USD",
+    "requestsNumber": "Nhập số request bằng số",
+    "requestsInt": "Số request phải là số nguyên",
+    "requestsMin": "Số request không được âm",
+    "requestsMax": "Tối đa 1 tỷ request mỗi tháng",
+    "couponMax": "Mã giảm giá tối đa 32 ký tự",
+    "couponChars": "Mã giảm giá chỉ gồm chữ, số, - và _"
+  },
+  "status": {
+    "title": "Trạng thái hệ thống",
+    "metaDescription": "Tình trạng hiện tại của API gateway và các thành phần phụ thuộc.",
+    "lead": "Kiểm tra thật tới cơ sở dữ liệu, Redis, MongoDB và gateway. Trang được tạo lại tối đa mỗi {seconds} giây.",
+    "overall": {
+      "ALL_SYSTEMS_OPERATIONAL": "Mọi dịch vụ hoạt động bình thường",
+      "DEGRADED_PERFORMANCE": "Một số dịch vụ đang suy giảm",
+      "MAJOR_OUTAGE": "Đang có sự cố lớn"
+    },
+    "component": { "OPERATIONAL": "Hoạt động", "DEGRADED": "Suy giảm", "DOWN": "Ngừng" },
+    "uptime": "Thời gian chạy",
+    "avgLatency": "Độ trễ kiểm tra trung bình",
+    "operational": "Dịch vụ hoạt động",
+    "updatedAt": "Cập nhật lúc {time} (giờ Việt Nam)"
+  },
+  "duration": {
+    "daysHours": "{d} ngày {h} giờ",
+    "hoursMinutes": "{h} giờ {m} phút",
+    "minutes": "{m} phút"
+  },
+  "docs": {
+    "label": "Tài liệu",
+    "title": "Tài liệu cho developer",
+    "metaDescription": "Hướng dẫn tích hợp API gateway: xác thực, giới hạn tần suất, cache, che PII và mã lỗi.",
+    "intro": "Các trang dưới đây mô tả cách gọi API của bạn qua gateway. Tài liệu API quản trị (tạo API, key, chính sách) ở dạng OpenAPI tại",
+    "introLink": "/docs của backend",
+    "overview": "Tổng quan",
+    "prevNext": "Trang trước và sau"
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "body": "Đường dẫn có thể đã đổi hoặc chưa từng tồn tại.",
+    "home": "Về trang chủ",
+    "docs": "Xem tài liệu"
+  },
+  "errors": {
+    "unreachable": "Không kết nối được tới API. Vui lòng thử lại sau ít phút.",
+    "productsFailed": "API trả về lỗi khi lấy danh sách gói.",
+    "statusFailed": "API trả về lỗi khi lấy trạng thái hệ thống."
+  }
+}

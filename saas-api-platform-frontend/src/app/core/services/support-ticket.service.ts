@@ -41,9 +41,7 @@ export class SupportTicketService {
 
   list(status?: string): Observable<ApiResponse<SupportTicketListResponse>> {
     const query = status && status !== 'ALL' ? `?status=${status}` : '';
-    return this.http.get<ApiResponse<SupportTicketListResponse>>(
-      `${this.apiUrl}${query}`,
-    );
+    return this.http.get<ApiResponse<SupportTicketListResponse>>(`${this.apiUrl}${query}`);
   }
 
   create(payload: {
@@ -60,19 +58,15 @@ export class SupportTicketService {
     status: string,
     assigneeEmail?: string,
   ): Observable<ApiResponse<SupportTicket>> {
-    return this.http.patch<ApiResponse<SupportTicket>>(
-      `${this.apiUrl}/${id}/transition`,
-      { status, assigneeEmail },
-    );
+    return this.http.patch<ApiResponse<SupportTicket>>(`${this.apiUrl}/${id}/transition`, {
+      status,
+      assigneeEmail,
+    });
   }
 
-  addComment(
-    id: string,
-    body: string,
-  ): Observable<ApiResponse<SupportTicketComment>> {
-    return this.http.post<ApiResponse<SupportTicketComment>>(
-      `${this.apiUrl}/${id}/comments`,
-      { body },
-    );
+  addComment(id: string, body: string): Observable<ApiResponse<SupportTicketComment>> {
+    return this.http.post<ApiResponse<SupportTicketComment>>(`${this.apiUrl}/${id}/comments`, {
+      body,
+    });
   }
 }

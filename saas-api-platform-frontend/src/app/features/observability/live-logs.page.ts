@@ -65,18 +65,14 @@ import {
               >nestjs-gateway-live-tail --socket-io</span
             >
           </div>
-          <span class="text-[11px] font-mono text-slate-500"
-            >{{ logs().length }} events logged</span
-          >
+          <span class="text-[11px] font-mono text-slate-500">{{
+            t('logs.events_logged', { n: logs().length })
+          }}</span>
         </div>
 
         <div class="p-4 font-mono text-xs space-y-2 max-h-[550px] overflow-y-auto">
           <div *ngIf="logs().length === 0" class="py-10 text-center text-slate-500">
-            {{
-              realtime.connected()
-                ? 'Đang chờ request qua gateway... Thử gửi một request từ Playground.'
-                : 'Chưa kết nối được Socket.IO.'
-            }}
+            {{ realtime.connected() ? t('logs.waiting') : t('logs.disconnected') }}
           </div>
           <div
             *ngFor="let log of logs()"
@@ -119,8 +115,8 @@ export class LiveLogsComponent implements OnInit, OnDestroy {
   isStreaming = signal<boolean>(true);
   private sub?: Subscription;
 
-  t(key: string): string {
-    return this.trans.t(key);
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.trans.t(key, params);
   }
 
   ngOnInit() {

@@ -5,7 +5,7 @@ const angular = require('angular-eslint');
 const prettier = require('eslint-config-prettier');
 
 module.exports = tseslint.config(
-  { ignores: ['dist/**', '.angular/**', 'node_modules/**'] },
+  { ignores: ['dist/**', '.angular/**', 'node_modules/**', 'src/app/core/api/schema.d.ts'] },
   {
     files: ['**/*.ts'],
     extends: [
@@ -21,8 +21,8 @@ module.exports = tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       // Routed screens under features/ are named *Page, reusable pieces *Component.
       '@angular-eslint/component-class-suffix': ['error', { suffixes: ['Component', 'Page'] }],
-      // Tightened to 'error' feature by feature as pages move to generated API types (FE-01).
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // Shapes come from the generated OpenAPI types (core/api) instead.
+      '@typescript-eslint/no-explicit-any': 'error',
     },
   },
   {

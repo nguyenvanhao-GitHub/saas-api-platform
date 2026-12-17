@@ -11,11 +11,14 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
+    "build:seed": "tsc -p tsconfig.seed.json",
+    "prisma:seed:prod": "node dist-seed/seed.js",
+    "openapi:export": "ts-node --transpile-only scripts/export-openapi.ts",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
-    "lint": "eslint \"{src,test,prisma}/**/*.ts\"",
-    "format": "prettier --write \"{src,test,prisma}/**/*.ts\"",
-    "format:check": "prettier --check \"{src,test,prisma}/**/*.ts\"",
+    "lint": "eslint \"{src,test,prisma,scripts}/**/*.ts\"",
+    "format": "prettier --write \"{src,test,prisma,scripts}/**/*.ts\"",
+    "format:check": "prettier --check \"{src,test,prisma,scripts}/**/*.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:cov": "jest --coverage",
     "prisma:deploy": "prisma migrate deploy"
@@ -30,6 +33,7 @@
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.4.15",
     "@nestjs/platform-socket.io": "^10.4.15",
+    "@nestjs/schedule": "^4.1.2",
     "@nestjs/swagger": "^8.1.0",
     "@nestjs/throttler": "^6.2.1",
     "@nestjs/websockets": "^10.4.15",
@@ -70,6 +74,8 @@
     "@types/pdfkit": "^0.13.5",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
+    "ajv": "8.12.0",
+    "ajv-formats": "2.1.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^9.1.2",
     "globals": "^17.15.0",
@@ -104,7 +110,10 @@
     "testEnvironment": "node",
     "coverageThreshold": {
       "global": {
-        "lines": 18
+        "lines": 65,
+        "statements": 63,
+        "branches": 58,
+        "functions": 53
       }
     }
   }

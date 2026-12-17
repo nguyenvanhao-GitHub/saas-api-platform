@@ -5,7 +5,7 @@ import { ApiResponse, PublicStatusData } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class StatusService {
   private http = inject(HttpClient);

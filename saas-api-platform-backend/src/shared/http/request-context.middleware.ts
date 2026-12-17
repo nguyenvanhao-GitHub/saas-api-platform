@@ -1,6 +1,7 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'crypto';
+import { resolveLocale } from '../i18n/locales';
 import { RequestContext } from './request-context';
 
 const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
@@ -11,11 +12,7 @@ export class RequestContextMiddleware implements NestMiddleware {
     const incoming = req.header('x-correlation-id');
     const correlationId =
       incoming && CORRELATION_ID_PATTERN.test(incoming) ? incoming : randomUUID();
-    const locale: 'vi' | 'en' = (req.header('accept-language') ?? 'vi')
-      .toLowerCase()
-      .startsWith('en')
-      ? 'en'
-      : 'vi';
+    const locale = resolveLocale(req.header('accept-language'));
     // req.ip honours the `trust proxy` setting in main.ts. Reading the raw
     // X-Forwarded-For header here would let any client spoof its IP and walk
     // straight past the CIDR firewall.
@@ -23,6 +20,12 @@ export class RequestContextMiddleware implements NestMiddleware {
 
     req.correlationId = correlationId;
     res.setHeader('X-Correlation-Id', correlationId);
+    // API messages depend on the language, so shared caches must key on it.
+    // Proxied responses (/gw) belong to the upstream and are left alone.
+    if (!req.originalUrl.startsWith('/gw/')) {
+      res.vary('Accept-Language');
+      res.setHeader('Content-Language', locale);
+    }
     RequestContext.run({ correlationId, clientIp, locale }, () => next());
   }
 }

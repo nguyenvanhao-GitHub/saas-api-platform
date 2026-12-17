@@ -1,0 +1,59 @@
+# Reverse proxy for the VPS deployment (docker-compose.prod.yml).
+# Caddy obtains and renews Let's Encrypt certificates for both hostnames on its
+# own, redirects HTTP to HTTPS, and replaces any X-Forwarded-For sent by the
+# client with the real address, so the gateway firewall sees the true IP.
+{
+	email {$ACME_EMAIL}
+}
+
+# Console and API: app.example.com
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Gateway data plane: stream both ways, never buffer.
+	handle /gw/* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy backend:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy backend:3000
+	}
+
+	# Swagger UI and its JSON.
+	handle /docs* {
+		reverse_proxy backend:3000
+	}
+
+	# Live logs and notifications (Socket.IO upgrades to WebSocket).
+	handle /socket.io/* {
+		reverse_proxy backend:3000
+	}
+
+	# Angular console (static files, SPA fallback inside the container).
+	handle {
+		reverse_proxy frontend:80
+	}
+}
+
+# Public site: example.com
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	reverse_proxy portal:3001
+}

@@ -7,6 +7,7 @@ import {
   CreateEndpointPolicyDto,
   CreateFirewallRuleDto,
 } from '../presentation/http/dto/gateway.dto';
+import { t } from '../../../shared/i18n/translate';
 
 /** `null` organization = platform-wide rules, managed by platform admins only. */
 type FirewallScope = { organizationId: string | null };
@@ -74,7 +75,7 @@ export class GatewayPoliciesService {
     const rule = await this.prisma.ipFirewallRule.findFirst({
       where: { id, organizationId, isDeleted: false },
     });
-    if (!rule) throw new NotFoundException('Không tìm thấy quy tắc tường lửa');
+    if (!rule) throw new NotFoundException(t('gateway.firewall_not_found'));
     return rule;
   }
 
@@ -93,7 +94,7 @@ export class GatewayPoliciesService {
     const api = await this.prisma.upstreamApi.findFirst({
       where: { id: dto.upstreamApiId, organizationId: user.orgId, isDeleted: false },
     });
-    if (!api) throw new NotFoundException('Không tìm thấy API upstream');
+    if (!api) throw new NotFoundException(t('gateway.api_not_found'));
     const policy = await this.prisma.endpointPolicy.create({
       data: { ...dto, organizationId: user.orgId },
     });
@@ -121,7 +122,7 @@ export class GatewayPoliciesService {
     const policy = await this.prisma.endpointPolicy.findFirst({
       where: { id, organizationId: user.orgId },
     });
-    if (!policy) throw new NotFoundException('Không tìm thấy endpoint policy');
+    if (!policy) throw new NotFoundException(t('gateway.policy_not_found'));
     return policy;
   }
 }

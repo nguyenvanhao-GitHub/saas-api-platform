@@ -21,6 +21,11 @@ export const ORG_PERMISSIONS = [
   'ticket:create',
   'ticket:comment',
   'billing:calculate',
+  'billing:read',
+  'billing:manage',
+  'webhook:read',
+  'webhook:write',
+  'alert:write',
 ] as const;
 
 export const PLATFORM_PERMISSIONS = ['ticket:transition', 'platform:admin'] as const;
@@ -37,13 +42,23 @@ const READ_ONLY: OrgPermission[] = [
   'usage:read',
   'ticket:read',
   'billing:calculate',
+  'billing:read',
+  'webhook:read',
 ];
 
 /** The permission matrix. Change access rules here and nowhere else. */
 export const ROLE_PERMISSIONS: Record<MemberRole, readonly OrgPermission[]> = {
   OWNER: ORG_PERMISSIONS,
   ADMIN: ORG_PERMISSIONS,
-  DEVELOPER: [...READ_ONLY, 'upstream:write', 'apikey:write', 'ticket:create', 'ticket:comment'],
+  DEVELOPER: [
+    ...READ_ONLY,
+    'upstream:write',
+    'apikey:write',
+    'webhook:write',
+    'alert:write',
+    'ticket:create',
+    'ticket:comment',
+  ],
   SUPPORT: [...READ_ONLY, 'ticket:create', 'ticket:comment'],
   VIEWER: READ_ONLY,
 };

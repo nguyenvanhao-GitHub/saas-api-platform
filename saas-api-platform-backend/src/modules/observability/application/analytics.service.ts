@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { t } from '../../../shared/i18n/translate';
 
 interface HourlyRow {
   bucket: Date;
@@ -111,11 +112,28 @@ export class AnalyticsService {
     if (!trace) return null;
 
     const total = Math.max(1, Number(trace.durationMs));
+    const authMs = Number(trace.authLatencyMs);
+    const limitsMs = Number(trace.gatewayLatencyMs);
+    const upstreamMs = Number(trace.upstreamLatencyMs);
+    // Stages in the order ProxyService runs them. authLatencyMs covers routing,
+    // the IP firewall and the API key; gatewayLatencyMs what follows up to the
+    // upstream call (rate limit, cache, circuit breaker).
     const segments = [
-      { key: 'gw', name: 'Gateway: firewall & rate limit', ms: Number(trace.gatewayLatencyMs) },
-      { key: 'auth', name: 'API key authentication', ms: Number(trace.authLatencyMs) },
-      { key: 'upstream', name: 'Upstream service', ms: Number(trace.upstreamLatencyMs) },
+      { key: 'auth', name: t('obs.stage_auth'), ms: authMs },
+      { key: 'limits', name: t('obs.stage_limits'), ms: limitsMs },
+      { key: 'upstream', name: t('obs.stage_upstream'), ms: upstreamMs },
     ];
+    // A failed request is marked on the stage that rejected it: the upstream if
+    // it was called, routing/firewall/key for 401, 403 and 404, otherwise the
+    // limits stage (429, 413, 400, 503 from an open circuit).
+    const failedAt =
+      trace.httpStatus < 400
+        ? null
+        : upstreamMs > 0
+          ? 'upstream'
+          : [401, 403, 404].includes(trace.httpStatus)
+            ? 'auth'
+            : 'limits';
     let offset = 0;
     const spans = segments.map((segment) => {
       const widthPercent = Math.max(1, Math.round((segment.ms / total) * 100));
@@ -125,7 +143,7 @@ export class AnalyticsService {
         durationMs: segment.ms,
         offsetPercent: Math.min(99, offset),
         widthPercent,
-        status: segment.key === 'upstream' && trace.httpStatus >= 400 ? 'ERROR' : 'OK',
+        status: segment.key === failedAt ? 'ERROR' : 'OK',
       };
       offset += widthPercent;
       return span;

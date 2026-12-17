@@ -18,6 +18,19 @@ describe('permission matrix', () => {
     expect(hasPermissions(dev, ['firewall:write'])).toBe(false);
   });
 
+  it('lets every member see billing, but only owners and admins pay or subscribe', () => {
+    for (const role of Object.values(MemberRole)) {
+      expect(hasPermissions(member(role), ['billing:read', 'webhook:read'])).toBe(true);
+    }
+    expect(hasPermissions(member(MemberRole.OWNER), ['billing:manage'])).toBe(true);
+    expect(hasPermissions(member(MemberRole.ADMIN), ['billing:manage'])).toBe(true);
+    expect(hasPermissions(member(MemberRole.DEVELOPER), ['billing:manage'])).toBe(false);
+    expect(hasPermissions(member(MemberRole.VIEWER), ['webhook:write', 'alert:write'])).toBe(false);
+    expect(hasPermissions(member(MemberRole.DEVELOPER), ['webhook:write', 'alert:write'])).toBe(
+      true,
+    );
+  });
+
   it('gives support staff ticket access without key management', () => {
     const support = member(MemberRole.SUPPORT);
     expect(hasPermissions(support, ['ticket:create', 'ticket:comment'])).toBe(true);

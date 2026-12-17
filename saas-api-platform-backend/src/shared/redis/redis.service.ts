@@ -100,6 +100,16 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** SET NX: stores the value only if the key does not exist. True when this call stored it. */
+  async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    if (this.client && this.ready) {
+      return (await this.client.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
+    }
+    if (this.getMemoryRaw(key) !== null) return false;
+    this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+    return true;
+  }
+
   async setJson(key: string, value: unknown, ttlSeconds?: number): Promise<void> {
     await this.set(key, JSON.stringify(value), ttlSeconds);
   }

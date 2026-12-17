@@ -5,7 +5,7 @@ import { ApiResponse, PageResponse, Subscription } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class SubscriptionService {
   private readonly apiUrl = `${environment.apiBaseUrl}/subscriptions`;
@@ -24,7 +24,12 @@ export class SubscriptionService {
     return this.http.post<ApiResponse<void>>(`${this.apiUrl}/${id}/cancel`, {});
   }
 
-  getAllSubscriptions(page: number = 0, size: number = 10): Observable<ApiResponse<PageResponse<Subscription>>> {
-    return this.http.get<ApiResponse<PageResponse<Subscription>>>(`${this.apiUrl}/admin?page=${page}&size=${size}`);
+  getAllSubscriptions(
+    page: number = 0,
+    size: number = 10,
+  ): Observable<ApiResponse<PageResponse<Subscription>>> {
+    return this.http.get<ApiResponse<PageResponse<Subscription>>>(
+      `${this.apiUrl}/admin?page=${page}&size=${size}`,
+    );
   }
 }

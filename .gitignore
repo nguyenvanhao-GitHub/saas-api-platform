@@ -5,6 +5,7 @@
 
 # Production / Build outputs
 **/dist/
+**/dist-seed/
 **/build/
 **/target/
 **/.angular/
@@ -19,6 +20,7 @@
 **/.env.*.local
 **/.env.production
 **/.env.testing
+**/.env.prod
 !**/.env.example
 
 # IDE & OS files

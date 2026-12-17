@@ -1,9 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { t } from '../../../../../shared/i18n/translate';
 
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
-export const PASSWORD_MESSAGE = 'Mật khẩu cần 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số';
+/** Evaluated when validation runs, so it follows the request's language. */
+export const PASSWORD_MESSAGE = () => t('auth.password_rule');
 
 const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;

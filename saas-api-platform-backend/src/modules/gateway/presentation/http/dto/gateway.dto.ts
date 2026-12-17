@@ -19,6 +19,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { t } from '../../../../../shared/i18n/translate';
 
 const CIDR_V4 = /^(\d{1,3}\.){3}\d{1,3}(\/(3[0-2]|[12]?\d))?$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -30,7 +31,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 export class CreateUpstreamApiDto {
   @ApiProperty({ example: 'fx-rates', description: 'URL segment: /gw/{org}/{slug}/...' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @Matches(SLUG, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
+  @Matches(SLUG, { message: () => t('gateway.slug_format') })
   @Length(2, 64)
   slug!: string;
 
@@ -132,7 +133,7 @@ export class CreateFirewallRuleDto {
 
   @ApiProperty({ example: '203.0.113.0/24' })
   @Transform(trim)
-  @Matches(CIDR_V4, { message: 'cidrIp phải là địa chỉ IPv4 hoặc dải CIDR hợp lệ' })
+  @Matches(CIDR_V4, { message: () => t('gateway.cidr_format') })
   cidrIp!: string;
 
   @ApiPropertyOptional()

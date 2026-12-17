@@ -6,10 +6,16 @@ import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { RedisService } from '../../../shared/redis/redis.service';
+import { billingPeriodStart, PricingRules } from '../domain/pricing.rules';
+import { t } from '../../../shared/i18n/translate';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
-const PRICE_PER_REQUEST_USD = 0.05;
+const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
+/** Prices on the public pricing page exclude VAT; invoices include it. */
+export const VAT_RATE = 0.1;
+
+export { billingPeriodStart };
 
 export function newInvoiceNumber(now = new Date()): string {
   return `INV-${now.getFullYear()}-${Date.now().toString().slice(-7)}${randomInt(100, 999)}`;
@@ -24,30 +30,47 @@ export function csvCell(value: string | number): string {
 
 @Injectable()
 export class InvoicesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Bills the organization for its active plans this month. Usage is the
+   * gateway traffic of the organization since the start of the month, priced
+   * with the same rules as the public estimator, on the first metered or
+   * tiered plan (an organization's traffic is not split between products).
+   */
   async generateFromUsage(user: AuthUser) {
     const subscriptions = await this.prisma.subscription.findMany({
-      where: { userId: user.userId, status: 'ACTIVE', isDeleted: false },
+      where: { organizationId: user.orgId, status: 'ACTIVE', isDeleted: false },
       include: { product: true },
+      orderBy: { createdAt: 'asc' },
     });
-    const requests = Number((await this.redis.get(`telemetry:total:${user.userId}`)) ?? 0);
-    const amount =
-      subscriptions.reduce((sum, sub) => sum + Number(sub.product.basePrice), 0) +
-      requests * PRICE_PER_REQUEST_USD;
+    const requests = await this.prisma.requestTrace.count({
+      where: { organizationId: user.orgId, timestamp: { gte: billingPeriodStart() } },
+    });
+    const usagePlan = subscriptions.find((sub) => sub.product.planType !== 'FIXED');
+    const subtotal = subscriptions.reduce(
+      (sum, sub) =>
+        sum +
+        PricingRules.calculate({
+          planType: sub.product.planType as 'FIXED' | 'METERED' | 'TIERED',
+          basePriceUsd: Number(sub.product.basePrice),
+          requestsUsed: sub === usagePlan ? requests : 0,
+          vatRate: 0,
+        }).subtotalUsd,
+      0,
+    );
+    const amount = Number((subtotal * (1 + VAT_RATE)).toFixed(2));
     if (amount <= 0) {
-      throw new BadRequestException('Chưa có phí phát sinh để lập hóa đơn');
+      throw new BadRequestException(t('billing.nothing_to_invoice'));
     }
 
     const invoiceNumber = newInvoiceNumber();
     const invoice = await this.prisma.invoice.create({
       data: {
         invoiceNumber,
+        organizationId: user.orgId,
         userId: user.userId,
-        amount: Number(amount.toFixed(2)),
+        amount,
         createdBy: user.email,
       },
       include: { user: PUBLIC_USER },
@@ -59,8 +82,7 @@ export class InvoicesService {
     await this.prisma.notification.create({
       data: {
         userId: user.userId,
-        title: 'Hóa đơn mới đã được phát hành',
-        content: `Hóa đơn ${invoiceNumber} trị giá $${amount.toFixed(2)} sẵn sàng thanh toán.`,
+        ...notificationContent('invoice_issued', { invoiceNumber, amount: amount.toFixed(2) }),
         type: 'BILLING',
       },
     });
@@ -69,7 +91,7 @@ export class InvoicesService {
 
   mine(user: AuthUser) {
     return this.prisma.invoice.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       include: { user: PUBLIC_USER },
       orderBy: { createdAt: 'desc' },
     });
@@ -80,7 +102,7 @@ export class InvoicesService {
     const [items, total] = await Promise.all([
       this.prisma.invoice.findMany({
         where,
-        include: { user: PUBLIC_USER },
+        include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
@@ -93,10 +115,10 @@ export class InvoicesService {
   async renderPdf(user: AuthUser, id: string): Promise<{ fileName: string; buffer: Buffer }> {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, isDeleted: false },
-      include: { user: PUBLIC_USER },
+      include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
     });
-    if (!invoice || (invoice.userId !== user.userId && user.role !== UserRole.ADMIN)) {
-      throw new NotFoundException('Không tìm thấy hóa đơn');
+    if (!invoice || (invoice.organizationId !== user.orgId && user.role !== UserRole.ADMIN)) {
+      throw new NotFoundException(t('billing.invoice_not_found'));
     }
 
     const buffer = await new Promise<Buffer>((resolve, reject) => {
@@ -107,10 +129,11 @@ export class InvoicesService {
       doc.on('error', reject);
       doc.fontSize(20).text('SAAS API PLATFORM — INVOICE', { align: 'center' }).moveDown();
       doc.fontSize(12).text(`Invoice number: ${invoice.invoiceNumber}`);
-      doc.text(`Customer: ${invoice.user.fullName} (${invoice.user.email})`);
+      doc.text(`Customer: ${invoice.organization.name} (${invoice.organization.slug})`);
+      doc.text(`Issued by: ${invoice.user.fullName} (${invoice.user.email})`);
       doc.text(`Issued at: ${invoice.createdAt.toISOString()}`);
       doc.text(`Status: ${invoice.status}`).moveDown();
-      doc.fontSize(16).text(`Total: $${Number(invoice.amount).toFixed(2)} USD`);
+      doc.fontSize(16).text(`Total: $${Number(invoice.amount).toFixed(2)} USD (VAT included)`);
       doc.end();
     });
     return { fileName: `invoice-${invoice.invoiceNumber}.pdf`, buffer };
@@ -118,7 +141,7 @@ export class InvoicesService {
 
   async exportCsv(user: AuthUser): Promise<Buffer> {
     const invoices = await this.prisma.invoice.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
     const lines = ['Invoice Number,Issue Date,Amount (USD),Status'];

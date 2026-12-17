@@ -5,11 +5,16 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 
 /**
- * Demo data. Idempotent: safe to run on every deploy of the demo environment.
+ * Demo data. Idempotent: safe to run on every deploy of the demo environment,
+ * and running it again resets the demo passwords.
  *
- *   admin@saas-platform.com / Admin@123456   platform admin
- *   dev@saas-platform.com   / Dev@123456     owner of the "acme" organization
- *   viewer@saas-platform.com / Viewer@123456 read-only member of "acme"
+ *   admin@saas-platform.com  platform admin                    SEED_ADMIN_PASSWORD
+ *   dev@saas-platform.com    owner of the "acme" organization  SEED_DEV_PASSWORD
+ *   viewer@saas-platform.com read-only member of "acme"        SEED_VIEWER_PASSWORD
+ *
+ * Locally the passwords default to Admin@123456, Dev@123456 and Viewer@123456.
+ * With NODE_ENV=production the admin and dev passwords must be set: a public
+ * demo only publishes the read-only viewer account.
  */
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -18,6 +23,16 @@ const SAMPLE_UPSTREAM_URL = (process.env.SAMPLE_UPSTREAM_URL ?? 'http://localhos
   /\/$/,
   '',
 );
+
+/** Development default, or a required environment variable in production. */
+function seedPassword(name: string, developmentDefault: string): string {
+  const value = process.env[name];
+  if (value) return value;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${name} must be set when seeding a production environment`);
+  }
+  return developmentDefault;
+}
 
 async function upsertUser(
   email: string,
@@ -60,19 +75,19 @@ async function upsertMember(organizationId: string, user: User, role: MemberRole
 async function main() {
   const admin = await upsertUser(
     'admin@saas-platform.com',
-    'Admin@123456',
+    seedPassword('SEED_ADMIN_PASSWORD', 'Admin@123456'),
     'Platform Administrator',
     UserRole.ADMIN,
   );
   const dev = await upsertUser(
     'dev@saas-platform.com',
-    'Dev@123456',
+    seedPassword('SEED_DEV_PASSWORD', 'Dev@123456'),
     'Nguyễn Văn Dev',
     UserRole.USER,
   );
   const viewer = await upsertUser(
     'viewer@saas-platform.com',
-    'Viewer@123456',
+    process.env.SEED_VIEWER_PASSWORD ?? 'Viewer@123456',
     'Trần Thị Viewer',
     UserRole.USER,
   );
@@ -193,9 +208,9 @@ async function main() {
   }
   const growth = await prisma.apiProduct.findUniqueOrThrow({ where: { code: 'GROWTH' } });
   await prisma.subscription.upsert({
-    where: { userId_productId: { userId: dev.id, productId: growth.id } },
+    where: { organizationId_productId: { organizationId: acme.id, productId: growth.id } },
     update: { status: 'ACTIVE', isDeleted: false },
-    create: { userId: dev.id, productId: growth.id },
+    create: { organizationId: acme.id, userId: dev.id, productId: growth.id },
   });
   await prisma.coupon.upsert({
     where: { code: 'WELCOME50' },

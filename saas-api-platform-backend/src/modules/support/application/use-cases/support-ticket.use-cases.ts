@@ -12,6 +12,7 @@ import {
   SUPPORT_TICKET_REPOSITORY,
   SupportTicketRepositoryPort,
 } from '../ports/support-ticket.repository.port';
+import { t } from '../../../../shared/i18n/translate';
 
 @Injectable()
 export class CreateSupportTicketUseCase {
@@ -70,14 +71,14 @@ export class TransitionTicketStatusUseCase {
   }): Promise<SupportTicketEntity> {
     const existing = await this.repo.findById(cmd.ticketId);
     if (!existing) {
-      throw new NotFoundException(`Support ticket ${cmd.ticketId} not found`);
+      throw new NotFoundException(t('ticket.not_found'));
     }
 
     if (!TicketSlaRules.canTransition(existing.status, cmd.nextStatus)) {
       throw new AppException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'TICKET_INVALID_TRANSITION',
-        `Không thể chuyển ticket từ ${existing.status} sang ${cmd.nextStatus}`,
+        t('ticket.invalid_transition', { from: existing.status, to: cmd.nextStatus }),
       );
     }
 
@@ -171,7 +172,7 @@ export class AddTicketCommentUseCase {
   }) {
     const ticket = await this.repo.findById(cmd.ticketId);
     if (!ticket || (!cmd.author.canModerate && ticket.userId !== cmd.author.userId)) {
-      throw new NotFoundException('Không tìm thấy ticket hỗ trợ');
+      throw new NotFoundException(t('ticket.not_found'));
     }
     return this.repo.addComment({
       ticketId: ticket.id,

@@ -20,6 +20,7 @@ import {
   InviteMemberDto,
   UpdateMemberRoleDto,
 } from './dto/organization.dto';
+import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Organizations')
 @ApiBearerAuth()
@@ -36,7 +37,7 @@ export class OrganizationsController {
   @Post()
   @ApiOperation({ summary: 'Create a new organization owned by the current user' })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrganizationDto) {
-    return ok(await this.organizations.create(user, dto), 'Đã tạo tổ chức');
+    return ok(await this.organizations.create(user, dto), t('org.created'));
   }
 }
 
@@ -57,7 +58,7 @@ export class TeamsController {
   @Post('invite')
   @RequirePermission('member:manage')
   async invite(@CurrentUser() user: AuthUser, @Body() dto: InviteMemberDto) {
-    return ok(await this.organizations.invite(user, dto), 'Đã gửi lời mời thành viên');
+    return ok(await this.organizations.invite(user, dto), t('org.invited'));
   }
 
   @Patch('members/:memberId/role')
@@ -67,10 +68,7 @@ export class TeamsController {
     @Param('memberId', ParseUUIDPipe) memberId: string,
     @Body() dto: UpdateMemberRoleDto,
   ) {
-    return ok(
-      await this.organizations.updateRole(user, memberId, dto),
-      'Cập nhật quyền thành công',
-    );
+    return ok(await this.organizations.updateRole(user, memberId, dto), t('org.role_updated'));
   }
 
   @Delete('members/:memberId')
@@ -78,6 +76,6 @@ export class TeamsController {
   @RequirePermission('member:manage')
   async remove(@CurrentUser() user: AuthUser, @Param('memberId', ParseUUIDPipe) memberId: string) {
     await this.organizations.removeMember(user, memberId);
-    return ok(null, 'Đã xóa thành viên khỏi tổ chức');
+    return ok(null, t('org.member_removed'));
   }
 }

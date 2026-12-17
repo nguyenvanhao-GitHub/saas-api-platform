@@ -9,7 +9,7 @@ import { ToastContainerComponent } from './core/components/toast-container.compo
   template: `
     <app-toast-container />
     <router-outlet></router-outlet>
-  `
+  `,
 })
 export class AppComponent {
   title = 'saas-api-platform-frontend';

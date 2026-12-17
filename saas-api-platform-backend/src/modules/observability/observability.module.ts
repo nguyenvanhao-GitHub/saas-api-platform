@@ -6,6 +6,7 @@ import {
 } from './application/alerts-notifications.service';
 import { AnalyticsService } from './application/analytics.service';
 import { DashboardService } from './application/dashboard.service';
+import { UsageAlertEvaluator } from './application/usage-alert-evaluator';
 import {
   AlertsController,
   AnalyticsController,
@@ -32,6 +33,7 @@ import { TelemetryMongoService } from './telemetry/telemetry-mongo.service';
     AlertsService,
     NotificationsService,
     AuditLogService,
+    UsageAlertEvaluator,
   ],
   exports: [TelemetryMongoService],
 })

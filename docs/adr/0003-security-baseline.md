@@ -20,3 +20,20 @@ Problems found while reviewing the original code, and how each is now handled.
 | Unhandled errors returned the raw exception message | RFC 7807 responses; internal details are only logged |
 | Weak secrets silently defaulted in production | Environment validated with zod at boot; production refuses dev secrets |
 | Login response time revealed whether an email was registered | bcrypt compare against a dummy hash when the user does not exist |
+
+## Refresh tokens across browser tabs (2026-12-17)
+
+Refresh tokens rotate on every use, and presenting a consumed token revokes its whole
+family (OAuth 2.0 security BCP). Browsers share the refresh cookie between tabs, so two
+tabs refreshing at the same moment looked like theft: the second request carried the
+token the first had just consumed, and the user was logged out everywhere.
+
+- Consuming a token is an atomic `SET NX` claim, so two concurrent requests cannot both
+  mint a successor.
+- A consumed token presented again within `JWT_REFRESH_REUSE_GRACE_SECONDS` (default 20)
+  gets an access token but no new refresh token, and the family stays alive.
+- After that window a replay is still treated as theft and revokes the family.
+
+Trade-off: someone who steals a refresh token and uses it within seconds of the real user
+gets one access token (15 minutes) but cannot continue the session, since no refresh
+token is issued to them.

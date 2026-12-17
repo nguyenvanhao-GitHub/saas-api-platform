@@ -16,6 +16,7 @@ import { UserRole } from '@prisma/client';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { maskPiiData } from '../../../../shared/utils/crypto.util';
 import { ApiKeysService } from '../../application/api-keys.service';
 import { GatewayPoliciesService } from '../../application/gateway-policies.service';
@@ -30,6 +31,8 @@ import {
   MaskPreviewDto,
   UpdateUpstreamApiDto,
 } from './dto/gateway.dto';
+import { ApiKeyResponse, CreatedApiKeyResponse } from './dto/gateway.responses';
+import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Gateway: upstream APIs')
 @ApiBearerAuth()
@@ -53,7 +56,7 @@ export class UpstreamApisController {
   @RequirePermission('upstream:write')
   @ApiOperation({ summary: 'Register an upstream API. Private / internal addresses are refused.' })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateUpstreamApiDto) {
-    return ok(await this.apis.create(user, dto), 'Đã thêm API upstream');
+    return ok(await this.apis.create(user, dto), t('gateway.api_created'));
   }
 
   @Patch(':id')
@@ -63,14 +66,14 @@ export class UpstreamApisController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUpstreamApiDto,
   ) {
-    return ok(await this.apis.update(user, id, dto), 'Đã cập nhật API upstream');
+    return ok(await this.apis.update(user, id, dto), t('gateway.api_updated'));
   }
 
   @Delete(':id')
   @RequirePermission('upstream:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.apis.remove(user, id);
-    return ok(null, 'Đã xóa API upstream');
+    return ok(null, t('gateway.api_deleted'));
   }
 }
 
@@ -82,6 +85,7 @@ export class ApiKeysController {
 
   @Get()
   @RequirePermission('apikey:read')
+  @ApiOkEnvelope(ApiKeyResponse, { isArray: true })
   async list(@CurrentUser() user: AuthUser) {
     return ok(await this.keys.list(user));
   }
@@ -89,12 +93,14 @@ export class ApiKeysController {
   @Post()
   @RequirePermission('apikey:write')
   @ApiOperation({ summary: 'Create a key. The full key is returned once and never stored.' })
+  @ApiOkEnvelope(CreatedApiKeyResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateApiKeyDto) {
-    return ok(await this.keys.create(user, dto), 'Đã tạo API key, hãy lưu lại ngay');
+    return ok(await this.keys.create(user, dto), t('gateway.key_created'));
   }
 
   @Patch(':id/toggle')
   @RequirePermission('apikey:write')
+  @ApiOkEnvelope(ApiKeyResponse)
   async toggle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.keys.toggle(user, id));
   }
@@ -103,7 +109,7 @@ export class ApiKeysController {
   @RequirePermission('apikey:write')
   async revoke(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.keys.revoke(user, id);
-    return ok(null, 'Đã thu hồi API key');
+    return ok(null, t('gateway.key_revoked'));
   }
 }
 
@@ -124,7 +130,7 @@ export class FirewallController {
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateFirewallRuleDto) {
     return ok(
       await this.policies.createFirewallRule(user, { organizationId: user.orgId }, dto),
-      'Đã thêm quy tắc tường lửa',
+      t('gateway.firewall_created'),
     );
   }
 
@@ -138,7 +144,7 @@ export class FirewallController {
   @RequirePermission('firewall:write')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.policies.deleteFirewallRule(user, { organizationId: user.orgId }, id);
-    return ok(null, 'Đã xóa quy tắc tường lửa');
+    return ok(null, t('gateway.firewall_deleted'));
   }
 }
 
@@ -161,7 +167,7 @@ export class PlatformFirewallController {
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateFirewallRuleDto) {
     return ok(
       await this.policies.createFirewallRule(user, this.scope, dto),
-      'Đã thêm quy tắc toàn hệ thống',
+      t('gateway.firewall_platform_created'),
     );
   }
 
@@ -173,7 +179,7 @@ export class PlatformFirewallController {
   @Delete(':id')
   async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.policies.deleteFirewallRule(user, this.scope, id);
-    return ok(null, 'Đã xóa quy tắc tường lửa');
+    return ok(null, t('gateway.firewall_deleted'));
   }
 }
 

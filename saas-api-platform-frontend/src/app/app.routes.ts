@@ -8,7 +8,7 @@ export const routes: Routes = [
   {
     path: 'status',
     loadComponent: () =>
-      import('./pages/public/status/status.component').then((m) => m.PublicStatusComponent),
+      import('./features/public/status/status.component').then((m) => m.PublicStatusComponent),
   },
 
   // Auth Layout Routes
@@ -21,13 +21,13 @@ export const routes: Routes = [
         path: 'login',
         canActivate: [guestGuard],
         loadComponent: () =>
-          import('./pages/auth/login/login.component').then((m) => m.LoginComponent),
+          import('./features/auth/login/login.component').then((m) => m.LoginComponent),
       },
       {
         path: 'register',
         canActivate: [guestGuard],
         loadComponent: () =>
-          import('./pages/auth/register/register.component').then((m) => m.RegisterComponent),
+          import('./features/auth/register/register.component').then((m) => m.RegisterComponent),
       },
     ],
   },
@@ -42,14 +42,14 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         loadComponent: () =>
-          import('./pages/developer/dashboard/dashboard.component').then(
+          import('./features/observability/dashboard/dashboard.component').then(
             (m) => m.DeveloperDashboardComponent,
           ),
       },
       {
         path: 'marketplace',
         loadComponent: () =>
-          import('./pages/developer/marketplace/marketplace.component').then(
+          import('./features/billing/marketplace/marketplace.component').then(
             (m) => m.MarketplaceComponent,
           ),
       },
@@ -76,7 +76,7 @@ export const routes: Routes = [
         canActivate: [permissionGuard('firewall:read')],
         data: { scope: 'org' },
         loadComponent: () =>
-          import('./pages/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
+          import('./features/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
       },
       {
         path: 'playground',
@@ -92,53 +92,50 @@ export const routes: Routes = [
       {
         path: 'webhooks',
         loadComponent: () =>
-          import('./pages/developer/webhooks/webhooks.component').then((m) => m.WebhooksComponent),
+          import('./features/webhooks/endpoints/webhooks.component').then(
+            (m) => m.WebhooksComponent,
+          ),
       },
       {
         path: 'invoices',
         loadComponent: () =>
-          import('./pages/developer/invoices/invoices.component').then((m) => m.InvoicesComponent),
+          import('./features/billing/invoices/invoices.component').then((m) => m.InvoicesComponent),
       },
       {
         path: 'profile',
         loadComponent: () =>
-          import('./pages/developer/profile/profile.component').then((m) => m.ProfileComponent),
+          import('./features/identity/profile/profile.component').then((m) => m.ProfileComponent),
       },
       {
         path: 'alerts',
         loadComponent: () =>
-          import('./pages/developer/alerts/alerts.component').then((m) => m.AlertsComponent),
+          import('./features/observability/alerts/alerts.component').then((m) => m.AlertsComponent),
       },
       {
         path: 'teams',
         canActivate: [permissionGuard('member:read')],
         loadComponent: () =>
-          import('./pages/developer/teams/teams.component').then((m) => m.TeamsComponent),
+          import('./features/identity/teams/teams.component').then((m) => m.TeamsComponent),
       },
       {
         path: 'tracing',
         canActivate: [permissionGuard('usage:read')],
         loadComponent: () =>
-          import('./pages/developer/tracing/tracing.component').then((m) => m.TracingComponent),
-      },
-      {
-        path: 'docs-explorer',
-        loadComponent: () =>
-          import('./pages/docs-explorer/docs-explorer.component').then(
-            (m) => m.DocsExplorerComponent,
+          import('./features/observability/tracing/tracing.component').then(
+            (m) => m.TracingComponent,
           ),
       },
       {
         path: 'support-tickets',
         loadComponent: () =>
-          import('./pages/developer/support-tickets/support-tickets.component').then(
+          import('./features/support/tickets/support-tickets.component').then(
             (m) => m.SupportTicketsComponent,
           ),
       },
       {
         path: 'billing-calculator',
         loadComponent: () =>
-          import('./pages/developer/billing-calculator/billing-calculator.component').then(
+          import('./features/billing/billing-calculator/billing-calculator.component').then(
             (m) => m.BillingCalculatorComponent,
           ),
       },
@@ -148,7 +145,7 @@ export const routes: Routes = [
         path: 'admin/dashboard',
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./pages/admin/admin-dashboard/admin-dashboard.component').then(
+          import('./features/admin/admin-dashboard/admin-dashboard.component').then(
             (m) => m.AdminDashboardComponent,
           ),
       },
@@ -156,32 +153,34 @@ export const routes: Routes = [
         path: 'admin/users',
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./pages/admin/users/users.component').then((m) => m.AdminUsersComponent),
+          import('./features/admin/users/users.component').then((m) => m.AdminUsersComponent),
       },
       {
         path: 'admin/products',
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./pages/admin/products/products.component').then((m) => m.AdminProductsComponent),
+          import('./features/admin/products/products.component').then(
+            (m) => m.AdminProductsComponent,
+          ),
       },
       {
         path: 'admin/coupons',
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./pages/admin/coupons/coupons.component').then((m) => m.AdminCouponsComponent),
+          import('./features/admin/coupons/coupons.component').then((m) => m.AdminCouponsComponent),
       },
       {
         path: 'admin/firewall',
         canActivate: [adminGuard],
         data: { scope: 'platform' },
         loadComponent: () =>
-          import('./pages/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
+          import('./features/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
       },
       {
         path: 'admin/audit-logs',
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./pages/admin/audit-logs/audit-logs.component').then(
+          import('./features/admin/audit-logs/audit-logs.component').then(
             (m) => m.AdminAuditLogsComponent,
           ),
       },

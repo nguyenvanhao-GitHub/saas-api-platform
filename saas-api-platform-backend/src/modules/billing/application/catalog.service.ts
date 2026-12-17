@@ -5,6 +5,7 @@ import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { PricingRules } from '../domain/pricing.rules';
 import {
   CalculateQuoteDto,
@@ -12,34 +13,50 @@ import {
   UpsertProductDto,
   ValidateCouponDto,
 } from '../presentation/http/dto/billing.dto';
+import { t } from '../../../shared/i18n/translate';
+import { notificationContent } from '../../../shared/i18n/notifications';
 
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
+const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
+export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
+
+const toProductView = (product: ApiProduct): ProductView => ({
+  ...product,
+  basePrice: Number(product.basePrice),
+});
+
 @Injectable()
 export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly webhooks: WebhooksService,
   ) {}
 
   // ---- Products -----------------------------------------------------------
 
-  async listProducts(): Promise<ApiProduct[]> {
-    const cached = await this.redis.getJson<ApiProduct[]>(PRODUCTS_CACHE_KEY);
+  /**
+   * Decimal prices are converted before caching: a Prisma Decimal serializes
+   * to a string, so the cached copy would otherwise disagree with the contract.
+   */
+  async listProducts(): Promise<ProductView[]> {
+    const cached = await this.redis.getJson<ProductView[]>(PRODUCTS_CACHE_KEY);
     if (cached) return cached;
     const items = await this.prisma.apiProduct.findMany({
       where: { isDeleted: false },
       orderBy: { createdAt: 'asc' },
     });
-    await this.redis.setJson(PRODUCTS_CACHE_KEY, items, 120);
-    return items;
+    const views = items.map(toProductView);
+    await this.redis.setJson(PRODUCTS_CACHE_KEY, views, 120);
+    return views;
   }
 
   async getProduct(id: string): Promise<ApiProduct> {
     const product = await this.prisma.apiProduct.findFirst({ where: { id, isDeleted: false } });
-    if (!product) throw new NotFoundException('Không tìm thấy gói API');
+    if (!product) throw new NotFoundException(t('billing.product_not_found'));
     return product;
   }
 
@@ -83,26 +100,39 @@ export class CatalogService {
 
   async subscribe(user: AuthUser, productId: string) {
     const product = await this.getProduct(productId);
+    // A plan belongs to the organization; the member who subscribed is recorded.
     const subscription = await this.prisma.subscription.upsert({
-      where: { userId_productId: { userId: user.userId, productId } },
-      update: { status: 'ACTIVE', isDeleted: false },
-      create: { userId: user.userId, productId, createdBy: user.email },
+      where: { organizationId_productId: { organizationId: user.orgId, productId } },
+      update: { status: 'ACTIVE', isDeleted: false, updatedBy: user.email },
+      create: {
+        organizationId: user.orgId,
+        userId: user.userId,
+        productId,
+        createdBy: user.email,
+      },
       include: { product: true, user: PUBLIC_USER },
     });
     await this.prisma.notification.create({
       data: {
         userId: user.userId,
-        title: 'Đăng ký gói API thành công',
-        content: `Bạn đã kích hoạt gói ${product.name} (${product.planType}).`,
+        ...notificationContent('subscribed', {
+          product: product.name,
+          planType: product.planType,
+        }),
         type: 'SUCCESS',
       },
+    });
+    await this.webhooks.publish(user.orgId, 'subscription.created', {
+      subscriptionId: subscription.id,
+      productCode: product.code,
+      planType: product.planType,
     });
     return subscription;
   }
 
   mySubscriptions(user: AuthUser) {
     return this.prisma.subscription.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       include: { product: true, user: PUBLIC_USER },
       orderBy: { createdAt: 'desc' },
     });
@@ -110,10 +140,13 @@ export class CatalogService {
 
   async cancelSubscription(user: AuthUser, id: string): Promise<void> {
     const sub = await this.prisma.subscription.findFirst({
-      where: { id, userId: user.userId, isDeleted: false },
+      where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!sub) throw new NotFoundException('Không tìm thấy gói đăng ký');
-    await this.prisma.subscription.update({ where: { id }, data: { status: 'CANCELLED' } });
+    if (!sub) throw new NotFoundException(t('billing.subscription_not_found'));
+    await this.prisma.subscription.update({
+      where: { id },
+      data: { status: 'CANCELLED', updatedBy: user.email },
+    });
   }
 
   async allSubscriptions(query: PaginationQueryDto) {
@@ -121,7 +154,7 @@ export class CatalogService {
     const [items, total] = await Promise.all([
       this.prisma.subscription.findMany({
         where,
-        include: { product: true, user: PUBLIC_USER },
+        include: { product: true, user: PUBLIC_USER, organization: ORG_SUMMARY },
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
@@ -174,25 +207,27 @@ export class CatalogService {
     const coupon = dto.couponCode
       ? await this.findUsableCoupon(dto.couponCode).catch(() => null)
       : null;
-    return PricingRules.calculate({
+    const quote = PricingRules.calculate({
       planType: dto.planType,
       basePriceUsd: dto.basePriceUsd,
       requestsUsed: dto.requestsUsed,
       couponDiscountType: coupon?.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | undefined,
       couponDiscountValue: coupon ? Number(coupon.discountValue) : undefined,
     });
+    // An unusable code does not fail the quote, but the caller must be able to tell.
+    return { ...quote, appliedCouponCode: coupon?.code ?? null };
   }
 
   private async findUsableCoupon(code: string): Promise<Coupon> {
     const coupon = await this.prisma.coupon.findFirst({
       where: { code, status: 'ACTIVE', isDeleted: false },
     });
-    if (!coupon) throw new NotFoundException('Mã giảm giá không hợp lệ');
+    if (!coupon) throw new NotFoundException(t('billing.coupon_invalid'));
     if (coupon.expiresAt && coupon.expiresAt < new Date()) {
-      throw new BadRequestException('Mã giảm giá đã hết hạn');
+      throw new BadRequestException(t('billing.coupon_expired'));
     }
     if (coupon.timesUsed >= coupon.maxUses) {
-      throw new BadRequestException('Mã giảm giá đã hết lượt sử dụng');
+      throw new BadRequestException(t('billing.coupon_used_up'));
     }
     return coupon;
   }

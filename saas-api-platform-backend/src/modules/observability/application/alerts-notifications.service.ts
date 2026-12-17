@@ -4,6 +4,8 @@ import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { CreateUsageAlertDto } from '../presentation/http/dto/observability.dto';
+import { t } from '../../../shared/i18n/translate';
+import { localizeNotification, notificationContent } from '../../../shared/i18n/notifications';
 
 @Injectable()
 export class AlertsService {
@@ -11,7 +13,7 @@ export class AlertsService {
 
   list(user: AuthUser) {
     return this.prisma.usageAlert.findMany({
-      where: { userId: user.userId, isDeleted: false },
+      where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -19,6 +21,7 @@ export class AlertsService {
   create(user: AuthUser, dto: CreateUsageAlertDto) {
     return this.prisma.usageAlert.create({
       data: {
+        organizationId: user.orgId,
         userId: user.userId,
         thresholdPercentage: dto.thresholdPercentage,
         channel: dto.channel,
@@ -43,8 +46,7 @@ export class AlertsService {
       this.prisma.notification.create({
         data: {
           userId: user.userId,
-          title: `Cảnh báo thử nghiệm (${alert.thresholdPercentage}%)`,
-          content: `Kênh cảnh báo ${alert.channel} đang hoạt động bình thường.`,
+          ...notificationContent('alert_test', { threshold: alert.thresholdPercentage }),
           type: 'WARNING',
         },
       }),
@@ -53,9 +55,9 @@ export class AlertsService {
 
   private async findOwned(user: AuthUser, id: string) {
     const alert = await this.prisma.usageAlert.findFirst({
-      where: { id, userId: user.userId, isDeleted: false },
+      where: { id, organizationId: user.orgId, isDeleted: false },
     });
-    if (!alert) throw new NotFoundException('Không tìm thấy cảnh báo');
+    if (!alert) throw new NotFoundException(t('obs.alert_not_found'));
     return alert;
   }
 }
@@ -75,7 +77,7 @@ export class NotificationsService {
       }),
       this.prisma.notification.count({ where }),
     ]);
-    return toPageResponse(items, total, query.page, query.size);
+    return toPageResponse(items.map(localizeNotification), total, query.page, query.size);
   }
 
   unreadCount(user: AuthUser) {
@@ -88,11 +90,12 @@ export class NotificationsService {
     const item = await this.prisma.notification.findFirst({
       where: { id, userId: user.userId, isDeleted: false },
     });
-    if (!item) throw new NotFoundException('Không tìm thấy thông báo');
-    return this.prisma.notification.update({
+    if (!item) throw new NotFoundException(t('obs.notification_not_found'));
+    const updated = await this.prisma.notification.update({
       where: { id },
       data: { isRead: true, readAt: new Date() },
     });
+    return localizeNotification(updated);
   }
 
   async markAllRead(user: AuthUser): Promise<void> {

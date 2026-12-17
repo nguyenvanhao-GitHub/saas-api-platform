@@ -28,6 +28,8 @@ export const envSchema = z
       .int()
       .positive()
       .default(7 * 24 * 3600),
+    /** A refresh token replayed within this window is a second tab, not theft. */
+    JWT_REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(120).default(20),
 
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
     PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('true'),

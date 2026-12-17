@@ -98,7 +98,7 @@ import { ToastService } from '../services/toast.service';
           <!-- Close Action -->
           <button
             (click)="dismiss(toast.id)"
-            aria-label="Dismiss toast"
+            aria-label="✕"
             class="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

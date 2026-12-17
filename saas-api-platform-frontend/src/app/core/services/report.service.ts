@@ -5,7 +5,7 @@ import { AdminDashboard, ApiResponse, DeveloperDashboard } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ReportService {
   private readonly apiUrl = `${environment.apiBaseUrl}/reports`;

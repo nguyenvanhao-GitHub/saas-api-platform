@@ -7,6 +7,7 @@ import { ApiKeyItem, CreatedApiKey } from '../../core/models';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
+import { TranslationService } from '../../core/services/translation.service';
 
 @Component({
   selector: 'app-api-keys-page',
@@ -17,10 +18,9 @@ import { UpstreamApi } from './gateway.models';
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">API keys</h1>
+          <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('keys.title') }}</h1>
           <p class="text-sm text-slate-400 mt-1">
-            Key thuộc về tổ chức. Hệ thống chỉ lưu bản băm SHA-256, nên key đầy đủ chỉ hiển thị một
-            lần khi tạo.
+            {{ i18n.t('keys.subtitle') }}
           </p>
         </div>
         <button
@@ -28,7 +28,7 @@ import { UpstreamApi } from './gateway.models';
           (click)="openCreate()"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
         >
-          + Tạo key
+          {{ i18n.t('keys.create_btn') }}
         </button>
       </div>
 
@@ -38,18 +38,18 @@ import { UpstreamApi } from './gateway.models';
         <div
           class="glass-panel p-10 rounded-2xl border border-slate-800 text-center text-slate-300"
         >
-          Chưa có API key nào.
+          {{ i18n.t('keys.empty') }}
         </div>
       } @else {
         <div class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
           <table class="w-full text-sm">
             <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
               <tr>
-                <th class="text-left px-4 py-3">Tên</th>
-                <th class="text-left px-4 py-3">Key</th>
-                <th class="text-left px-4 py-3">Phạm vi</th>
-                <th class="text-right px-4 py-3">Giới hạn</th>
-                <th class="text-left px-4 py-3">Dùng lần cuối</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_name') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_key') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_scope') }}</th>
+                <th class="text-right px-4 py-3">{{ i18n.t('keys.th_limit') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_last_used') }}</th>
                 <th class="px-4 py-3"></th>
               </tr>
             </thead>
@@ -62,13 +62,19 @@ import { UpstreamApi } from './gateway.models';
                   </td>
                   <td class="px-4 py-3 font-mono text-xs text-slate-300">{{ key.maskedKey }}</td>
                   <td class="px-4 py-3 text-xs text-slate-300">
-                    {{ key.allowedApis.length ? key.allowedApis.join(', ') : 'Tất cả API' }}
+                    {{
+                      key.allowedApis.length ? key.allowedApis.join(', ') : i18n.t('keys.all_apis')
+                    }}
                   </td>
                   <td class="px-4 py-3 text-right text-slate-300">
-                    {{ key.rateLimitPerMinute }}/phút
+                    {{ i18n.t('common.per_min', { n: key.rateLimitPerMinute }) }}
                   </td>
                   <td class="px-4 py-3 text-xs text-slate-400">
-                    {{ key.lastUsedAt ? (key.lastUsedAt | date: 'dd/MM HH:mm') : 'Chưa dùng' }}
+                    {{
+                      key.lastUsedAt
+                        ? (key.lastUsedAt | date: 'dd/MM HH:mm')
+                        : i18n.t('keys.never_used')
+                    }}
                   </td>
                   <td class="px-4 py-3 text-right whitespace-nowrap">
                     <span
@@ -86,13 +92,13 @@ import { UpstreamApi } from './gateway.models';
                         (click)="toggle(key)"
                         class="text-xs text-amber-300 hover:text-amber-200 mr-2"
                       >
-                        {{ key.isActive ? 'Tạm dừng' : 'Bật lại' }}
+                        {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
                       </button>
                       <button
                         (click)="revoke(key)"
                         class="text-xs text-rose-400 hover:text-rose-300"
                       >
-                        Thu hồi
+                        {{ i18n.t('keys.revoke') }}
                       </button>
                     </ng-container>
                   </td>
@@ -112,9 +118,9 @@ import { UpstreamApi } from './gateway.models';
             (ngSubmit)="create()"
             class="glass-panel w-full max-w-lg rounded-2xl border border-slate-700 p-6 space-y-4"
           >
-            <h2 class="text-lg font-bold text-white">Tạo API key</h2>
+            <h2 class="text-lg font-bold text-white">{{ i18n.t('keys.modal_title') }}</h2>
             <label class="block text-xs text-slate-300">
-              Tên key
+              {{ i18n.t('keys.field_name') }}
               <input
                 formControlName="keyName"
                 placeholder="Production backend"
@@ -123,7 +129,7 @@ import { UpstreamApi } from './gateway.models';
             </label>
 
             <div class="text-xs text-slate-300">
-              Được gọi API nào (bỏ trống = tất cả)
+              {{ i18n.t('keys.field_scope') }}
               <div class="mt-2 flex flex-wrap gap-2">
                 @for (api of apis(); track api.id) {
                   <button
@@ -144,7 +150,7 @@ import { UpstreamApi } from './gateway.models';
 
             <div class="grid grid-cols-2 gap-3">
               <label class="block text-xs text-slate-300">
-                Giới hạn/phút
+                {{ i18n.t('apis.field_limit') }}
                 <input
                   type="number"
                   formControlName="rateLimitPerMinute"
@@ -152,7 +158,7 @@ import { UpstreamApi } from './gateway.models';
                 />
               </label>
               <label class="block text-xs text-slate-300">
-                Hết hạn (tuỳ chọn)
+                {{ i18n.t('keys.field_expires') }}
                 <input
                   type="date"
                   formControlName="expiresAt"
@@ -161,7 +167,7 @@ import { UpstreamApi } from './gateway.models';
               </label>
             </div>
             <label class="block text-xs text-slate-300">
-              IP được phép (CIDR, phân cách bằng dấu phẩy, tuỳ chọn)
+              {{ i18n.t('keys.field_ips') }}
               <input
                 formControlName="ipWhitelist"
                 placeholder="203.0.113.0/24"
@@ -175,14 +181,14 @@ import { UpstreamApi } from './gateway.models';
                 (click)="formOpen.set(false)"
                 class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs"
               >
-                Hủy
+                {{ i18n.t('btn.cancel') }}
               </button>
               <button
                 type="submit"
                 [disabled]="form.invalid || saving()"
                 class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
               >
-                Tạo key
+                {{ i18n.t('keys.submit') }}
               </button>
             </div>
           </form>
@@ -196,10 +202,9 @@ import { UpstreamApi } from './gateway.models';
           <div
             class="glass-panel w-full max-w-lg rounded-2xl border border-amber-500/40 p-6 space-y-4"
           >
-            <h2 class="text-lg font-bold text-white">Lưu key ngay bây giờ</h2>
+            <h2 class="text-lg font-bold text-white">{{ i18n.t('keys.once_title') }}</h2>
             <p class="text-sm text-amber-200">
-              Đây là lần duy nhất key được hiển thị. Hệ thống chỉ giữ bản băm, nên không ai (kể cả
-              quản trị viên) xem lại được.
+              {{ i18n.t('keys.once_hint') }}
             </p>
             <div class="flex items-center gap-2">
               <code
@@ -210,7 +215,7 @@ import { UpstreamApi } from './gateway.models';
                 (click)="copyKey(key.apiKey)"
                 class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
               >
-                Sao chép
+                {{ i18n.t('btn.copy') }}
               </button>
             </div>
             <div class="flex justify-end">
@@ -218,7 +223,7 @@ import { UpstreamApi } from './gateway.models';
                 (click)="created.set(null)"
                 class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
               >
-                Tôi đã lưu key
+                {{ i18n.t('keys.saved_btn') }}
               </button>
             </div>
           </div>
@@ -228,6 +233,7 @@ import { UpstreamApi } from './gateway.models';
   `,
 })
 export class ApiKeysPage implements OnInit {
+  protected readonly i18n = inject(TranslationService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -297,7 +303,7 @@ export class ApiKeysPage implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
-          this.toast.error(err.error?.detail ?? 'Không tạo được key');
+          this.toast.error(err.error?.detail ?? this.i18n.t('keys.create_failed'));
         },
       });
   }
@@ -306,27 +312,25 @@ export class ApiKeysPage implements OnInit {
     this.gateway.toggleKey(key.id).subscribe({
       next: (updated) =>
         this.keys.update((list) => list.map((k) => (k.id === key.id ? updated : k))),
-      error: (err: HttpErrorResponse) => this.toast.error(err.error?.detail ?? 'Thao tác thất bại'),
+      error: (err: HttpErrorResponse) =>
+        this.toast.error(err.error?.detail ?? this.i18n.t('common.action_failed')),
     });
   }
 
   revoke(key: ApiKeyItem): void {
-    if (
-      !confirm(`Thu hồi key "${key.keyName}"? Mọi request dùng key này sẽ bị từ chối ngay lập tức.`)
-    )
-      return;
+    if (!confirm(this.i18n.t('keys.confirm_revoke', { name: key.keyName }))) return;
     this.gateway.revokeKey(key.id).subscribe({
       next: () => {
         this.keys.update((list) => list.filter((k) => k.id !== key.id));
-        this.toast.success('Đã thu hồi key');
+        this.toast.success(this.i18n.t('keys.revoked'));
       },
       error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? 'Không thu hồi được key'),
+        this.toast.error(err.error?.detail ?? this.i18n.t('keys.revoke_failed')),
     });
   }
 
   copyKey(key: string): void {
     void navigator.clipboard.writeText(key);
-    this.toast.info('Đã sao chép key');
+    this.toast.info(this.i18n.t('keys.copied'));
   }
 }
