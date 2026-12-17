@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../../shared/auth/auth-user';
@@ -27,9 +32,12 @@ interface StoredTx {
   status: string;
 }
 
-function setup(options: { sandbox?: boolean; raceOnCreate?: boolean } = {}) {
+function setup(
+  options: { sandbox?: boolean; raceOnCreate?: boolean; invoiceStatus?: string } = {},
+) {
   const transactions = new Map<string, StoredTx>();
   const invoiceUpdates: unknown[] = [];
+  const state = { invoiceStatus: options.invoiceStatus ?? 'PENDING' };
   const db = {
     paymentTransaction: {
       create: jest.fn(({ data }: { data: StoredTx & { amount: number } }) => {
@@ -56,7 +64,14 @@ function setup(options: { sandbox?: boolean; raceOnCreate?: boolean } = {}) {
         return Promise.resolve(stored);
       }),
     },
-    invoice: { update: jest.fn((args: unknown) => (invoiceUpdates.push(args), Promise.resolve())) },
+    invoice: {
+      updateMany: jest.fn((args: { where: { id: string } }) => {
+        invoiceUpdates.push(args);
+        if (state.invoiceStatus === 'PAID') return Promise.resolve({ count: 0 });
+        state.invoiceStatus = 'PAID';
+        return Promise.resolve({ count: 1 });
+      }),
+    },
     notification: { create: jest.fn().mockResolvedValue({}) },
   };
   const prisma = {
@@ -65,7 +80,9 @@ function setup(options: { sandbox?: boolean; raceOnCreate?: boolean } = {}) {
       ...db.invoice,
       findFirst: jest.fn(({ where }: { where: { id?: string; invoiceNumber?: string } }) =>
         Promise.resolve(
-          where.id === invoice.id || where.invoiceNumber === invoice.invoiceNumber ? invoice : null,
+          where.id === invoice.id || where.invoiceNumber === invoice.invoiceNumber
+            ? { ...invoice, status: state.invoiceStatus }
+            : null,
         ),
       ),
     },
@@ -95,7 +112,7 @@ function setup(options: { sandbox?: boolean; raceOnCreate?: boolean } = {}) {
     webhooks as unknown as WebhooksService,
     config as unknown as ConfigService,
   );
-  return { service, prisma, db, realtime, webhooks, transactions, invoiceUpdates };
+  return { service, prisma, db, realtime, webhooks, transactions, invoiceUpdates, state };
 }
 
 const callback = (
@@ -121,7 +138,9 @@ describe('PaymentsService', () => {
         status: 'SUCCESS',
         duplicate: false,
       });
-      expect(invoiceUpdates).toEqual([{ where: { id: 'inv-1' }, data: { status: 'PAID' } }]);
+      expect(invoiceUpdates).toEqual([
+        { where: { id: 'inv-1', status: { not: 'PAID' } }, data: { status: 'PAID' } },
+      ]);
       expect(realtime.emitNotification).toHaveBeenCalledWith('user-1', {
         event: 'invoice:paid',
         invoiceId: 'inv-1',
@@ -148,6 +167,22 @@ describe('PaymentsService', () => {
       const result = await service.settleVerifiedCallback(callback());
       expect(result).toMatchObject({ transactionId: 'tx-winner', duplicate: true });
       expect(webhooks.publish).not.toHaveBeenCalled();
+    });
+
+    it('records a second transfer for a paid invoice as a refund case, without re-announcing it', async () => {
+      const { service, db, webhooks, realtime } = setup();
+      await service.settleVerifiedCallback(callback());
+      const second = await service.settleVerifiedCallback(
+        callback({ transactionReference: 'FT26002' }),
+      );
+
+      expect(second).toMatchObject({ status: 'DUPLICATE_PAYMENT', duplicate: false });
+      expect(db.paymentTransaction.create).toHaveBeenCalledTimes(2);
+      expect(webhooks.publish).toHaveBeenCalledTimes(1);
+      expect(realtime.emitNotification).toHaveBeenCalledTimes(1);
+      expect(db.notification.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ type: 'WARNING' }) }),
+      );
     });
 
     it('rejects a transfer without an invoice code in the memo', async () => {
@@ -199,12 +234,19 @@ describe('PaymentsService', () => {
       );
     });
 
+    it('refuses to simulate a transfer for an invoice that is already paid', async () => {
+      const { service } = setup({ sandbox: true, invoiceStatus: 'PAID' });
+      await expect(service.simulateTransfer(user, 'inv-1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
     it('runs the same settlement path with the exact amount due', async () => {
       const { service, db } = setup({ sandbox: true });
       const result = await service.simulateTransfer(user, 'inv-1');
       expect(result.amount).toBe(499_750);
       expect(result.transactionReference).toMatch(/^SANDBOX-/);
-      expect(db.invoice.update).toHaveBeenCalled();
+      expect(db.invoice.updateMany).toHaveBeenCalled();
     });
   });
 });
