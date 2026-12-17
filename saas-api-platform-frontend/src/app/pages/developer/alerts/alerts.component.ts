@@ -5,11 +5,12 @@ import { AlertService } from '../../../core/services/alert.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { UsageAlert } from '../../../core/models';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 
 @Component({
   selector: 'app-alerts',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HasPermissionDirective],
   template: `
     <div class="space-y-8">
       <!-- Header -->
@@ -20,6 +21,7 @@ import { UsageAlert } from '../../../core/models';
         </div>
 
         <button
+          *appHasPermission="'alert:write'"
           (click)="showModal.set(true)"
           class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
         >
@@ -136,6 +138,7 @@ import { UsageAlert } from '../../../core/models';
 
             <div class="flex items-center gap-2">
               <button
+                *appHasPermission="'alert:write'"
                 (click)="testAlert(a.id)"
                 class="px-3 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-semibold border border-brand-500/20 transition-all"
                 title="Gửi test"
@@ -143,6 +146,7 @@ import { UsageAlert } from '../../../core/models';
                 ⚡ Test Ping
               </button>
               <button
+                *appHasPermission="'alert:write'"
                 (click)="deleteAlert(a.id)"
                 class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs transition-all"
                 title="Xóa"

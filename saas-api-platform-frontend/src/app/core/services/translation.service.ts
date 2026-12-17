@@ -305,7 +305,8 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Cảnh Báo Hạn Mức Tự Động (Usage Alerts & Quotas)',
-      'alerts.subtitle': 'Đặt ngưỡng cảnh báo hạn mức; cảnh báo hiển thị trong ứng dụng',
+      'alerts.subtitle':
+        'Hệ thống kiểm tra 5 phút một lần và báo trong ứng dụng khi tổ chức đã dùng tới ngưỡng % số request miễn phí của tháng (gói theo lượt hoặc bậc thang). Mỗi quy tắc báo tối đa một lần mỗi tháng.',
       'alerts.create_btn': '+ Thiết Lập Cảnh Báo',
       'alerts.field_threshold': 'Ngưỡng Kích Hoạt Cảnh Báo (% Quota)',
       'alerts.field_channel': 'Kênh Gửi Thông Báo',
@@ -722,7 +723,8 @@ export class TranslationService {
 
       // Usage Alerts
       'alerts.title': 'Automated Usage Alerts & Budget Quotas',
-      'alerts.subtitle': 'Set usage thresholds; alerts are shown in the app',
+      'alerts.subtitle':
+        'Checked every 5 minutes: you are notified in the app when the organization has used the chosen share of its free monthly requests (metered or tiered plans). Each rule fires at most once a month.',
       'alerts.create_btn': '+ New Alert Rule',
       'alerts.field_threshold': 'Alert Trigger Threshold (% Quota)',
       'alerts.field_channel': 'Notification Channel',

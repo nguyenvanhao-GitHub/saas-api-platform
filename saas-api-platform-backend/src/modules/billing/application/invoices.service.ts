@@ -6,17 +6,14 @@ import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { PricingRules } from '../domain/pricing.rules';
+import { billingPeriodStart, PricingRules } from '../domain/pricing.rules';
 
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
 /** Prices on the public pricing page exclude VAT; invoices include it. */
 export const VAT_RATE = 0.1;
 
-/** First instant of the current calendar month, UTC: the billing period start. */
-export function billingPeriodStart(now = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
+export { billingPeriodStart };
 
 export function newInvoiceNumber(now = new Date()): string {
   return `INV-${now.getFullYear()}-${Date.now().toString().slice(-7)}${randomInt(100, 999)}`;

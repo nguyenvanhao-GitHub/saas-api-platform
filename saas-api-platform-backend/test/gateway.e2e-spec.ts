@@ -1,6 +1,8 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
+import { UsageAlertEvaluator } from '../src/modules/observability/application/usage-alert-evaluator';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
+import { RedisService } from '../src/shared/redis/redis.service';
 import { createAdminAndLogin, createTestApp, resetDatabase } from './helpers';
 import { startUpstreamStub, UpstreamStub } from './upstream-stub';
 
@@ -372,6 +374,51 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       .get(`/api/v1/payments/vietqr/${invoice.body.data.id}`)
       .set('Authorization', `Bearer ${stranger.token}`)
       .expect(404);
+  });
+
+  it('warns once when the organization has used 80% of its monthly allowance', async () => {
+    const admin = await createAdminAndLogin(app, prisma);
+    const product = await http
+      .post('/api/v1/products')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ name: 'Metered', basePrice: 0, planType: 'METERED', rateLimitPerMinute: 600 })
+      .expect(201);
+    const owner = await register('quota@acme.test');
+    await http
+      .post(`/api/v1/subscriptions/${product.body.data.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(201);
+    await http
+      .post('/api/v1/alerts')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ thresholdPercentage: 80 })
+      .expect(201);
+    await prisma.requestTrace.createMany({
+      data: Array.from({ length: 820 }, (_, i) => ({
+        organizationId: owner.orgId,
+        traceId: `req_quota_${i}`,
+        spanId: `span_${i}`,
+        serviceName: 'gateway',
+        endpoint: '/fx/rates',
+        httpMethod: 'GET',
+        httpStatus: 200,
+        durationMs: BigInt(5),
+      })),
+    });
+
+    const evaluator = app.get(UsageAlertEvaluator);
+    const redis = app.get(RedisService);
+    await redis.del('lock:usage-alerts');
+    await expect(evaluator.run()).resolves.toBe(1);
+    await redis.del('lock:usage-alerts');
+    await expect(evaluator.run()).resolves.toBe(0);
+
+    const notices = await http
+      .get('/api/v1/notifications/me')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const titles = (notices.body.data.content as Array<{ title: string }>).map((n) => n.title);
+    expect(titles.filter((t) => t.includes('82%'))).toHaveLength(1);
   });
 
   it('rotates refresh cookies and revokes the family when one is replayed', async () => {

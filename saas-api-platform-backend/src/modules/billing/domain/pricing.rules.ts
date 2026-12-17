@@ -1,5 +1,13 @@
 export type PlanType = 'FIXED' | 'METERED' | 'TIERED';
 
+/** Requests included each month in metered and tiered plans before overage starts. */
+export const INCLUDED_MONTHLY_REQUESTS = 1000;
+
+/** First instant of the current calendar month, UTC: the billing period start. */
+export function billingPeriodStart(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
 export interface BillingQuoteInput {
   planType: PlanType;
   basePriceUsd: number;
@@ -33,12 +41,12 @@ export class PricingRules {
     const tierBreakdown: BillingQuoteResult['tierBreakdown'] = [];
 
     if (input.planType === 'METERED') {
-      const billable = Math.max(0, calls - 1000);
+      const billable = Math.max(0, calls - INCLUDED_MONTHLY_REQUESTS);
       overage = Number((billable * 0.005).toFixed(2));
       tierBreakdown.push(
         {
           tier: 'Included Free Quota (0 - 1,000)',
-          calls: Math.min(calls, 1000),
+          calls: Math.min(calls, INCLUDED_MONTHLY_REQUESTS),
           unitPriceUsd: 0,
           amountUsd: 0,
         },
@@ -50,8 +58,8 @@ export class PricingRules {
         },
       );
     } else if (input.planType === 'TIERED') {
-      const t1 = Math.min(calls, 1000);
-      const t2 = Math.min(Math.max(0, calls - 1000), 9000);
+      const t1 = Math.min(calls, INCLUDED_MONTHLY_REQUESTS);
+      const t2 = Math.min(Math.max(0, calls - INCLUDED_MONTHLY_REQUESTS), 9000);
       const t3 = Math.max(0, calls - 10000);
       const amt2 = Number((t2 * 0.005).toFixed(2));
       const amt3 = Number((t3 * 0.003).toFixed(2));
