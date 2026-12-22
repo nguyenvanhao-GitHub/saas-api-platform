@@ -18,7 +18,10 @@ async function signUp(page: Page): Promise<{ token: string; orgSlug: string }> {
 }
 
 async function create(request: APIRequestContext, token: string, path: string, data: object) {
-  const res = await request.post(API + path, { headers: { Authorization: `Bearer ${token}` }, data });
+  const res = await request.post(API + path, {
+    headers: { Authorization: `Bearer ${token}` },
+    data,
+  });
   expect(res.status()).toBe(201);
   return (await res.json()).data;
 }
@@ -78,23 +81,21 @@ test('a plan is bought at the discounted price shown, and can be cancelled', asy
   const price = card.locator('.text-3xl');
   await expect(price).toHaveText('$49.00');
   await page.getByPlaceholder('Mã giảm giá...').fill('WELCOME50');
-  await page.getByRole('button', { name: 'Áp Dụng' }).click();
+  await page.getByRole('button', { name: 'Áp dụng' }).click();
   await expect(price).toHaveText('$24.50');
 
-  const asked: string[] = [];
-  page.on('dialog', (dialog) => {
-    asked.push(dialog.message());
-    void dialog.accept();
-  });
-  await card.getByRole('button', { name: 'Đăng Ký Gói Này' }).click();
+  const question = page.getByTestId('confirm-message');
+  await card.getByRole('button', { name: 'Đăng ký gói này' }).click();
+  await expect(question).toContainText('$24.50');
+  await page.getByTestId('confirm-yes').click();
   await expect(card.getByText('Đang áp dụng mã WELCOME50')).toBeVisible();
 
   // The price is part of the plan now, not of the code typed into the page.
   await page.reload();
   await expect(price).toHaveText('$24.50');
 
-  await card.getByRole('button', { name: 'Huỷ gói' }).click();
-  await expect(card.getByRole('button', { name: 'Đăng Ký Gói Này' })).toBeVisible();
-  expect(asked[0]).toContain('$24.50');
-  expect(asked[1]).toContain('Huỷ gói Growth?');
+  await card.getByRole('button', { name: 'Hủy gói' }).click();
+  await expect(question).toContainText('Hủy gói Growth?');
+  await page.getByTestId('confirm-yes').click();
+  await expect(card.getByRole('button', { name: 'Đăng ký gói này' })).toBeVisible();
 });

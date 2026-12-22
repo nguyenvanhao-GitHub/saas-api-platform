@@ -37,6 +37,14 @@ test('on a phone the menu is a drawer and pages fit the screen', async ({ page }
   await page.getByTestId('drawer-backdrop').click({ position: { x: 370, y: 400 } });
   await expect(sidebar).not.toBeInViewport();
 
+  // A table is a list of cards here, so the buttons of a row are not beside the screen.
   await page.goto('/api-keys');
+  await page.getByRole('button', { name: '+ Tạo key' }).click();
+  await page.locator('[formcontrolname="keyName"]').fill('phone key');
+  await page.locator('form').getByRole('button', { name: 'Tạo key' }).click();
+  await page.getByRole('button', { name: 'Tôi đã lưu key' }).click();
   await noSidewaysScroll(page);
+  const revoke = page.getByRole('button', { name: 'Thu hồi' });
+  await revoke.scrollIntoViewIfNeeded();
+  await expect(revoke).toBeInViewport({ ratio: 1 });
 });
