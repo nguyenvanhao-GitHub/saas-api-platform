@@ -1,10 +1,12 @@
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApiProduct, Coupon, Prisma } from '@prisma/client';
+import { AuditAction } from '../../../shared/audit/audit-actions';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { closedBillingPeriod, PricingRules } from '../domain/pricing.rules';
@@ -41,6 +43,7 @@ export class CatalogService {
     private readonly redis: RedisService,
     private readonly webhooks: WebhooksService,
     private readonly audit: AuditService,
+    private readonly realtime: RealtimeGateway,
     private readonly config?: ConfigService,
   ) {}
 
@@ -211,6 +214,7 @@ export class CatalogService {
       return subscription;
     });
     await this.redis.delByPrefix('gw:route:');
+    this.realtime.emitNotification(user.userId, { event: 'subscription:created' });
     return saved;
   }
 
@@ -300,7 +304,7 @@ export class CatalogService {
     await this.auditCoupon(user, 'COUPON_DELETED', coupon);
   }
 
-  private auditCoupon(user: AuthUser, action: string, coupon: Coupon) {
+  private auditCoupon(user: AuthUser, action: AuditAction, coupon: Coupon) {
     const unit = coupon.discountType === 'PERCENTAGE' ? '%' : ' USD';
     return this.audit.record(user, {
       action,

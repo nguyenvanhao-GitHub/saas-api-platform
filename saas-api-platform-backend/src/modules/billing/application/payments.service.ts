@@ -144,7 +144,7 @@ export class PaymentsService {
     }
 
     try {
-      const { tx, firstPayment } = await this.prisma.$transaction(async (db) => {
+      const { tx, firstPayment, notified } = await this.prisma.$transaction(async (db) => {
         // Conditional update: of two different transfers for the same invoice,
         // only one can move it to PAID, even when they arrive at the same time.
         const exact = dto.amount === expectedVnd;
@@ -177,7 +177,7 @@ export class PaymentsService {
             paymentGatewayResponse: JSON.stringify(dto),
           },
         });
-        if (!paid) return { tx: created, firstPayment: false };
+        if (!paid) return { tx: created, firstPayment: false, notified: false };
         await db.notification.create({
           data: firstPayment
             ? {
@@ -210,11 +210,11 @@ export class PaymentsService {
             },
             db,
           );
-        return { tx: created, firstPayment };
+        return { tx: created, firstPayment, notified: true };
       });
-      if (firstPayment) {
+      if (notified) {
         this.realtime.emitNotification(invoice.userId, {
-          event: 'invoice:paid',
+          event: firstPayment ? 'invoice:paid' : 'invoice:duplicate_payment',
           invoiceId: invoice.id,
         });
       }

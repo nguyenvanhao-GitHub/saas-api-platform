@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { closedBillingPeriod } from '../domain/pricing.rules';
@@ -72,13 +73,15 @@ function setup(
   };
   const webhooks = { publish: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const realtime = { emitNotification: jest.fn() };
   const service = new CatalogService(
     prisma as unknown as PrismaService,
     redis as unknown as RedisService,
     webhooks as unknown as WebhooksService,
     audit as unknown as AuditService,
+    realtime as unknown as RealtimeGateway,
   );
-  return { service, prisma, redis, webhooks, audit };
+  return { service, prisma, redis, webhooks, audit, realtime };
 }
 
 describe('CatalogService', () => {
@@ -89,6 +92,7 @@ describe('CatalogService', () => {
       redis as unknown as RedisService,
       webhooks as unknown as WebhooksService,
       audit as unknown as AuditService,
+      {} as RealtimeGateway,
       // Not a real ConfigService: it reads process.env first, so a local .env would win.
       { get: () => 26000 } as unknown as ConfigService,
     );

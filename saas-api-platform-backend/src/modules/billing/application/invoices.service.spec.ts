@@ -3,7 +3,9 @@ import { Prisma } from '@prisma/client';
 import { inflateSync } from 'zlib';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
+import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { closedBillingPeriod } from '../domain/pricing.rules';
 import { billingPeriodStart, csvCell, InvoicesService } from './invoices.service';
 
@@ -40,15 +42,19 @@ function setup(subscriptions: ReturnType<typeof plan>[], requests: number) {
       ),
       update: jest.fn(async () => invoice),
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([{ id: 'inv-9' }]),
+      count: jest.fn().mockResolvedValue(21),
     },
     notification: { create: jest.fn().mockResolvedValue({}) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const realtime = { emitNotification: jest.fn() };
   const service = new InvoicesService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
+    realtime as unknown as RealtimeGateway,
   );
-  return { service, prisma, audit };
+  return { service, prisma, audit, realtime };
 }
 
 /** Text of every compressed stream in a PDF. */
@@ -87,6 +93,33 @@ describe('InvoicesService', () => {
     });
     // The running month stays open: its calls go on the next invoice.
     expect(period.end.getTime()).toBeLessThanOrEqual(billingPeriodStart().getTime());
+  });
+
+  it('tells the console that a notification is waiting once the invoice is saved', async () => {
+    const { service, realtime } = setup([plan('FIXED', 29, '2026-11-01')], 0);
+    await service.generateFromUsage(owner);
+    expect(realtime.emitNotification).toHaveBeenCalledWith('u-1', { event: 'invoice:issued' });
+
+    const failed = setup([], 0);
+    await expect(failed.service.generateFromUsage(owner)).rejects.toThrow(BadRequestException);
+    expect(failed.realtime.emitNotification).not.toHaveBeenCalled();
+  });
+
+  it("reads one page of the organization's invoices", async () => {
+    const { service, prisma } = setup([], 0);
+    const query = Object.assign(new PaginationQueryDto(), { page: 2, size: 10 });
+    await expect(service.mine(owner, query)).resolves.toMatchObject({
+      content: [{ id: 'inv-9' }],
+      totalElements: 21,
+      totalPages: 3,
+    });
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', isDeleted: false },
+        skip: 20,
+        take: 10,
+      }),
+    );
   });
 
   it('charges only plans held when the month closed', async () => {

@@ -1,15 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { CreateUsageAlertDto } from '../presentation/http/dto/observability.dto';
+import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
+import {
+  CreateUsageAlertDto,
+  ListAuditLogsQuery,
+} from '../presentation/http/dto/observability.dto';
 import { t } from '../../../shared/i18n/translate';
 import { localizeNotification, notificationContent } from '../../../shared/i18n/notifications';
 
 @Injectable()
 export class AlertsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeGateway,
+  ) {}
 
   list(user: AuthUser) {
     return this.prisma.usageAlert.findMany({
@@ -47,6 +55,7 @@ export class AlertsService {
         type: 'WARNING',
       },
     });
+    this.realtime.emitNotification(user.userId, { event: 'alert:test', alertId: id });
   }
 
   private async findOwned(user: AuthUser, id: string) {
@@ -112,8 +121,13 @@ export class NotificationsService {
 export class AuditLogService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(query: PaginationQueryDto) {
-    const where = { isDeleted: false };
+  async list(query: ListAuditLogsQuery) {
+    const contains = { contains: query.search, mode: 'insensitive' as const };
+    const where: Prisma.AuditLogWhereInput = {
+      isDeleted: false,
+      action: query.action,
+      ...(query.search ? { OR: [{ userEmail: contains }, { description: contains }] } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,

@@ -6,7 +6,9 @@ import * as PDFDocument from 'pdfkit';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
+import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { ListInvoicesQuery } from '../presentation/http/dto/billing.dto';
 import {
   billingPeriodStart,
@@ -54,6 +56,7 @@ export class InvoicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly realtime: RealtimeGateway,
     private readonly config?: ConfigService,
   ) {}
 
@@ -84,7 +87,7 @@ export class InvoicesService {
     });
     if (existing) return existing;
     try {
-      return await this.prisma.$transaction(
+      const issued = await this.prisma.$transaction(
         async (db) => {
           const subscriptions = await db.subscription.findMany({
             // Plans held when the month closed. Cancelling afterwards does not
@@ -175,6 +178,8 @@ export class InvoicesService {
         },
         { isolationLevel: 'RepeatableRead' },
       );
+      this.realtime.emitNotification(user.userId, { event: 'invoice:issued' });
+      return issued;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         const winner = await this.prisma.invoice.findUnique({
@@ -187,12 +192,19 @@ export class InvoicesService {
     }
   }
 
-  mine(user: AuthUser) {
-    return this.prisma.invoice.findMany({
-      where: { organizationId: user.orgId, isDeleted: false },
-      include: { user: PUBLIC_USER },
-      orderBy: { createdAt: 'desc' },
-    });
+  async mine(user: AuthUser, query: PaginationQueryDto) {
+    const where = { organizationId: user.orgId, isDeleted: false };
+    const [items, total] = await Promise.all([
+      this.prisma.invoice.findMany({
+        where,
+        include: { user: PUBLIC_USER },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: query.skip,
+        take: query.size,
+      }),
+      this.prisma.invoice.count({ where }),
+    ]);
+    return toPageResponse(items, total, query.page, query.size);
   }
 
   async all(query: ListInvoicesQuery) {

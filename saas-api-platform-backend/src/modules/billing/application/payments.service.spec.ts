@@ -187,7 +187,10 @@ describe('PaymentsService', () => {
       expect(second).toMatchObject({ status: 'DUPLICATE_PAYMENT', duplicate: false });
       expect(db.paymentTransaction.create).toHaveBeenCalledTimes(2);
       expect(webhooks.publish).toHaveBeenCalledTimes(1);
-      expect(realtime.emitNotification).toHaveBeenCalledTimes(1);
+      expect(realtime.emitNotification.mock.calls.map(([, event]) => event.event)).toEqual([
+        'invoice:paid',
+        'invoice:duplicate_payment',
+      ]);
       expect(db.notification.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ type: 'WARNING' }) }),
       );

@@ -839,6 +839,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Admin: audit trail of the platform, newest first */
     get: operations['AuditLogsController_list'];
     put?: never;
     post?: never;
@@ -1054,7 +1055,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Invoices of the active organization */
+    /** Invoices of the active organization, newest first */
     get: operations['InvoicesController_mine'];
     put?: never;
     post?: never;
@@ -3542,6 +3543,48 @@ export interface operations {
       query?: {
         page?: number;
         size?: number;
+        action?:
+          | 'API_KEY_CREATED'
+          | 'API_KEY_PAUSED'
+          | 'API_KEY_RESUMED'
+          | 'API_KEY_REVOKED'
+          | 'COUPON_CREATED'
+          | 'COUPON_DELETED'
+          | 'ENDPOINT_POLICY_CREATED'
+          | 'ENDPOINT_POLICY_DELETED'
+          | 'ENDPOINT_POLICY_PAUSED'
+          | 'ENDPOINT_POLICY_RESUMED'
+          | 'FIREWALL_RULE_CREATED'
+          | 'FIREWALL_RULE_DELETED'
+          | 'FIREWALL_RULE_PAUSED'
+          | 'FIREWALL_RULE_RESUMED'
+          | 'FIRST_ADMIN_PROVISIONED'
+          | 'INVITATION_ACCEPTED'
+          | 'INVOICE_ISSUED'
+          | 'LOGIN'
+          | 'MEMBER_INVITED'
+          | 'MEMBER_REMOVED'
+          | 'MEMBER_ROLE_CHANGED'
+          | 'ORG_CREATED'
+          | 'PASSWORD_CHANGED'
+          | 'PASSWORD_RESET'
+          | 'PRODUCT_CREATED'
+          | 'PRODUCT_DELETED'
+          | 'PRODUCT_UPDATED'
+          | 'REGISTER'
+          | 'SUBSCRIPTION_CANCELLED'
+          | 'SUBSCRIPTION_CREATED'
+          | 'UPSTREAM_CREATED'
+          | 'UPSTREAM_DELETED'
+          | 'UPSTREAM_UPDATED'
+          | 'USER_LOCKED'
+          | 'USER_UNLOCKED'
+          | 'WEBHOOK_CREATED'
+          | 'WEBHOOK_DELETED'
+          | 'WEBHOOK_REPLAY'
+          | 'WEBHOOK_SECRET_ROTATED';
+        /** @description Part of the account email or the description */
+        search?: string;
       };
       header?: {
         /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -3964,7 +4007,10 @@ export interface operations {
   };
   InvoicesController_mine: {
     parameters: {
-      query?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
       header?: {
         /** @description Language of messages and errors. Unsupported languages fall back to vi. */
         'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
@@ -3981,7 +4027,9 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['InvoiceResponse'][];
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['InvoiceResponse'][];
+            };
           };
         };
       };

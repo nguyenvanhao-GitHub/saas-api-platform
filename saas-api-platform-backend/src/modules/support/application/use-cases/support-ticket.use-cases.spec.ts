@@ -68,7 +68,7 @@ function setup() {
     create: new CreateSupportTicketUseCase(repo, realtime),
     transition: new TransitionTicketStatusUseCase(repo, realtime),
     list: new ListSupportTicketsUseCase(repo),
-    comment: new AddTicketCommentUseCase(repo),
+    comment: new AddTicketCommentUseCase(repo, realtime),
   };
 }
 
@@ -164,8 +164,9 @@ describe('support ticket use cases', () => {
   });
 
   it('tells the customer about a reply, never about an internal note or their own comment', async () => {
-    const { create, comment, repo } = setup();
+    const { create, comment, repo, events } = setup();
     const ticket = await create.execute({ userId: 'u-1', title: 'Lỗi 502', description: 'd' });
+    events.emitNotification.mockClear();
     const addComment = jest.spyOn(repo, 'addComment');
     const staff = { userId: 's-1', email: 'agent@test', role: 'ADMIN', canModerate: true };
     const customer = { userId: 'u-1', email: 'dev@test', role: 'USER', canModerate: false };
@@ -179,6 +180,10 @@ describe('support ticket use cases', () => {
       { userId: 'u-1', code: ticket.code, title: 'Lỗi 502' },
       undefined,
       undefined,
+    ]);
+    // The open console hears of the reply at once, and only of the reply.
+    expect(events.emitNotification.mock.calls).toEqual([
+      ['u-1', { event: 'ticket:replied', ticketCode: ticket.code }],
     ]);
   });
 

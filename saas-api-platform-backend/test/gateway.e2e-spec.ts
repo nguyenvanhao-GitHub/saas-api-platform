@@ -701,7 +701,7 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       .get('/api/v1/invoices/me')
       .set('Authorization', `Bearer ${viewerInAcme}`)
       .expect(200);
-    expect(seen.body.data.map((i: { id: string }) => i.id)).toEqual([invoice.body.data.id]);
+    expect(seen.body.data.content.map((i: { id: string }) => i.id)).toEqual([invoice.body.data.id]);
     const plans = await http
       .get('/api/v1/subscriptions/me')
       .set('Authorization', `Bearer ${viewerInAcme}`)
@@ -722,7 +722,7 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       .get('/api/v1/invoices/me')
       .set('Authorization', `Bearer ${stranger.token}`)
       .expect(200);
-    expect(none.body.data).toEqual([]);
+    expect(none.body.data).toMatchObject({ content: [], totalElements: 0 });
     await http
       .get(`/api/v1/invoices/${invoice.body.data.id}/pdf`)
       .set('Authorization', `Bearer ${stranger.token}`)

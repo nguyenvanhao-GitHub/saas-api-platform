@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EndpointPolicy } from '@prisma/client';
+import { AuditAction } from '../../../shared/audit/audit-actions';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -132,7 +133,7 @@ export class GatewayPoliciesService {
     await this.cache.evictPolicies(policy.upstreamApiId);
   }
 
-  private auditPolicy(user: AuthUser, action: string, policy: EndpointPolicy) {
+  private auditPolicy(user: AuthUser, action: AuditAction, policy: EndpointPolicy) {
     return this.audit.record(user, {
       action,
       resourceType: 'ENDPOINT_POLICY',

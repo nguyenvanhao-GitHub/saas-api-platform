@@ -168,6 +168,7 @@ export class AddTicketCommentUseCase {
   constructor(
     @Inject(SUPPORT_TICKET_REPOSITORY)
     private readonly repo: SupportTicketRepositoryPort,
+    private readonly events: RealtimeGateway,
   ) {}
 
   /**
@@ -204,6 +205,12 @@ export class AddTicketCommentUseCase {
         status: ticket.status,
         firstRespondedAt,
         slaBreached: ticket.slaBreached || sla.breached,
+      });
+    }
+    if (answers) {
+      this.events.emitNotification(ticket.userId, {
+        event: 'ticket:replied',
+        ticketCode: ticket.code,
       });
     }
     return comment;

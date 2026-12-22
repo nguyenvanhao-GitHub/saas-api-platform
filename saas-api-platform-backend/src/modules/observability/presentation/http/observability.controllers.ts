@@ -27,7 +27,11 @@ import { AnalyticsService } from '../../application/analytics.service';
 import { DashboardService } from '../../application/dashboard.service';
 import { AnomalyDetectorRules } from '../../telemetry/domain/anomaly-detector.rules';
 import { TelemetryMongoService } from '../../telemetry/telemetry-mongo.service';
-import { CreateUsageAlertDto, DetectAnomaliesDto } from './dto/observability.dto';
+import {
+  CreateUsageAlertDto,
+  DetectAnomaliesDto,
+  ListAuditLogsQuery,
+} from './dto/observability.dto';
 import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Analytics')
@@ -169,7 +173,8 @@ export class AuditLogsController {
   constructor(private readonly audit: AuditLogService) {}
 
   @Get()
-  async list(@Query() query: PaginationQueryDto) {
+  @ApiOperation({ summary: 'Admin: audit trail of the platform, newest first' })
+  async list(@Query() query: ListAuditLogsQuery) {
     return ok(await this.audit.list(query));
   }
 }

@@ -21,6 +21,7 @@ import { Response } from 'express';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Public, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { CatalogService } from '../../application/catalog.service';
@@ -219,10 +220,10 @@ export class InvoicesController {
 
   @Get('me')
   @RequirePermission('billing:read')
-  @ApiOperation({ summary: 'Invoices of the active organization' })
-  @ApiOkEnvelope(InvoiceResponse, { isArray: true })
-  async mine(@CurrentUser() user: AuthUser) {
-    return ok(await this.invoices.mine(user));
+  @ApiOperation({ summary: 'Invoices of the active organization, newest first' })
+  @ApiOkEnvelope(InvoiceResponse, { isPage: true })
+  async mine(@CurrentUser() user: AuthUser, @Query() query: PaginationQueryDto) {
+    return ok(await this.invoices.mine(user, query));
   }
 
   @Get('admin')

@@ -404,6 +404,23 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
     });
   });
 
+  it('lets the administrator search the audit log, and nobody else read it', async () => {
+    const customer = await registerAndLogin(app, 'audited@test.local');
+    const admin = await createAdminAndLogin(app, prisma);
+    const list = (query: string, token = admin) =>
+      http.get(`/api/v1/audit-logs${query}`).set('Authorization', `Bearer ${token}`);
+
+    const found = await list('?action=REGISTER&search=AUDITED@test').expect(200);
+    expect(found.body.data).toMatchObject({
+      totalElements: 1,
+      content: [{ action: 'REGISTER', userEmail: 'audited@test.local' }],
+    });
+    const none = await list('?action=WEBHOOK_REPLAY').expect(200);
+    expect(none.body.data).toMatchObject({ totalElements: 0, content: [] });
+    await list('?action=NOPE').expect(400);
+    await list('', customer).expect(403);
+  });
+
   describe('support tickets', () => {
     it('enforces workflow permissions, ownership and valid transitions', async () => {
       const customer = await registerAndLogin(app, 'customer@test.local');

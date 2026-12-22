@@ -3,9 +3,10 @@ import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/auth-user';
 import { RequestContext } from '../http/request-context';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditAction } from './audit-actions';
 
 export interface AuditEntry {
-  action: string;
+  action: AuditAction;
   resourceType: string;
   resourceId?: string;
   description?: string;

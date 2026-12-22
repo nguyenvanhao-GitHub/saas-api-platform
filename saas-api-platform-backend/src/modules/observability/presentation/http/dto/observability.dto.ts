@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -12,9 +12,25 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { AUDIT_ACTIONS, AuditAction } from '../../../../../shared/audit/audit-actions';
+import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
 
 /** Only in-app delivery exists; other channels are accepted once they are built. */
 export const ALERT_CHANNELS = ['IN_APP'] as const;
+
+export class ListAuditLogsQuery extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: AUDIT_ACTIONS })
+  @IsOptional()
+  @IsIn(AUDIT_ACTIONS)
+  action?: AuditAction;
+
+  @ApiPropertyOptional({ description: 'Part of the account email or the description' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+}
 
 export class CreateUsageAlertDto {
   @ApiProperty({ default: 80, minimum: 1, maximum: 100 })
