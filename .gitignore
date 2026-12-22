@@ -21,6 +21,7 @@
 **/.env.production
 **/.env.testing
 **/.env.prod
+/deploy/approved/
 !**/.env.example
 
 # IDE & OS files

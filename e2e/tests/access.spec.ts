@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/test';
+import { unique } from './env';
 
-test('signed-out visitors are sent to the login page', async ({ page }) => {
+test('signed-out visitors sign in first, then see the page they asked for', async ({ page }) => {
+  const email = `${unique('back')}@example.com`;
+  const password = 'Secret123';
+  const created = await page.request.post('/api/v1/auth/register', {
+    data: { email, password, fullName: 'Back' },
+  });
+  expect(created.ok()).toBe(true);
+  await page.context().clearCookies();
+
   await page.goto('/api-keys');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?returnUrl=/);
+  await page.locator('[formcontrolname="email"]').fill(email);
+  await page.locator('[formcontrolname="password"]').fill(password);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/api-keys$/);
 });
 
 test('the public status page works without signing in', async ({ page }) => {

@@ -24,6 +24,15 @@ breaker → upstream call → PII masking / caching or plain streaming.
 Every rejection carries a stable `code` (`API_KEY_INVALID`, `RATE_LIMITED`,
 `UPSTREAM_TIMEOUT`, `UPSTREAM_CIRCUIT_OPEN`...).
 
+### Endpoint policies and masking
+When several policies match, the narrowest path wins, then the one that names the
+method; between equals, the one that masks. The path comes first so that a rule
+for everything (`GET /**`) cannot switch off masking on the endpoints it was turned
+on for. Paths are compared without regard to case, for the same reason.
+A sensitive field that holds an object or a list has every value inside it hidden.
+A response that cannot be inspected (binary, invalid JSON, over 1 MB) is refused
+with 502 rather than passed on unmasked.
+
 ### Rate limiting: token bucket in a Redis Lua script
 - Token bucket instead of a fixed window: bursts up to the limit are allowed,
   the average rate is enforced, and there is no window boundary where a client
@@ -48,7 +57,9 @@ evicted explicitly on every change. Revoking a key takes effect immediately.
 
 ### Failure handling
 - Per-API timeout → 504. Connection failure → 502.
-- Circuit breaker per API (5 consecutive failures → open 30 s → one probe).
+- Circuit breaker per API (5 consecutive failures → open 30 s → one probe). A call that
+  fails because the client broke off or stopped sending its body does not count, or one
+  client could open the circuit for everybody.
   State is per process: it protects the upstream from a pile-up, it does not
   need global coordination.
 
@@ -62,6 +73,9 @@ explicit allow-list (`OUTBOUND_ALLOW_PRIVATE_HOSTS`).
 Traces (PostgreSQL), raw events (MongoDB, TTL 30 days) and live events
 (Socket.IO room of the organization) are written after the response, never on
 the request path. Moving this to a BullMQ worker is planned for phase 3.
+On shutdown the process first answers the calls under way, then waits for these
+writes, and only then closes Redis and PostgreSQL, so that a deploy does not lose
+billable calls.
 
 ## Consequences
 - Gateway overhead is a handful of Redis round trips per request.

@@ -1,4 +1,6 @@
-# Deploying the demo on a VPS
+# Single-host VPS deployment template
+
+**Local pilot only.** Keep ENABLE_DEPLOY disabled. Read the [release gates](PRODUCTION_READINESS.md) before staging or external deployment. This template disables payments and sample APIs. Gmail delivery requires explicit server secrets. Provision administrator TOTP keys and complete the privileged account bootstrap before granting access. See [email and administrator access](EMAIL_AND_ACCESS.md). Use synthetic data only.
 
 One Linux server runs the whole platform with Docker Compose. Caddy sits in front,
 gets Let's Encrypt certificates for two hostnames, and is the only container that
@@ -9,7 +11,6 @@ publishes ports.
 https://app.example.com ──► caddy ──► /api, /gw, /docs, /socket.io ─► backend ─► postgres
                     │            └──► everything else ─────────────► frontend   redis
 https://example.com ─────► caddy ──► portal (Next.js) ──► backend       mongo
-                    │                                    sample-upstream (demo API)
                     └─────────────────────────────────────────────────────────┘
 ```
 
@@ -21,7 +22,15 @@ https://example.com ─────► caddy ──► portal (Next.js) ──�
   `app.example.com` (console and API) and `example.com` (public site).
 - Ports 80 and 443 open. Caddy needs port 80 to obtain certificates.
 
-## First deployment
+## Service credentials
+
+Generate independent random hexadecimal values for POSTGRES_PASSWORD, RUNTIME_DB_PASSWORD, REDIS_PASSWORD, MONGO_ROOT_PASSWORD, MONGO_APP_PASSWORD, JWT_SECRET and PAYMENT_WEBHOOK_SECRET. Use at least 32 random bytes for each. Avoid printing the rendered environment. Keep a restricted copy in the deployment secret store.
+
+[Mongo initialization](../deploy/mongo-init.js) creates the telemetry account on an empty volume. For existing volumes, first back up and verify current users. Provision or rotate the telemetry account on the existing database using authenticated administrator access before switching the application URI. Merely changing the initialization variables does not rotate existing passwords. Schedule a maintenance window to rotate Redis credentials and reconnect the API. Confirm readiness, telemetry writes, webhook delivery and revocation before reopening traffic.
+
+Validate the example with `node deploy/check-production.mjs`. With a local development backend image running, add `--drill` to provision separate ephemeral PostgreSQL, MongoDB and Redis instances and check credentials, migration and permissions. The [runtime drill](../deploy/drill-runtime.cjs) uses the compiled API on the isolated data network. It creates a synthetic verified fixture and exercises administrator enrollment, token revocation and device replacement with no mail delivery. Set DRILL_BACKEND_IMAGE to a trusted local image tag to test a candidate before updating localhost. The drill uses random passwords, does not publish ports and only removes its own temporary project.
+
+## First rehearsal with synthetic staging data
 
 ```bash
 # 1. Docker and a firewall
@@ -38,20 +47,24 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 git clone https://github.com/nguyenvanhao-GitHub/saas-api-platform.git ~/saas-api-platform
 cd ~/saas-api-platform
 cp deploy/.env.prod.example deploy/.env.prod
-nano deploy/.env.prod            # domains, e-mail, and every secret (openssl rand -base64 48)
+nano deploy/.env.prod            # domains, e-mail, and every secret (openssl rand -hex 32)
 
-# 3. Build and start (the backend applies migrations on start)
+# 3. On a fresh database, provision the dedicated login interactively.
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --wait postgres
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod exec postgres psql -U postgres -d saas_api_platform
+# At the psql prompt, run these three lines without the comment marker.
+# CREATE ROLE saas_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+# \password saas_runtime
+# \q
+
+# 4. The one-shot migrate service applies migrations and assigns runtime privileges.
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
-
-# 4. Demo data: three accounts, the "acme" organization, sample APIs, plans
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod \
-  exec backend npm run prisma:seed:prod
 ```
 
-The seed prints a demo API key once. Keep it if you want to show a gateway call in the
-README.
+Use independent, URL-safe hexadecimal database passwords. Enter the value assigned to RUNTIME_DB_PASSWORD at the password prompt. Never paste passwords into SQL, shell history or CI output. For an existing database, back it up, check the existing role and its ownership first and skip CREATE ROLE if already provisioned. Use a database dedicated to this service. The permissions script grants data access to application tables in public. Keep unrelated tables in separate databases. Check the migrate service exit code before starting any rollout. See [first administrator setup](EMAIL_AND_ACCESS.md#khởi-tạo-quản-trị-viên-đầu-tiên).
 
-Check that everything answers:
+Never run the demo seed on this stack. Verify both domains after startup.
+
 
 ```bash
 curl -fsS https://app.example.com/api/v1/health
@@ -60,36 +73,11 @@ curl -fsS https://example.com > /dev/null && echo portal ok
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod ps
 ```
 
-## Demo accounts
-
-Publish **only the viewer account** (read-only member of `acme`). The admin and owner
-passwords come from `SEED_ADMIN_PASSWORD` and `SEED_DEV_PASSWORD`, and the seed refuses
-to run in production without them.
-
-Anyone can sign up on a public demo and anyone can change the viewer's password.
-Running the seed again resets the three demo passwords, so a nightly cron keeps the
-demo usable:
-
-```bash
-crontab -e
-# every night at 03:00
-0 3 * * * cd ~/saas-api-platform && docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod exec -T backend npm run prisma:seed:prod > /dev/null 2>&1
-```
-
 ## Updates
 
-By hand:
+The optional GitHub Actions job fetches the tested SHA, switches to a detached checkout, reads an approved manifest and starts the pinned images. Keep the previous SHA, manifest and image digests for recovery. Test rollback against a restored copy before using a new migration. A manual release should follow the same steps in [.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml).
 
-```bash
-cd ~/saas-api-platform
-git pull
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build --remove-orphans
-docker image prune -f
-```
-
-Automatically from GitHub Actions: the `deploy` job in `.github/workflows/ci-cd.yml`
-does the same over SSH after every push to `main`, once all tests pass. Turn it on in the
-repository settings:
+The following settings are reserved for a future approved deployment.
 
 | Where | Name | Value |
 |---|---|---|
@@ -101,29 +89,39 @@ repository settings:
 Use a key made for this purpose only (`ssh-keygen -t ed25519 -f deploy_key`), not your
 personal one.
 
-Migrations that rewrite data run on the next start of the backend. Take a backup first
+The migration service applies pending migrations before the backend starts. Take a backup first
 (see below) when an update brings one, such as
 `20261217000000_billing_belongs_to_organization`, which moves plans, invoices, payments,
 webhooks and alert rules from users to their organization
 ([ADR 0006](adr/0006-billing-belongs-to-the-organization.md)). It cannot be undone except
 by restoring that backup.
 
+## Data retention
+
+Every night at 03:17 (Asia/Ho_Chi_Minh) the backend deletes request traces, webhook delivery
+logs and finished or abandoned webhook events older than `LOG_RETENTION_DAYS`, and
+notifications older than `NOTIFICATION_RETENTION_DAYS`. Set both in `deploy/.env.prod`; the
+defaults are 30 and 90 days, the minimum is 30 because the dashboards count the last 30 days.
+Usage events, invoices, payments and audit logs are never deleted. On a database that already
+holds older rows, the first night removes them: take a backup first if you still need them.
+
 ## Backups
 
-PostgreSQL holds everything that matters (accounts, organizations, keys, invoices).
+The [local recovery drill](PILOT_RUNBOOK.md) restores a synthetic PostgreSQL archive
+into a fresh database, checks per-table row counts and runs reconciliation. Never use
+the test runner on a shared database.
 
-```bash
-mkdir -p ~/backups
-# every night at 02:30, keep 14 days
-30 2 * * * docker compose -f ~/saas-api-platform/docker-compose.prod.yml --env-file ~/saas-api-platform/deploy/.env.prod exec -T postgres pg_dump -U postgres saas_api_platform | gzip > ~/backups/db-$(date +\%F).sql.gz && find ~/backups -name 'db-*.sql.gz' -mtime +14 -delete
-```
+Before receiving customer data, assign an operator and agree on recovery objectives.
+Schedule encrypted off-host backups with retention, key recovery, PostgreSQL WAL
+archiving and alerting on failed or missing jobs. Include MongoDB retention and the
+policy for Redis sessions, pending jobs and secrets. A backup on the same VPS cannot
+recover a lost host.
 
-Restore into an empty database:
-
-```bash
-gunzip -c ~/backups/db-2026-12-17.sql.gz | docker compose -f docker-compose.prod.yml \
-  --env-file deploy/.env.prod exec -T postgres psql -U postgres saas_api_platform
-```
+Restore into an isolated network with outbound webhooks and payments disabled. Check
+migrations, row counts and business data against an independent record. Run the
+[read-only SQL checks](../deploy/check-pilot.sql) against the restored copy. Test the
+previous and current application versions against that schema, then document recovery
+time and the last available transaction. Require explicit approval for a cutover.
 
 ## Troubleshooting
 
@@ -131,7 +129,7 @@ gunzip -c ~/backups/db-2026-12-17.sql.gz | docker compose -f docker-compose.prod
 |---|---|
 | Browser shows a certificate error | `docker compose ... logs caddy`: DNS not pointing at the server yet, or port 80 closed |
 | Console loads but login fails | `docker compose ... logs backend`: an invalid variable stops the API at boot and names it |
-| `502` from Caddy | the target container is still building or crashed: `docker compose ... ps` |
+| `502` from Caddy | the target container is starting or crashed: `docker compose ... ps` |
 | Build killed on a small server | not enough memory: add the swap file above |
 | Status page says "degraded" | `mongo` is down or still starting; the gateway keeps working without it |
 
@@ -140,6 +138,16 @@ gunzip -c ~/backups/db-2026-12-17.sql.gz | docker compose -f docker-compose.prod
 - Only Caddy publishes ports; PostgreSQL, Redis and MongoDB are not reachable from outside.
 - Caddy replaces any `X-Forwarded-For` header sent by clients with the real address
   (`TRUST_PROXY_HOPS=1`), so the gateway's IP firewall cannot be fooled.
-- `deploy/.env.prod` is git-ignored. Rotate `JWT_SECRET` to sign everyone out.
+- `deploy/.env.prod` is git-ignored. JWT signing key rotation alone does not revoke refresh sessions.
 - With `NODE_ENV=production` the refresh cookie is `Secure`, webhooks must use HTTPS, and
   the API refuses to start with the development secrets.
+
+## Approved release and application rollback
+
+The build-from-source commands above are for synthetic staging rehearsals. For a release install Node 22 or 24 on the operator host, use a protected production environment with required reviewers and keep ENABLE_DEPLOY off until the release gates pass. Build immutable application images once, scan them, record their source commit, and rehearse the same digests on staging. A digest pins the bytes but does not attest their origin.
+
+Store the approval locally at `deploy/approved/<full-commit-sha>.json`, writable only by the release operator. The JSON object must have a lowercase 40-character `sha` and an `images` object with seven keys, `backend`, `frontend`, `portal`, `postgres`, `redis`, `mongo` and `caddy`. Use fully qualified image names ending in @sha256 and a colon followed by the 64 lowercase hex digits of the approved digest. Never put credentials in this file. The migration service uses the backend digest.
+
+1. Verify the checkout, release record, approved migrations, database backup, image provenance and rollback compatibility. Run `node deploy/release.mjs --check SHA` from the project root using the actual SHA. The check renders the merged Compose configuration without starting services.
+2. The deployment job invokes `node deploy/release.mjs --apply SHA` on the host for the tested commit. The job does not build images. It checks the three application services after starting the approved versions. Verify public DNS, TLS, the portal, login, socket, and `node deploy/check-stack.mjs https://app.example.com` against the actual origin before admitting traffic.
+3. On failure, stop expansion. Review migration status, compatibility with the current database, effect on background jobs and any financial discrepancies. Obtain explicit rollback approval. The approved previous manifest must contain `rollbackCompatibleWith` equal to the full current SHA. Set CURRENT_RELEASE_SHA to the running SHA and run `node deploy/release.mjs --rollback-app PREVIOUS_SHA`. Check the public routes again. This action excludes migrations, database containers and reverse proxy configuration. Handle any incompatible schema as a separate recovery operation.

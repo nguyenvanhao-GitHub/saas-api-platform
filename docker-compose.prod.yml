@@ -1,5 +1,7 @@
 # Production-like deployment on a single VPS, behind Caddy with automatic HTTPS.
 #
+# Synthetic staging rehearsal only. See docs/deploy-vps.md for approved releases.
+# Provision the dedicated database login first.
 #   cp deploy/.env.prod.example deploy/.env.prod   # then fill it in
 #   docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 #
@@ -14,6 +16,7 @@ x-logging: &logging
 
 services:
   postgres:
+    networks: [data]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -30,67 +33,106 @@ services:
     logging: *logging
 
   redis:
+    networks: [data]
     image: redis:7-alpine
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$REDIS_PASSWORD" in *[!a-fA-F0-9]*) exit 1;; esac
+        test "$${#REDIS_PASSWORD}" -ge 32
+        umask 077
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q "^PONG"']
       interval: 5s
       timeout: 5s
       retries: 20
     logging: *logging
 
   mongo:
+    networks: [data]
     image: mongo:7
     restart: unless-stopped
     command: ['--wiredTigerCacheSizeGB', '0.25']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: saas_root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD}
     volumes:
+      - ./deploy/mongo-init.js:/docker-entrypoint-initdb.d/01-telemetry.js:ro
       - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD-SHELL', 'mongosh --quiet --eval ''db.getSiblingDB("saas_api_telemetry").auth("saas_telemetry", process.env.MONGO_APP_PASSWORD).ok === 1 || quit(1)''']
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 30s
+    logging: *logging
+
+  migrate:
+    networks: [data]
+    build: ./saas-api-platform-backend
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/saas_api_platform?schema=public
+    volumes:
+      - ./deploy/runtime-grants.sql:/tmp/runtime-grants.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['sh', '-ec', 'npx prisma migrate deploy && npx prisma db execute --schema prisma/schema.prisma --file /tmp/runtime-grants.sql']
     logging: *logging
 
   backend:
+    networks: [edge, data]
+    command: ['node', 'dist/main']
     build: ./saas-api-platform-backend
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      ADMIN_TOTP_SECRETS: ${ADMIN_TOTP_SECRETS:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-disabled}
+      MAIL_CONSOLE_URL: https://${APP_DOMAIN}
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      MAIL_TOKEN_SECRET: ${MAIL_TOKEN_SECRET:-}
       PORT: 3000
       CORS_ORIGIN: https://${APP_DOMAIN:?set APP_DOMAIN}
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/saas_api_platform?schema=public
-      MONGODB_URI: mongodb://mongo:27017/saas_api_telemetry
+      DATABASE_URL: postgresql://saas_runtime:${RUNTIME_DB_PASSWORD:?set RUNTIME_DB_PASSWORD}@postgres:5432/saas_api_platform?schema=public
+      MONGODB_URI: mongodb://saas_telemetry:${MONGO_APP_PASSWORD}@mongo:27017/saas_api_telemetry?authSource=saas_api_telemetry
       REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       JWT_ACCESS_TTL_SECONDS: 900
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
-      PAYMENTS_SANDBOX: ${PAYMENTS_SANDBOX:-true}
-      # Caddy is the single proxy hop in front of the API.
+      PAYMENTS_SANDBOX: 'false'
+      PAYMENTS_ENABLED: 'false'
       TRUST_PROXY_HOPS: 1
-      # The demo upstream lives on the internal Docker network.
-      OUTBOUND_ALLOW_PRIVATE_HOSTS: sample-upstream
-      SAMPLE_UPSTREAM_URL: http://sample-upstream:4000
-      # Read by `npm run prisma:seed:prod` only.
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
-      SEED_DEV_PASSWORD: ${SEED_DEV_PASSWORD:-}
-      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:-}
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS:-90}
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       mongo:
-        condition: service_started
-      sample-upstream:
-        condition: service_started
-    logging: *logging
-
-  sample-upstream:
-    build: ./services/sample-upstream
-    restart: unless-stopped
+        condition: service_healthy
+    stop_grace_period: 30s
     logging: *logging
 
   frontend:
+    networks: [edge]
     build:
       context: ./saas-api-platform-frontend
       args:
@@ -99,6 +141,7 @@ services:
     logging: *logging
 
   portal:
+    networks: [edge]
     build:
       context: ./saas-api-platform-portal
       args:
@@ -113,6 +156,7 @@ services:
     logging: *logging
 
   caddy:
+    networks: [edge]
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
@@ -132,6 +176,11 @@ services:
       - frontend
       - portal
     logging: *logging
+
+networks:
+  edge: {}
+  data:
+    internal: true
 
 volumes:
   pg_data:

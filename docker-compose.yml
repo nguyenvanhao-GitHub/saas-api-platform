@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
 
@@ -15,7 +15,7 @@ services:
     image: mongo:7
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
 
@@ -23,10 +23,13 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   backend:
     build: ./saas-api-platform-backend
+    env_file:
+      - path: ./saas-api-platform-backend/.env.gmail.local
+        required: false
     restart: unless-stopped
     environment:
       PORT: 3000
@@ -39,12 +42,14 @@ services:
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-compose-payment-secret}
       PAYMENTS_SANDBOX: "true"
       NODE_ENV: development
+      LOCAL_MAILBOX: 'true'
+      MAIL_CONSOLE_URL: http://localhost
       JWT_ACCESS_TTL_SECONDS: 900
       # Docker-internal hostnames the gateway may call although they resolve to private IPs.
       OUTBOUND_ALLOW_PRIVATE_HOSTS: sample-upstream
       SAMPLE_UPSTREAM_URL: http://sample-upstream:4000
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - postgres
       - mongo
@@ -72,7 +77,7 @@ services:
     environment:
       API_BASE_URL: http://backend:3000/api/v1
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
       - backend
 
@@ -80,7 +85,7 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
