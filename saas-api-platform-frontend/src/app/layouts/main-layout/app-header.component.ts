@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { switchMap, timer } from 'rxjs';
+import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OrgSwitcherComponent } from '../../core/components/org-switcher.component';
 import { PublicStatusData } from '../../core/models';
@@ -19,7 +19,7 @@ import { LanguagePickerComponent } from '../../core/components/language-picker.c
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationBellComponent } from './notification-bell.component';
 
-type GatewayStatus = PublicStatusData['overallStatus'] | 'UNKNOWN';
+type GatewayStatus = PublicStatusData['overallStatus'] | 'UNKNOWN' | 'UNREACHABLE';
 
 const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> = {
   ALL_SYSTEMS_OPERATIONAL: {
@@ -34,6 +34,11 @@ const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> 
   },
   MAJOR_OUTAGE: {
     key: 'status.outage',
+    tone: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+    dot: 'bg-rose-500',
+  },
+  UNREACHABLE: {
+    key: 'status.unreachable',
     tone: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
     dot: 'bg-rose-500',
   },
@@ -128,12 +133,15 @@ export class AppHeaderComponent implements OnInit {
   ngOnInit(): void {
     timer(0, 60_000)
       .pipe(
-        switchMap(() => this.statusService.getPublicStatus()),
+        switchMap(() =>
+          this.statusService.getPublicStatus().pipe(
+            map((res): GatewayStatus => res.data.overallStatus),
+            // Caught per request: an error reaching the timer would stop the checks for good.
+            catchError(() => of<GatewayStatus>('UNREACHABLE')),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (res) => this.status.set(res.data.overallStatus),
-        error: () => this.status.set('UNKNOWN'),
-      });
+      .subscribe((status) => this.status.set(status));
   }
 }

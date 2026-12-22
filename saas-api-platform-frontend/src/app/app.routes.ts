@@ -24,6 +24,11 @@ export const routes: Routes = [
           import('./features/auth/login/login.component').then((m) => m.LoginComponent),
       },
       {
+        path: 'forgot-password',
+        loadComponent: () =>
+          import('./features/auth/recovery.component').then((m) => m.RecoveryComponent),
+      },
+      {
         path: 'register',
         canActivate: [guestGuard],
         loadComponent: () =>
@@ -38,6 +43,8 @@ export const routes: Routes = [
     component: MainLayoutComponent,
     canActivate: [authGuard],
     children: [
+      // Shows nothing. The organization switcher passes through it to rebuild a page.
+      { path: 'switching-organization', children: [] },
       // Developer Portal Routes
       {
         path: 'dashboard',
@@ -154,6 +161,14 @@ export const routes: Routes = [
         canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/admin/users/users.component').then((m) => m.AdminUsersComponent),
+      },
+      {
+        path: 'admin/billing',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/admin/customer-billing/customer-billing.component').then(
+            (m) => m.AdminCustomerBillingComponent,
+          ),
       },
       {
         path: 'admin/products',

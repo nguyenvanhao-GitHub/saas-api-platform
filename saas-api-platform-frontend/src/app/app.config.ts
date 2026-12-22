@@ -1,5 +1,5 @@
 import {
-  APP_INITIALIZER,
+  provideAppInitializer,
   ApplicationConfig,
   inject,
   provideZoneChangeDetection,
@@ -22,22 +22,8 @@ export const appConfig: ApplicationConfig = {
     ),
     // The access token is kept in memory only, so after a page reload the
     // session is rebuilt from the httpOnly refresh cookie before routing starts.
-    {
-      provide: APP_INITIALIZER,
-      multi: true,
-      useFactory: () => {
-        const auth = inject(AuthService);
-        return () => auth.restoreSession();
-      },
-    },
+    provideAppInitializer(() => inject(AuthService).restoreSession()),
     // Texts of the stored language are loaded before the first render.
-    {
-      provide: APP_INITIALIZER,
-      multi: true,
-      useFactory: () => {
-        const i18n = inject(TranslationService);
-        return () => i18n.init();
-      },
-    },
+    provideAppInitializer(() => inject(TranslationService).init()),
   ],
 };

@@ -1,0 +1,163 @@
+<div class="access-round">
+  <app-access-icon [name]="step() === 'done' ? 'check' : step() === 'email' ? 'mail' : 'key'" />
+</div>
+<div aria-live="polite">
+  <h2>
+    {{
+      i18n.t(
+        step() === 'email'
+          ? 'mail.forgot'
+          : step() === 'code'
+            ? 'access.reset'
+            : 'profile.password_changed'
+      )
+    }}
+  </h2>
+  <p class="access-desc">
+    {{
+      i18n.t(
+        step() === 'email'
+          ? 'access.instructions'
+          : step() === 'done'
+            ? 'access.complete'
+            : fromLink
+              ? 'access.link'
+              : 'access.sent'
+      )
+    }}
+  </p>
+</div>
+@if (error()) {
+  <p class="access-feedback" role="alert">{{ error() }}</p>
+}
+@if (step() === 'email') {
+  <form [formGroup]="form" (ngSubmit)="request()" novalidate>
+    <div class="access-field">
+      <div class="access-label">
+        <label for="access-email">{{ i18n.t('auth.email') }}</label>
+      </div>
+      <div class="access-input">
+        <app-access-icon name="mail" />
+        <input
+          id="access-email"
+          formControlName="email"
+          type="email"
+          autocomplete="email"
+          required
+          placeholder="name@example.com"
+          maxlength="64"
+          autocapitalize="none"
+        />
+      </div>
+    </div>
+    <button class="access-primary" type="submit" [disabled]="busy()">
+      {{ i18n.t(busy() ? 'access.working' : 'mail.send') }} <app-access-icon name="arrow" />
+    </button>
+  </form>
+} @else if (step() === 'code') {
+  <form [formGroup]="form" (ngSubmit)="reset()" novalidate>
+    @if (!fromLink) {
+      <div class="access-label">
+        <span class="text-sm text-slate-300 break-all">{{ form.controls.email.value }}</span><button
+          class="access-link"
+          type="button"
+          [disabled]="busy()"
+          (click)="startOver()"
+        >
+          {{ i18n.t('access.edit') }}
+        </button>
+      </div>
+      <div class="access-field">
+        <div class="access-label">
+          <label for="access-token">{{ i18n.t('mail.code') }}</label>
+        </div>
+        <div class="access-input">
+          <app-access-icon name="key" />
+          <input
+            id="access-token"
+            formControlName="token"
+            type="text"
+            autocomplete="one-time-code"
+            required
+            maxlength="64"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+    }
+    <div class="access-field">
+      <div class="access-label">
+        <label for="access-password">{{ i18n.t('profile.new_pass') }}</label>
+      </div>
+      <div class="access-input">
+        <app-access-icon name="lock" />
+        <input
+          id="access-password"
+          formControlName="password"
+          [type]="visible() ? 'text' : 'password'"
+          autocomplete="new-password"
+          required
+          maxlength="72"
+          placeholder="••••••••"
+        />
+        <button
+          type="button"
+          (click)="visible.set(!visible())"
+          [attr.aria-label]="i18n.t(visible() ? 'access.hide' : 'access.show')"
+          [attr.aria-pressed]="visible()"
+        >
+          <app-access-icon [name]="visible() ? 'hidden' : 'eye'" />
+        </button>
+      </div>
+      <p class="access-hint">{{ i18n.t('profile.password_rule') }}</p>
+    </div>
+    <div class="access-field">
+      <div class="access-label">
+        <label for="access-confirm">{{ i18n.t('profile.confirm_pass') }}</label>
+      </div>
+      <div class="access-input">
+        <app-access-icon name="lock" />
+        <input
+          id="access-confirm"
+          formControlName="confirm"
+          [type]="visible() ? 'text' : 'password'"
+          autocomplete="new-password"
+          required
+          maxlength="72"
+          placeholder="••••••••"
+        />
+      </div>
+    </div>
+    <button class="access-primary" type="submit" [disabled]="busy()">
+      {{ i18n.t(busy() ? 'access.working' : 'profile.change_pass_btn') }}
+      <app-access-icon name="arrow" />
+    </button>
+  </form>
+  @if (!fromLink) {
+    <div class="access-bottom">
+      <button
+        type="button"
+        class="access-link"
+        [disabled]="busy() || seconds() > 0"
+        (click)="request()"
+      >
+        {{ i18n.t('access.resend') }}
+        @if (seconds() > 0) {
+          ({{ seconds() }}s)
+        }
+      </button>
+    </div>
+  } @else {
+    <p class="access-bottom">
+      <button type="button" class="access-link" [disabled]="busy()" (click)="startOver()">
+        {{ i18n.t('access.resend') }}
+      </button>
+    </p>
+  }
+}
+<p [class.access-bottom]="step() !== 'done'">
+  <a [class]="step() === 'done' ? 'access-primary' : 'access-link'" routerLink="/login">{{
+    i18n.t('access.back')
+  }}</a>
+</p>

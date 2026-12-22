@@ -192,6 +192,12 @@ export const NAV_SECTIONS: NavSection[] = [
         route: '/admin/users',
       },
       {
+        label: 'nav.admin_billing',
+        icon: 'document',
+        hover: 'group-hover:text-rose-400',
+        route: '/admin/billing',
+      },
+      {
         label: 'nav.admin_products',
         icon: 'cube',
         hover: 'group-hover:text-rose-400',

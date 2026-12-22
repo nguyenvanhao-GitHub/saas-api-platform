@@ -47,6 +47,36 @@ describe('AuthService', () => {
     expect(auth.can('member:manage')).toBe(false);
   });
 
+  it('clears the verification notice only after a successful confirmation', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: { ...session(), verificationRequired: true } });
+    await restored;
+    const request = firstValueFrom(auth.submitEmailAction('request-verification'));
+    http.expectOne(environment.apiBaseUrl + '/auth/request-verification').flush(null);
+    await request;
+    expect(auth.currentUser()?.verificationRequired).toBe(true);
+    const confirm = firstValueFrom(auth.submitEmailAction('verify-email', 'example'));
+    const req = http.expectOne(environment.apiBaseUrl + '/auth/verify-email');
+    expect(req.request.body).toEqual({ token: 'example' });
+    expect(auth.currentUser()?.verificationRequired).toBe(true);
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await confirm;
+    expect(auth.currentUser()?.verificationRequired).toBe(false);
+    expect(auth.getToken()).toBe('access-1');
+  });
+
+  it('sends both credentials for revocation before clearing the local session', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+    auth.logout();
+    const req = http.expectOne((r) => r.url.endsWith('/auth/logout'));
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(auth.getToken()).toBeNull();
+    req.flush({});
+  });
+
   it('treats 204 (no cookie) as signed out, without an error', async () => {
     const restored = firstValueFrom(auth.restoreSession());
     http.expectOne(REFRESH).flush(null, { status: 204, statusText: 'No Content' });

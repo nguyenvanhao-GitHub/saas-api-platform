@@ -5,7 +5,7 @@ Cổng thông tin quản trị và giao diện nhà phát triển (Developer & A
 ---
 
 ## 1. Công nghệ sử dụng
-- **Framework**: Angular 18 (Standalone Components, Signals, Control Flow `@if/@for`, Reactive Forms)
+- **Framework**: Angular 21 (Standalone Components, Signals, Control Flow `@if/@for`, Reactive Forms)
 - **UI & Styling**: Tailwind CSS, SCSS, Lucide Icons, Responsive Dark/Light UI
 - **Routing & Guards**: Angular Router với `AuthGuard` bảo vệ phân quyền Admin & Developer
 - **Web Server (Docker Runtime)**: Nginx Alpine (Multi-stage build tối ưu kích thước ~25MB)

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatCurrency } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { finalize, Observable } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProductService } from '../../../core/services/product.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
@@ -8,6 +9,8 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Coupon, Product, Subscription } from '../../../core/models';
+
+type Discount = Pick<Coupon, 'code' | 'discountType' | 'discountValue'>;
 
 @Component({
   selector: 'app-marketplace',
@@ -51,157 +54,176 @@ import { Coupon, Product, Subscription } from '../../../core/models';
         </div>
       </div>
 
-      <div
-        *ngIf="appliedCoupon()"
-        class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center justify-between"
-      >
-        <span>{{
-          i18n.t('market.coupon_applied', {
-            code: appliedCoupon()?.code ?? '',
-            discount: discountLabel(appliedCoupon()),
-          })
-        }}</span>
-        <button
-          (click)="appliedCoupon.set(null)"
-          class="text-xs text-slate-400 hover:text-white underline"
+      @if (appliedCoupon()) {
+        <div
+          class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center justify-between"
         >
-          {{ i18n.t('btn.cancel') }}
-        </button>
-      </div>
+          <span>{{
+            i18n.t('market.coupon_applied', {
+              code: appliedCoupon()?.code ?? '',
+              discount: discountLabel(appliedCoupon()),
+            })
+          }}</span>
+          <button
+            (click)="appliedCoupon.set(null)"
+            class="text-xs text-slate-400 hover:text-white underline"
+          >
+            {{ i18n.t('btn.cancel') }}
+          </button>
+        </div>
+      }
 
       <!-- Products Grid -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div
-          *ngFor="let product of products()"
-          class="glass-panel p-6 rounded-2xl border flex flex-col justify-between relative transition-all"
-          [class.border-brand-500]="product.code === 'PRO_METERED'"
-          [class.border-slate-800]="product.code !== 'PRO_METERED'"
-        >
+        @for (product of products(); track product) {
           <div
-            *ngIf="product.code === 'PRO_METERED'"
-            class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-brand-500 text-[10px] font-bold text-white uppercase tracking-wider shadow-md"
+            class="glass-panel p-6 rounded-2xl border flex flex-col justify-between relative transition-all"
+            [class.border-brand-500]="product.code === 'PRO_METERED'"
+            [class.border-slate-800]="product.code !== 'PRO_METERED'"
           >
-            {{ i18n.t('market.popular') }}
-          </div>
-
-          <div class="space-y-4">
-            <div>
-              <span
-                class="text-xs font-mono font-semibold text-brand-400 block uppercase tracking-wider"
-                >{{ product.planType }}</span
+            @if (product.code === 'PRO_METERED') {
+              <div
+                class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-brand-500 text-[10px] font-bold text-white uppercase tracking-wider shadow-md"
               >
-              <h3 class="text-xl font-bold text-white mt-1">{{ product.name }}</h3>
-              <p class="text-xs text-slate-400 mt-1 min-h-[36px]">{{ product.description }}</p>
-            </div>
-
-            <!-- Price Display -->
-            <div class="pt-4 border-t border-slate-800">
-              <div class="flex items-baseline gap-1">
-                <span class="text-3xl font-extrabold text-white">
-                  {{ calculateFinalPrice(product.basePrice) | currency: 'USD' }}
-                </span>
-                <span class="text-xs text-slate-400">{{ i18n.t('market.per_month') }}</span>
+                {{ i18n.t('market.popular') }}
               </div>
-              <span *ngIf="appliedCoupon()" class="text-xs text-slate-400 line-through">
-                {{
-                  i18n.t('market.original_price', {
-                    price: (product.basePrice | currency: 'USD') ?? '',
-                  })
-                }}
-              </span>
+            }
+            <div class="space-y-4">
+              <div>
+                <span
+                  class="text-xs font-mono font-semibold text-brand-400 block uppercase tracking-wider"
+                  >{{ i18n.t('plan.' + product.planType) }}</span
+                >
+                <h3 class="text-xl font-bold text-white mt-1">{{ product.name }}</h3>
+                <p class="text-xs text-slate-400 mt-1 min-h-[36px]">{{ product.description }}</p>
+              </div>
+              <!-- Price Display -->
+              <div class="pt-4 border-t border-slate-800">
+                <div class="flex items-baseline gap-1">
+                  <span class="text-3xl font-extrabold text-white">
+                    {{ finalPrice(product) | currency: 'USD' }}
+                  </span>
+                  <span class="text-xs text-slate-400">{{ i18n.t('market.per_month') }}</span>
+                </div>
+                @if (discountOf(product); as discount) {
+                  <span class="text-xs text-slate-400 line-through">
+                    {{
+                      i18n.t('market.original_price', {
+                        price: (product.basePrice | currency: 'USD') ?? '',
+                      })
+                    }}
+                  </span>
+                  @if (subscriptionOf(product.id)) {
+                    <span class="block text-xs text-emerald-400 mt-1">
+                      {{ i18n.t('market.coupon_in_use', { code: discount.code }) }}
+                    </span>
+                  }
+                }
+              </div>
+              <!-- Features List -->
+              <ul class="space-y-2.5 text-xs text-slate-300 pt-2">
+                <li class="flex items-center gap-2">
+                  <svg
+                    class="w-4 h-4 text-emerald-400 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  <span
+                    >{{ i18n.t('market.limit') }}
+                    <strong>{{ product.rateLimitPerMinute }} req/min</strong></span
+                  >
+                </li>
+                <li class="flex items-center gap-2">
+                  <svg
+                    class="w-4 h-4 text-emerald-400 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  <span
+                    >{{ i18n.t('market.plan_type') }}
+                    <strong>{{ i18n.t('plan.' + product.planType) }}</strong></span
+                  >
+                </li>
+                <li class="flex items-center gap-2">
+                  <svg
+                    class="w-4 h-4 text-emerald-400 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  <span>{{ i18n.t('market.feature_invoices') }}</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <svg
+                    class="w-4 h-4 text-emerald-400 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  <span>{{ i18n.t('market.feature_webhooks') }}</span>
+                </li>
+              </ul>
             </div>
-
-            <!-- Features List -->
-            <ul class="space-y-2.5 text-xs text-slate-300 pt-2">
-              <li class="flex items-center gap-2">
-                <svg
-                  class="w-4 h-4 text-emerald-400 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
+            <div class="pt-6">
+              @if (!subscriptionOf(product.id) && auth.can('billing:manage')) {
+                <button
+                  (click)="subscribeProduct(product)"
+                  [disabled]="busy()"
+                  class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-all shadow-lg shadow-brand-500/20 disabled:opacity-60"
                 >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                <span
-                  >{{ i18n.t('market.limit') }}
-                  <strong>{{ product.rateLimitPerMinute }} req/min</strong></span
+                  {{ i18n.t('market.subscribe') }}
+                </button>
+              }
+              @if (subscriptionOf(product.id); as subscription) {
+                <button
+                  disabled
+                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 text-emerald-400 font-semibold text-xs border border-emerald-500/30 cursor-not-allowed"
                 >
-              </li>
-              <li class="flex items-center gap-2">
-                <svg
-                  class="w-4 h-4 text-emerald-400 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                <span
-                  >{{ i18n.t('market.plan_type') }} <strong>{{ product.planType }}</strong></span
-                >
-              </li>
-              <li class="flex items-center gap-2">
-                <svg
-                  class="w-4 h-4 text-emerald-400 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                <span>{{ i18n.t('market.feature_invoices') }}</span>
-              </li>
-              <li class="flex items-center gap-2">
-                <svg
-                  class="w-4 h-4 text-emerald-400 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                <span>{{ i18n.t('market.feature_webhooks') }}</span>
-              </li>
-            </ul>
+                  {{ i18n.t('market.active_now') }}
+                </button>
+                @if (auth.can('billing:manage')) {
+                  <button
+                    (click)="cancelPlan(subscription)"
+                    [disabled]="busy()"
+                    class="w-full mt-2 py-2 px-4 rounded-xl text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 font-semibold text-xs transition-all disabled:opacity-60"
+                  >
+                    {{ i18n.t('market.cancel_plan') }}
+                  </button>
+                }
+              }
+            </div>
           </div>
-
-          <div class="pt-6">
-            <button
-              *ngIf="!isSubscribed(product.id) && auth.can('billing:manage')"
-              (click)="subscribeProduct(product)"
-              class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-all shadow-lg shadow-brand-500/20"
-            >
-              {{ i18n.t('market.subscribe') }}
-            </button>
-            <button
-              *ngIf="isSubscribed(product.id)"
-              disabled
-              class="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 text-emerald-400 font-semibold text-xs border border-emerald-500/30 cursor-not-allowed"
-            >
-              {{ i18n.t('market.active_now') }}
-            </button>
-          </div>
-        </div>
+        }
       </div>
     </div>
   `,
@@ -216,8 +238,10 @@ export class MarketplaceComponent implements OnInit {
 
   public products = signal<Product[]>([]);
   public mySubscriptions = signal<Subscription[]>([]);
-  public couponCode = 'WELCOME50';
+  public couponCode = '';
   public appliedCoupon = signal<Coupon | null>(null);
+  /** A purchase or cancellation is on its way; a second click must wait for it. */
+  public busy = signal(false);
 
   ngOnInit(): void {
     this.loadData();
@@ -232,8 +256,21 @@ export class MarketplaceComponent implements OnInit {
     });
   }
 
-  isSubscribed(productId: string): boolean {
-    return this.mySubscriptions().some((s) => s.product.id === productId && s.status === 'ACTIVE');
+  subscriptionOf(productId: string): Subscription | undefined {
+    return this.mySubscriptions().find((s) => s.product.id === productId && s.status === 'ACTIVE');
+  }
+
+  /** What a plan is sold with: the coupon it was bought with, or the code entered for a new one. */
+  discountOf(product: Product): Discount | null {
+    const subscription = this.subscriptionOf(product.id);
+    if (!subscription) return this.appliedCoupon();
+    const { couponCode, couponDiscountType, couponDiscountValue } = subscription;
+    if (!couponCode || !couponDiscountType || couponDiscountValue === null) return null;
+    return {
+      code: couponCode,
+      discountType: couponDiscountType,
+      discountValue: couponDiscountValue,
+    };
   }
 
   applyCoupon(): void {
@@ -264,25 +301,55 @@ export class MarketplaceComponent implements OnInit {
       : `$${coupon.discountValue}`;
   }
 
-  calculateFinalPrice(basePrice: number): number {
-    const coupon = this.appliedCoupon();
-    if (!coupon) return basePrice;
-    if (coupon.discountType === 'PERCENTAGE') {
-      return basePrice * (1 - coupon.discountValue / 100);
-    }
-    return Math.max(0, basePrice - coupon.discountValue);
+  finalPrice(product: Product): number {
+    const discount = this.discountOf(product);
+    if (!discount) return product.basePrice;
+    const price =
+      discount.discountType === 'PERCENTAGE'
+        ? product.basePrice * (1 - discount.discountValue / 100)
+        : product.basePrice - discount.discountValue;
+    return Math.max(0, price);
   }
 
   subscribeProduct(product: Product): void {
-    if (confirm(this.i18n.t('market.confirm_subscribe', { name: product.name }))) {
-      this.subscriptionService.subscribe(product.id).subscribe({
-        next: () => {
-          this.toastService.success(this.i18n.t('market.subscribed', { name: product.name }));
-          this.loadData();
-        },
-        error: (err) =>
-          this.toastService.error(err.error?.message || this.i18n.t('market.subscribe_failed')),
-      });
+    const question = [
+      this.i18n.t('market.confirm_subscribe', {
+        name: product.name,
+        price: formatCurrency(this.finalPrice(product), 'en-US', '$', 'USD'),
+      }),
+    ];
+    const current = this.mySubscriptions().filter((s) => s.status === 'ACTIVE');
+    if (current.length) {
+      const names = current.map((s) => s.product.name).join(', ');
+      question.push(this.i18n.t('market.confirm_additional', { current: names }));
     }
+    if (!confirm(question.join('\n\n'))) return;
+    // The price shown includes the coupon, so the order must carry it.
+    this.submit(
+      this.subscriptionService.subscribe(product.id, this.appliedCoupon()?.code),
+      this.i18n.t('market.subscribed', { name: product.name }),
+      'market.subscribe_failed',
+    );
+  }
+
+  cancelPlan(subscription: Subscription): void {
+    const { name } = subscription.product;
+    if (!confirm(this.i18n.t('market.confirm_cancel', { name }))) return;
+    this.submit(
+      this.subscriptionService.cancelSubscription(subscription.id),
+      this.i18n.t('market.cancelled', { name }),
+      'market.cancel_failed',
+    );
+  }
+
+  private submit(request: Observable<unknown>, done: string, failed: string): void {
+    this.busy.set(true);
+    request.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: () => {
+        this.toastService.success(done);
+        this.loadData();
+      },
+      error: (err) => this.toastService.error(err.error?.message || this.i18n.t(failed)),
+    });
   }
 }

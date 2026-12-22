@@ -1,11 +1,11 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { TranslationService } from '../services/translation.service';
 
 @Component({
   selector: 'app-pagination',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <div
       class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 text-xs text-slate-400 border-t border-slate-800/80"
@@ -13,7 +13,7 @@ import { TranslationService } from '../services/translation.service';
       <!-- Info counter -->
       <div class="flex items-center gap-2">
         <span>{{ i18n.t('page.showing') }}</span>
-        <span class="font-bold text-white font-mono">{{ startIndex + 1 }} - {{ endIndex }}</span>
+        <span class="font-bold text-white font-mono">{{ firstRow }} - {{ endIndex }}</span>
         <span>{{ i18n.t('page.of') }}</span>
         <span class="font-bold text-brand-400 font-mono">{{ totalElements }}</span>
         <span>{{ i18n.t('page.records') }}</span>
@@ -76,14 +76,15 @@ import { TranslationService } from '../services/translation.service';
 
         <!-- Page Size Selector -->
         <select
-          [value]="pageSize"
           (change)="onPageSizeChange($event)"
           class="ml-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 outline-none focus:border-brand-500"
         >
-          <option [value]="5">5 {{ i18n.t('page.per_page') }}</option>
-          <option [value]="10">10 {{ i18n.t('page.per_page') }}</option>
-          <option [value]="25">25 {{ i18n.t('page.per_page') }}</option>
-          <option [value]="50">50 {{ i18n.t('page.per_page') }}</option>
+          <!-- Selected on the option: a value set on the select runs before its options exist. -->
+          @for (size of pageSizes; track size) {
+            <option [value]="size" [selected]="size === pageSize">
+              {{ size }} {{ i18n.t('page.per_page') }}
+            </option>
+          }
         </select>
       </div>
     </div>
@@ -96,11 +97,18 @@ export class PaginationComponent {
   @Input() totalElements: number = 0;
   @Input() pageSize: number = 10;
 
+  readonly pageSizes = [5, 10, 25, 50];
+
   @Output() pageChange = new EventEmitter<number>();
   @Output() pageSizeChange = new EventEmitter<number>();
 
   get startIndex(): number {
     return this.currentPage * this.pageSize;
+  }
+
+  /** Number of the first row on this page, or 0 when the list is empty. */
+  get firstRow(): number {
+    return this.totalElements === 0 ? 0 : this.startIndex + 1;
   }
 
   get endIndex(): number {

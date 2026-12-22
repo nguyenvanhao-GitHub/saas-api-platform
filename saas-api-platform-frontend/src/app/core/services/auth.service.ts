@@ -35,7 +35,11 @@ export class AuthService {
     return this.permissions().has(permission);
   }
 
-  login(credentials: { email: string; password: string }): Observable<ApiResponse<AuthSession>> {
+  login(credentials: {
+    email: string;
+    password: string;
+    otp?: string;
+  }): Observable<ApiResponse<AuthSession>> {
     return this.http
       .post<ApiResponse<AuthSession>>(`${this.apiUrl}/login`, credentials, {
         withCredentials: true,
@@ -51,6 +55,24 @@ export class AuthService {
     return this.http
       .post<ApiResponse<AuthSession>>(`${this.apiUrl}/register`, data, { withCredentials: true })
       .pipe(tap((res) => this.session.set(res.data)));
+  }
+
+  submitEmailAction(
+    action: 'request-verification' | 'verify-email' | 'accept-invitation',
+    token?: string,
+  ): Observable<void> {
+    const userId = this.session()?.userId;
+    const body = action === 'request-verification' ? {} : { token };
+    return this.http.post<void>(this.apiUrl + '/' + action, body).pipe(
+      tap(() => {
+        if (action === 'request-verification') return;
+        this.session.update((current) =>
+          current && current.userId === userId
+            ? { ...current, verificationRequired: false }
+            : current,
+        );
+      }),
+    );
   }
 
   /** Called once at startup (APP_INITIALIZER). Resolves even when there is no session. */
@@ -118,8 +140,13 @@ export class AuthService {
   }
 
   logout(): void {
+    const token = this.getToken();
     this.http
-      .post(`${this.apiUrl}/logout`, {}, { withCredentials: true })
+      .post(
+        `${this.apiUrl}/logout`,
+        {},
+        { withCredentials: true, headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      )
       .subscribe({ error: () => undefined });
     this.session.set(null);
   }

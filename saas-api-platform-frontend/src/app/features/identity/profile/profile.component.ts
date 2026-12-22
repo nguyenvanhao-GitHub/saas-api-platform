@@ -1,3 +1,4 @@
+import { EmailActionsComponent } from '../../auth/email-actions.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +11,7 @@ import { User } from '../../../core/models';
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [EmailActionsComponent, CommonModule, FormsModule, RouterLink],
   template: `
     <div class="space-y-8 max-w-5xl">
       <div>
@@ -18,6 +19,7 @@ import { User } from '../../../core/models';
         <p class="text-sm text-slate-400 mt-1">{{ i18n.t('profile.subtitle') }}</p>
       </div>
 
+      <app-email-actions />
       <!-- Account Details & Password Form Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Account Overview Card -->
@@ -36,7 +38,7 @@ import { User } from '../../../core/models';
                 <span
                   class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-500/10 text-brand-400 border border-brand-500/20"
                 >
-                  {{ profile()?.role || 'USER' }}
+                  {{ i18n.t('role.' + (profile()?.role ?? 'USER')) }}
                 </span>
               </div>
             </div>

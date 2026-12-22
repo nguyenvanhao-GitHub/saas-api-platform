@@ -5,6 +5,9 @@ import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { TranslationService } from '../services/translation.service';
 
+/** Empty page inside the console, see app.routes.ts. */
+export const SWITCHING_ORGANIZATION_URL = '/switching-organization';
+
 /** Header dropdown to move the session into another organization the user belongs to. */
 @Component({
   selector: 'app-org-switcher',
@@ -22,9 +25,11 @@ import { TranslationService } from '../services/translation.service';
           {{ auth.organization()?.name?.charAt(0) ?? '?' }}
         </span>
         <span class="max-w-[72px] sm:max-w-[140px] truncate">{{ auth.organization()?.name }}</span>
-        <span class="hidden sm:inline text-[10px] text-slate-400">{{
-          auth.organization()?.role
-        }}</span>
+        @if (auth.organization(); as org) {
+          <span class="hidden sm:inline text-[10px] text-slate-400">{{
+            i18n.t('role.' + org.role)
+          }}</span>
+        }
       </button>
 
       @if (open()) {
@@ -38,7 +43,7 @@ import { TranslationService } from '../services/translation.service';
               class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs hover:bg-slate-800 disabled:opacity-60"
             >
               <span class="text-slate-200 truncate">{{ org.name }}</span>
-              <span class="text-[10px] font-mono text-slate-400">{{ org.role }}</span>
+              <span class="text-[10px] text-slate-400">{{ i18n.t('role.' + org.role) }}</span>
             </button>
           } @empty {
             <div class="px-3 py-2 text-xs text-slate-400">{{ i18n.t('org.loading') }}</div>
@@ -71,10 +76,12 @@ export class OrgSwitcherComponent {
       next: () => {
         this.open.set(false);
         this.toast.success(this.i18n.t('org.switched', { name: org.name }));
-        // Re-enter the current page so it reloads data for the new organization.
+        // Re-enter the current page so it reloads data for the new organization. The
+        // detour must be an empty page: '/' redirects to the dashboard, and going from
+        // there to the dashboard would keep the old page and its numbers.
         const url = this.router.url;
         void this.router
-          .navigateByUrl('/', { skipLocationChange: true })
+          .navigateByUrl(SWITCHING_ORGANIZATION_URL, { skipLocationChange: true })
           .then(() => this.router.navigateByUrl(url));
       },
       error: () => this.toast.error(this.i18n.t('org.switch_failed')),

@@ -1,17 +1,49 @@
 import { Component, computed, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap, timer } from 'rxjs';
-import { CommonModule } from '@angular/common';
+import { catchError, map, of, switchMap, timer } from 'rxjs';
+
 import { RouterLink } from '@angular/router';
 import { StatusService } from '../../../core/services/status.service';
 import { LanguagePickerComponent } from '../../../core/components/language-picker.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { PublicStatusData } from '../../../core/models';
 
+type OverallStatus = PublicStatusData['overallStatus'] | 'CHECKING' | 'UNREACHABLE';
+
+const GREEN = {
+  banner: 'bg-emerald-500/10 border-emerald-500/30',
+  dot: 'bg-emerald-400',
+  text: 'text-emerald-400',
+};
+const AMBER = {
+  banner: 'bg-amber-500/10 border-amber-500/30',
+  dot: 'bg-amber-400',
+  text: 'text-amber-400',
+};
+const RED = {
+  banner: 'bg-rose-500/10 border-rose-500/30',
+  dot: 'bg-rose-500',
+  text: 'text-rose-400',
+};
+const GREY = {
+  banner: 'bg-slate-800/60 border-slate-700',
+  dot: 'bg-slate-500',
+  text: 'text-slate-300',
+};
+
+/** Only an answer from the API may turn the banner green. */
+const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
+  ALL_SYSTEMS_OPERATIONAL: { title: 'status_page.all_operational', tone: GREEN },
+  DEGRADED_PERFORMANCE: { title: 'status_page.degraded', tone: AMBER },
+  MAJOR_OUTAGE: { title: 'status_page.outage', tone: RED },
+  UNREACHABLE: { title: 'status_page.unreachable', tone: RED },
+  CHECKING: { title: 'status_page.checking', tone: GREY },
+};
+
 @Component({
   selector: 'app-public-status',
   standalone: true,
-  imports: [CommonModule, RouterLink, LanguagePickerComponent],
+  imports: [RouterLink, LanguagePickerComponent],
   template: `
     <div
       class="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-12 antialiased selection:bg-brand-500 selection:text-white"
@@ -51,31 +83,24 @@ import { PublicStatusData } from '../../../core/models';
 
         <!-- Overall Status Banner -->
         <div
+          role="status"
           class="p-6 rounded-2xl shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border"
-          [class]="
-            isOperational()
-              ? 'bg-emerald-500/10 border-emerald-500/30'
-              : 'bg-amber-500/10 border-amber-500/30'
-          "
+          [class]="banner().tone.banner"
         >
           <div class="flex items-center gap-4">
-            <div
-              class="w-4 h-4 rounded-full animate-ping"
-              [class]="isOperational() ? 'bg-emerald-400' : 'bg-amber-400'"
-            ></div>
+            <div class="w-4 h-4 rounded-full animate-ping" [class]="banner().tone.dot"></div>
             <div>
-              <h2
-                class="text-lg font-bold"
-                [class]="isOperational() ? 'text-emerald-400' : 'text-amber-400'"
-              >
-                {{
-                  isOperational()
-                    ? i18n.t('status_page.all_operational')
-                    : i18n.t('status_page.degraded')
-                }}
+              <h2 class="text-lg font-bold" [class]="banner().tone.text">
+                {{ i18n.t(banner().title) }}
               </h2>
               <p class="text-xs text-slate-300 mt-0.5">
-                {{ i18n.t('status_page.all_operational_desc') }}
+                {{
+                  i18n.t(
+                    overall() === 'UNREACHABLE'
+                      ? 'status_page.unreachable_desc'
+                      : 'status_page.all_operational_desc'
+                  )
+                }}
               </p>
             </div>
           </div>
@@ -151,7 +176,7 @@ import { PublicStatusData } from '../../../core/models';
                     class="px-2.5 py-1 rounded-full text-xs font-semibold border"
                     [class]="badgeClass(s.status)"
                   >
-                    {{ s.status === 'OPERATIONAL' ? i18n.t('status_page.operational') : s.status }}
+                    {{ i18n.t('health.' + s.status) }}
                   </span>
                 </div>
               </div>
@@ -172,13 +197,15 @@ export class PublicStatusComponent implements OnInit {
   public i18n = inject(TranslationService);
   private destroyRef = inject(DestroyRef);
 
+  /** Null until the API answers, and again when it stops answering: old results prove nothing. */
   public statusData = signal<PublicStatusData | null>(null);
-  public isOperational = computed(
-    () =>
-      (this.statusData()?.overallStatus ?? 'ALL_SYSTEMS_OPERATIONAL') === 'ALL_SYSTEMS_OPERATIONAL',
+  private readonly unreachable = signal(false);
+  public overall = computed<OverallStatus>(
+    () => this.statusData()?.overallStatus ?? (this.unreachable() ? 'UNREACHABLE' : 'CHECKING'),
   );
+  public banner = computed(() => BANNERS[this.overall()]);
   public operationalCount = computed(
-    () => this.statusData()?.services.filter((s) => s.status === 'OPERATIONAL').length ?? 0,
+    () => this.statusData()?.services.filter((s) => s.status === 'OPERATIONAL').length ?? '—',
   );
 
   dotClass(status: string): string {
@@ -201,9 +228,18 @@ export class PublicStatusComponent implements OnInit {
     // The footer promises a 30-second refresh, so poll for real.
     timer(0, 30_000)
       .pipe(
-        switchMap(() => this.statusService.getPublicStatus()),
+        switchMap(() =>
+          this.statusService.getPublicStatus().pipe(
+            map((res): PublicStatusData | null => res.data),
+            // Caught per request: an error reaching the timer would stop the refresh for good.
+            catchError(() => of(null)),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({ next: (res) => this.statusData.set(res.data) });
+      .subscribe((data) => {
+        this.statusData.set(data);
+        this.unreachable.set(data === null);
+      });
   }
 }

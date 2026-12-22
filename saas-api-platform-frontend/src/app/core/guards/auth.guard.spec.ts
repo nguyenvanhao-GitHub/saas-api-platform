@@ -25,9 +25,9 @@ describe('route guards', () => {
     });
   });
 
-  function run(guard: CanActivateFn): true | string {
+  function run(guard: CanActivateFn, url = '/dashboard'): true | string {
     const result = TestBed.runInInjectionContext(() =>
-      guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     );
     if (result === true) return true;
     return TestBed.inject(Router).serializeUrl(result as UrlTree);
@@ -37,6 +37,14 @@ describe('route guards', () => {
     expect(run(authGuard)).toBe('/login');
     state.authenticated = true;
     expect(run(authGuard)).toBe(true);
+  });
+
+  it('remembers the page a signed-out visitor asked for', () => {
+    expect(run(authGuard, '/invoices?page=2')).toBe('/login?returnUrl=%2Finvoices%3Fpage%3D2');
+    expect(run(authGuard, '/admin/dashboard')).toBe('/login?returnUrl=%2Fadmin%2Fdashboard');
+    for (const url of ['/', '/login', '/dashboard', '/switching-organization']) {
+      expect(run(authGuard, url)).toBe('/login');
+    }
   });
 
   it('keeps signed-in users away from the login page', () => {

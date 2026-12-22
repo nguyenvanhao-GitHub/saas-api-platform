@@ -39,105 +39,110 @@ import { TranslationService } from '../../../core/services/translation.service';
             {{ t('tracing.recent_traces') }}
           </h2>
           <div class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
-            <div
-              *ngFor="let trace of traces()"
-              (click)="selectTrace(trace.traceId)"
-              [ngClass]="
-                selectedTraceId() === trace.traceId
-                  ? 'border-brand-500 bg-brand-500/10'
-                  : 'border-slate-800 bg-slate-950/40'
-              "
-              class="p-3 rounded-xl border hover:border-slate-700 cursor-pointer transition-all"
-            >
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold font-mono text-white"
-                  >{{ trace.httpMethod }} {{ trace.endpoint }}</span
+            @for (trace of traces(); track trace) {
+              <div
+                (click)="selectTrace(trace.traceId)"
+                [ngClass]="
+                  selectedTraceId() === trace.traceId
+                    ? 'border-brand-500 bg-brand-500/10'
+                    : 'border-slate-800 bg-slate-950/40'
+                "
+                class="p-3 rounded-xl border hover:border-slate-700 cursor-pointer transition-all"
+              >
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold font-mono text-white"
+                    >{{ trace.httpMethod }} {{ trace.endpoint }}</span
+                  >
+                  <span
+                    class="text-[10px] font-mono px-2 py-0.5 rounded"
+                    [ngClass]="
+                      trace.httpStatus >= 400
+                        ? 'bg-rose-500/20 text-rose-400'
+                        : 'bg-emerald-500/20 text-emerald-400'
+                    "
+                  >
+                    {{ trace.httpStatus }}
+                  </span>
+                </div>
+                <div
+                  class="flex items-center justify-between gap-3 text-[11px] text-slate-500 font-mono"
                 >
-                <span
-                  class="text-[10px] font-mono px-2 py-0.5 rounded"
-                  [ngClass]="
-                    trace.httpStatus >= 400
-                      ? 'bg-rose-500/20 text-rose-400'
-                      : 'bg-emerald-500/20 text-emerald-400'
-                  "
-                >
-                  {{ trace.httpStatus }}
-                </span>
+                  <span class="min-w-0 truncate" [title]="trace.traceId">{{ trace.traceId }}</span>
+                  <span class="shrink-0 text-amber-400 font-semibold"
+                    >{{ trace.durationMs }}ms</span
+                  >
+                </div>
               </div>
-              <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                <span>{{ trace.traceId }}</span>
-                <span class="text-amber-400 font-semibold">{{ trace.durationMs }}ms</span>
-              </div>
-            </div>
+            }
           </div>
         </div>
 
         <div
           class="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden backdrop-blur-xl p-6"
         >
-          <div *ngIf="waterfall() as wf; else noSelection">
-            <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
-              <div>
-                <span class="text-xs font-mono text-brand-400 font-semibold"
-                  >TRACE: {{ wf.traceId }}</span
-                >
-                <h3 class="text-lg font-bold text-white mt-0.5">
-                  {{ wf.httpMethod }} {{ wf.endpoint }}
-                </h3>
-              </div>
-              <div class="text-right">
-                <div class="text-2xl font-extrabold text-amber-400 font-mono">
-                  {{ wf.totalDurationMs }}ms
+          @if (waterfall(); as wf) {
+            <div>
+              <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+                <div>
+                  <span class="text-xs font-mono text-brand-400 font-semibold"
+                    >TRACE: {{ wf.traceId }}</span
+                  >
+                  <h3 class="text-lg font-bold text-white mt-0.5">
+                    {{ wf.httpMethod }} {{ wf.endpoint }}
+                  </h3>
                 </div>
-                <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
+                <div class="text-right">
+                  <div class="text-2xl font-extrabold text-amber-400 font-mono">
+                    {{ wf.totalDurationMs }}ms
+                  </div>
+                  <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
+                </div>
+              </div>
+              <div class="space-y-4">
+                @for (span of wf.spans; track span) {
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium text-slate-300">{{ span.name }}</span>
+                      <span class="font-mono text-slate-400">{{ span.durationMs }}ms</span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden p-0.5 flex">
+                      <div
+                        [style.margin-left.%]="span.offsetPercent"
+                        [style.width.%]="span.widthPercent"
+                        class="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500 shadow-sm transition-all duration-500"
+                      ></div>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
+                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                  <div class="text-[11px] text-slate-500 font-medium">
+                    {{ t('tracing.stage_auth') }}
+                  </div>
+                  <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
+                    {{ wf.authLatencyMs }}ms
+                  </div>
+                </div>
+                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                  <div class="text-[11px] text-slate-500 font-medium">
+                    {{ t('tracing.stage_limits') }}
+                  </div>
+                  <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
+                    {{ wf.gatewayLatencyMs }}ms
+                  </div>
+                </div>
+                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                  <div class="text-[11px] text-slate-500 font-medium">
+                    {{ t('tracing.stage_upstream') }}
+                  </div>
+                  <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
+                    {{ wf.upstreamLatencyMs }}ms
+                  </div>
+                </div>
               </div>
             </div>
-
-            <div class="space-y-4">
-              <div *ngFor="let span of wf.spans" class="space-y-1.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-medium text-slate-300">{{ span.name }}</span>
-                  <span class="font-mono text-slate-400">{{ span.durationMs }}ms</span>
-                </div>
-                <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden p-0.5 flex">
-                  <div
-                    [style.margin-left.%]="span.offsetPercent"
-                    [style.width.%]="span.widthPercent"
-                    class="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500 shadow-sm transition-all duration-500"
-                  ></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
-              <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                <div class="text-[11px] text-slate-500 font-medium">
-                  {{ t('tracing.stage_auth') }}
-                </div>
-                <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
-                  {{ wf.authLatencyMs }}ms
-                </div>
-              </div>
-              <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                <div class="text-[11px] text-slate-500 font-medium">
-                  {{ t('tracing.stage_limits') }}
-                </div>
-                <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
-                  {{ wf.gatewayLatencyMs }}ms
-                </div>
-              </div>
-              <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                <div class="text-[11px] text-slate-500 font-medium">
-                  {{ t('tracing.stage_upstream') }}
-                </div>
-                <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
-                  {{ wf.upstreamLatencyMs }}ms
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <ng-template #noSelection>
+          } @else {
             <div class="h-64 flex flex-col items-center justify-center text-slate-500">
               <svg
                 class="w-10 h-10 mb-2 text-slate-600"
@@ -154,7 +159,7 @@ import { TranslationService } from '../../../core/services/translation.service';
               </svg>
               <p class="text-sm">{{ t('tracing.select_trace_prompt') }}</p>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
     </div>

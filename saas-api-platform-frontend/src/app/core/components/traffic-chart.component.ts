@@ -13,6 +13,8 @@ const HEIGHT = 180;
  */
 @Component({
   selector: 'app-traffic-chart',
+  // Inline by default, which drops the vertical spacing of the page around it.
+  host: { class: 'block' },
   standalone: true,
   imports: [DatePipe, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,

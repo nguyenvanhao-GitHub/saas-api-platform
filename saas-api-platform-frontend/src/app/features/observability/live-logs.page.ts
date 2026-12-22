@@ -71,37 +71,40 @@ import {
         </div>
 
         <div class="p-4 font-mono text-xs space-y-2 max-h-[550px] overflow-y-auto">
-          <div *ngIf="logs().length === 0" class="py-10 text-center text-slate-500">
-            {{ realtime.connected() ? t('logs.waiting') : t('logs.disconnected') }}
-          </div>
-          <div
-            *ngFor="let log of logs()"
-            class="flex items-center gap-3 py-1 border-b border-slate-900/60 hover:bg-slate-900/40 px-2 rounded transition-colors"
-          >
-            <span class="text-slate-500 text-[11px]">{{ log.timestamp | date: 'HH:mm:ss' }}</span>
-            <span
-              class="px-1.5 py-0.5 rounded text-[10px] font-bold"
-              [ngClass]="
-                log.level === 'ERROR'
-                  ? 'bg-rose-500/10 text-rose-400'
-                  : log.level === 'WARN'
-                    ? 'bg-amber-500/10 text-amber-400'
-                    : 'bg-emerald-500/10 text-emerald-400'
-              "
+          @if (logs().length === 0) {
+            <div class="py-10 text-center text-slate-500">
+              {{ realtime.connected() ? t('logs.waiting') : t('logs.disconnected') }}
+            </div>
+          }
+          @for (log of logs(); track log) {
+            <div
+              class="flex items-center gap-3 py-1 border-b border-slate-900/60 hover:bg-slate-900/40 px-2 rounded transition-colors"
             >
-              {{ log.level }}
-            </span>
-            <span class="font-bold text-slate-300 w-12">{{ log.method }}</span>
-            <span class="text-slate-400 w-20 truncate">{{ log.api }}</span>
-            <span class="text-brand-400 flex-1 truncate">{{ log.path }}</span>
-            <span
-              class="font-bold"
-              [ngClass]="log.status >= 400 ? 'text-rose-400' : 'text-emerald-400'"
-              >{{ log.status }}</span
-            >
-            <span class="text-amber-400 text-[11px]">{{ log.latencyMs }}ms</span>
-            <span class="text-slate-600 text-[11px]">{{ log.ip }}</span>
-          </div>
+              <span class="text-slate-500 text-[11px]">{{ log.timestamp | date: 'HH:mm:ss' }}</span>
+              <span
+                class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                [ngClass]="
+                  log.level === 'ERROR'
+                    ? 'bg-rose-500/10 text-rose-400'
+                    : log.level === 'WARN'
+                      ? 'bg-amber-500/10 text-amber-400'
+                      : 'bg-emerald-500/10 text-emerald-400'
+                "
+              >
+                {{ log.level }}
+              </span>
+              <span class="font-bold text-slate-300 w-12">{{ log.method }}</span>
+              <span class="text-slate-400 w-20 truncate">{{ log.api }}</span>
+              <span class="text-brand-400 flex-1 truncate">{{ log.path }}</span>
+              <span
+                class="font-bold"
+                [ngClass]="log.status >= 400 ? 'text-rose-400' : 'text-emerald-400'"
+                >{{ log.status }}</span
+              >
+              <span class="text-amber-400 text-[11px]">{{ log.latencyMs }}ms</span>
+              <span class="text-slate-600 text-[11px]">{{ log.ip }}</span>
+            </div>
+          }
         </div>
       </div>
     </div>

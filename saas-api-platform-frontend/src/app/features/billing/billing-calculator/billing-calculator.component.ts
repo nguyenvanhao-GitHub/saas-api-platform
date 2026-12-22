@@ -31,8 +31,8 @@ import { TranslationService } from '../../../core/services/translation.service';
               (change)="recalculate()"
               class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
             >
-              <option value="FIXED">FIXED</option>
-              <option value="METERED">METERED</option>
+              <option value="FIXED">{{ i18n.t('plan.FIXED') }}</option>
+              <option value="METERED">{{ i18n.t('plan.METERED') }}</option>
               <option value="TIERED">{{ i18n.t('calc.tiered_option') }}</option>
             </select>
           </label>
@@ -76,60 +76,63 @@ import { TranslationService } from '../../../core/services/translation.service';
         </button>
       </div>
 
-      <div *ngIf="quote() as q" class="space-y-4">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-            <div class="text-xs text-slate-400">{{ i18n.t('calc.subtotal') }}</div>
-            <div class="text-xl font-bold text-white mt-1">
-              \${{ q.subtotalUsd | number: '1.2-2' }}
+      @if (quote(); as q) {
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+              <div class="text-xs text-slate-400">{{ i18n.t('calc.subtotal') }}</div>
+              <div class="text-xl font-bold text-white mt-1">
+                \${{ q.subtotalUsd | number: '1.2-2' }}
+              </div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+              <div class="text-xs text-slate-400">{{ i18n.t('calc.discount') }}</div>
+              <div class="text-xl font-bold text-amber-400 mt-1">
+                -\${{ q.discountUsd | number: '1.2-2' }}
+              </div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+              <div class="text-xs text-slate-400">{{ i18n.t('calc.vat') }}</div>
+              <div class="text-xl font-bold text-slate-200 mt-1">
+                +\${{ q.vatUsd | number: '1.2-2' }}
+              </div>
+            </div>
+            <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-4">
+              <div class="text-xs text-emerald-400">{{ i18n.t('calc.total') }}</div>
+              <div class="text-xl font-bold text-emerald-300 mt-1">
+                \${{ q.totalUsd | number: '1.2-2' }}
+              </div>
+              <div class="text-[11px] text-slate-400">
+                {{ i18n.t('calc.total_vnd', { amount: (q.totalVnd | number) ?? '' }) }}
+              </div>
             </div>
           </div>
-          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-            <div class="text-xs text-slate-400">{{ i18n.t('calc.discount') }}</div>
-            <div class="text-xl font-bold text-amber-400 mt-1">
-              -\${{ q.discountUsd | number: '1.2-2' }}
-            </div>
-          </div>
-          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-            <div class="text-xs text-slate-400">{{ i18n.t('calc.vat') }}</div>
-            <div class="text-xl font-bold text-slate-200 mt-1">
-              +\${{ q.vatUsd | number: '1.2-2' }}
-            </div>
-          </div>
-          <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-4">
-            <div class="text-xs text-emerald-400">{{ i18n.t('calc.total') }}</div>
-            <div class="text-xl font-bold text-emerald-300 mt-1">
-              \${{ q.totalUsd | number: '1.2-2' }}
-            </div>
-            <div class="text-[11px] text-slate-400">
-              {{ i18n.t('calc.total_vnd', { amount: (q.totalVnd | number) ?? '' }) }}
-            </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950 text-slate-400">
+                <tr>
+                  <th class="px-4 py-3">{{ i18n.t('calc.th_tier') }}</th>
+                  <th class="px-4 py-3">{{ i18n.t('calc.th_calls') }}</th>
+                  <th class="px-4 py-3">{{ i18n.t('calc.th_unit') }}</th>
+                  <th class="px-4 py-3 text-right">{{ i18n.t('calc.th_amount') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 text-slate-200">
+                @for (row of q.tierBreakdown; track row) {
+                  <tr>
+                    <td class="px-4 py-3 font-medium">{{ row.tier }}</td>
+                    <td class="px-4 py-3 font-mono">{{ row.calls | number }}</td>
+                    <td class="px-4 py-3 font-mono">\${{ row.unitPriceUsd }}</td>
+                    <td class="px-4 py-3 font-mono text-right">
+                      \${{ row.amountUsd | number: '1.2-2' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
         </div>
-
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-950 text-slate-400">
-              <tr>
-                <th class="px-4 py-3">{{ i18n.t('calc.th_tier') }}</th>
-                <th class="px-4 py-3">{{ i18n.t('calc.th_calls') }}</th>
-                <th class="px-4 py-3">{{ i18n.t('calc.th_unit') }}</th>
-                <th class="px-4 py-3 text-right">{{ i18n.t('calc.th_amount') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800 text-slate-200">
-              <tr *ngFor="let row of q.tierBreakdown">
-                <td class="px-4 py-3 font-medium">{{ row.tier }}</td>
-                <td class="px-4 py-3 font-mono">{{ row.calls | number }}</td>
-                <td class="px-4 py-3 font-mono">\${{ row.unitPriceUsd }}</td>
-                <td class="px-4 py-3 font-mono text-right">
-                  \${{ row.amountUsd | number: '1.2-2' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      }
     </div>
   `,
 })
@@ -140,7 +143,7 @@ export class BillingCalculatorComponent implements OnInit {
   planType: 'FIXED' | 'METERED' | 'TIERED' = 'TIERED';
   basePriceUsd = 49;
   requestsUsed = 15000;
-  couponCode = 'WELCOME50';
+  couponCode = '';
   quote = signal<BillingQuoteResult | null>(null);
 
   ngOnInit() {

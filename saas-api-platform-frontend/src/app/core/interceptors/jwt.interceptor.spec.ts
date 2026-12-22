@@ -20,7 +20,11 @@ describe('jwtInterceptor', () => {
     refreshAccessToken: jest.fn(),
     clearSession: jest.fn(),
   };
-  const router = { navigate: jest.fn().mockResolvedValue(true) };
+  const router = {
+    url: '/invoices',
+    navigateByUrl: jest.fn(),
+    createUrlTree: jest.fn((path: string[], { queryParams }) => ({ path, ...queryParams })),
+  };
 
   beforeEach(() => {
     token = 'access-1';
@@ -76,7 +80,7 @@ describe('jwtInterceptor', () => {
 
     await expect(result).rejects.toMatchObject({ status: 401 });
     expect(auth.clearSession).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith({ path: ['/login'], returnUrl: '/invoices' });
   });
 
   it('keeps the session when the refresh itself cannot reach the API', async () => {
@@ -88,7 +92,7 @@ describe('jwtInterceptor', () => {
 
     await expect(result).rejects.toMatchObject({ status: 401 });
     expect(auth.clearSession).not.toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('passes other errors through without refreshing', async () => {

@@ -65,6 +65,25 @@ describe('TranslationService', () => {
     },
   );
 
+  it('knows a text for every code the API sends, so none is shown raw', () => {
+    const codes = {
+      role: ['OWNER', 'ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER', 'USER'],
+      plan: ['FIXED', 'METERED', 'TIERED'],
+      account_status: ['ACTIVE', 'LOCKED'],
+      member_status: ['ACTIVE', 'PENDING', 'REVOKED'],
+      invoice_status: ['PENDING', 'PAID', 'FAILED'],
+      plan_status: ['ACTIVE', 'CANCELLED'],
+      priority: ['URGENT', 'HIGH', 'MEDIUM', 'LOW'],
+      rule: ['DENY', 'ALLOW'],
+      webhook_status: ['ACTIVE'],
+      health: ['OPERATIONAL', 'DEGRADED', 'DOWN'],
+    };
+    const keys = Object.entries(codes).flatMap(([group, names]) =>
+      names.map((name) => `${group}.${name}`),
+    );
+    expect(keys.filter((key) => !(key in vi))).toEqual([]);
+  });
+
   it('leaves no Vietnamese text hard-coded outside the dictionaries', () => {
     const offenders = sourceFiles(join(__dirname, '..', '..')).filter((path) => {
       const lines = readFileSync(path, 'utf8').split('\n');

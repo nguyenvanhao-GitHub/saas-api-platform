@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { ApiResponse, AppNotification, PageResponse, UnreadCount } from '../models';
@@ -8,12 +8,12 @@ import { environment } from '../../../environments/environment';
   providedIn: 'root',
 })
 export class NotificationService {
+  private http = inject(HttpClient);
+
   private readonly apiUrl = `${environment.apiBaseUrl}/notifications`;
 
   public unreadCount = signal<number>(0);
   public notifications = signal<AppNotification[]>([]);
-
-  constructor(private http: HttpClient) {}
 
   getMyNotifications(
     page: number = 0,

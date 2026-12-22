@@ -1,17 +1,21 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Invoice, PageResponse, VietQrResponse } from '../models';
+import { AdminInvoice, ApiResponse, Invoice, PageResponse, VietQrResponse } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
 })
 export class InvoiceService {
+  private http = inject(HttpClient);
+
   private readonly apiUrl = `${environment.apiBaseUrl}/invoices`;
   private readonly paymentsUrl = `${environment.apiBaseUrl}/payments`;
 
-  constructor(private http: HttpClient) {}
+  sandbox() {
+    return this.http.get<ApiResponse<{ enabled: boolean }>>(this.paymentsUrl + '/sandbox');
+  }
 
   getMyInvoices(): Observable<ApiResponse<Invoice[]>> {
     return this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}/me`);
@@ -48,9 +52,10 @@ export class InvoiceService {
   getAllInvoices(
     page: number = 0,
     size: number = 10,
-  ): Observable<ApiResponse<PageResponse<Invoice>>> {
-    return this.http.get<ApiResponse<PageResponse<Invoice>>>(
-      `${this.apiUrl}/admin?page=${page}&size=${size}`,
-    );
+    status = '',
+  ): Observable<ApiResponse<PageResponse<AdminInvoice>>> {
+    return this.http.get<ApiResponse<PageResponse<AdminInvoice>>>(`${this.apiUrl}/admin`, {
+      params: { page, size, ...(status ? { status } : {}) },
+    });
   }
 }

@@ -1,6 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+
 import { UserService } from '../../../core/services/user.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { PaginationComponent } from '../../../core/components/pagination.component';
 import { User } from '../../../core/models';
@@ -10,7 +12,7 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, PaginationComponent, LocalizedDatePipe],
+  imports: [FormsModule, PaginationComponent, LocalizedDatePipe],
   template: `
     <div class="space-y-8">
       <div>
@@ -19,6 +21,24 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
         </h1>
         <p class="text-sm text-slate-400 mt-1">{{ i18n.t('admin.users_sub') }}</p>
       </div>
+
+      <form (ngSubmit)="search()" class="flex gap-2 max-w-lg">
+        <input
+          type="search"
+          name="search"
+          maxlength="100"
+          [(ngModel)]="query"
+          [placeholder]="i18n.t('admin.search_users')"
+          [attr.aria-label]="i18n.t('admin.search_users')"
+          class="flex-1 min-w-0 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+        />
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700"
+        >
+          {{ i18n.t('admin.search_btn') }}
+        </button>
+      </form>
 
       <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
         <div class="overflow-x-auto">
@@ -32,38 +52,66 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_role') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_status') }}</th>
                 <th class="py-3.5 px-6">{{ i18n.t('admin.th_created') }}</th>
+                <th class="py-3.5 px-6 text-right">{{ i18n.t('inv.th_actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
-              <tr *ngFor="let user of users()" class="hover:bg-slate-900/40 transition-all">
-                <td class="py-4 px-6 font-semibold text-white">{{ user.fullName }}</td>
-                <td class="py-4 px-6 text-slate-300 font-mono">{{ user.email }}</td>
-                <td class="py-4 px-6">
-                  <span
-                    [class]="
-                      user.role === 'ADMIN'
-                        ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                        : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                    "
-                    class="px-2.5 py-0.5 rounded-full font-semibold border text-[10px]"
-                  >
-                    {{ user.role }}
-                  </span>
-                </td>
-                <td class="py-4 px-6">
-                  <span
-                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
-                    [class]="
-                      user.status === 'ACTIVE'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                    "
-                  >
-                    {{ user.status }}
-                  </span>
-                </td>
-                <td class="py-4 px-6 text-slate-400">{{ user.createdAt | appDate: 'short' }}</td>
-              </tr>
+              @for (user of users(); track user.id) {
+                <tr class="hover:bg-slate-900/40 transition-all">
+                  <td class="py-4 px-6 font-semibold text-white">{{ user.fullName }}</td>
+                  <td class="py-4 px-6 text-slate-300 font-mono">{{ user.email }}</td>
+                  <td class="py-4 px-6">
+                    <span
+                      [class]="
+                        user.role === 'ADMIN'
+                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                          : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                      "
+                      class="px-2.5 py-0.5 rounded-full font-semibold border text-[10px]"
+                    >
+                      {{ i18n.t('role.' + user.role) }}
+                    </span>
+                  </td>
+                  <td class="py-4 px-6">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                      [class]="
+                        user.status === 'ACTIVE'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                      "
+                    >
+                      {{ i18n.t('account_status.' + user.status) }}
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-slate-400">{{ user.createdAt | appDate: 'short' }}</td>
+                  <td class="py-4 px-6 text-right">
+                    @if (user.role !== 'ADMIN') {
+                      <button
+                        type="button"
+                        (click)="toggleLock(user)"
+                        [disabled]="saving() === user.id"
+                        [class]="
+                          user.status === 'ACTIVE'
+                            ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20'
+                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                        "
+                        class="px-2.5 py-1.5 rounded-lg font-semibold border whitespace-nowrap disabled:opacity-50"
+                      >
+                        {{ i18n.t(user.status === 'ACTIVE' ? 'admin.lock' : 'admin.unlock') }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                @if (loaded()) {
+                  <tr>
+                    <td colspan="6" class="text-center py-10 text-slate-400">
+                      {{ i18n.t('admin.no_users') }}
+                    </td>
+                  </tr>
+                }
+              }
             </tbody>
           </table>
         </div>
@@ -83,6 +131,7 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
 })
 export class AdminUsersComponent implements OnInit {
   private userService = inject(UserService);
+  private toast = inject(ToastService);
   public i18n = inject(TranslationService);
 
   public users = signal<User[]>([]);
@@ -90,17 +139,47 @@ export class AdminUsersComponent implements OnInit {
   public pageSize = signal(10);
   public totalElements = signal(0);
   public totalPages = signal(1);
+  public loaded = signal(false);
+  /** Id of the account whose status is being changed. */
+  public saving = signal<string | null>(null);
+  public query = '';
+  private applied = '';
 
   ngOnInit(): void {
     this.loadUsers();
   }
 
   loadUsers(): void {
-    this.userService.getAllUsers(this.page(), this.pageSize()).subscribe({
+    this.userService.getAllUsers(this.page(), this.pageSize(), this.applied).subscribe({
       next: (res) => {
         this.users.set(res.data.content);
         this.totalElements.set(res.data.totalElements);
         this.totalPages.set(res.data.totalPages);
+        this.loaded.set(true);
+      },
+      error: () => this.toast.error(this.i18n.t('admin.load_failed')),
+    });
+  }
+
+  search(): void {
+    this.applied = this.query.trim();
+    this.onPageChange(0);
+  }
+
+  toggleLock(user: User): void {
+    const lock = user.status === 'ACTIVE';
+    const question = lock ? 'admin.confirm_lock' : 'admin.confirm_unlock';
+    if (!confirm(this.i18n.t(question, { email: user.email }))) return;
+    this.saving.set(user.id);
+    this.userService.setStatus(user.id, lock ? 'LOCKED' : 'ACTIVE').subscribe({
+      next: (res) => {
+        this.saving.set(null);
+        this.users.update((list) => list.map((item) => (item.id === user.id ? res.data : item)));
+        this.toast.success(res.message);
+      },
+      error: (err) => {
+        this.saving.set(null);
+        this.toast.error(err.error?.detail || this.i18n.t('admin.status_failed'));
       },
     });
   }

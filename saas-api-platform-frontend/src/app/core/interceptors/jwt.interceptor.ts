@@ -2,11 +2,15 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/comm
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
+import { loginUrl } from '../guards/auth.guard';
 import { AuthService } from '../services/auth.service';
 
-/** Auth endpoints and the gateway data plane never get the console's bearer token. */
+/** Skip automatic token injection and refresh. Logout supplies its own token to revoke. */
 function isExcluded(url: string): boolean {
-  return /\/auth\/(login|register|refresh-token|logout)$/.test(url) || url.includes('/gw/');
+  return (
+    /\/auth\/(login|register|forgot-password|reset-password|refresh-token|logout)$/.test(url) ||
+    url.includes('/gw/')
+  );
 }
 
 function withToken(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
@@ -36,7 +40,10 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         switchMap((token) => {
           if (!token) {
             auth.clearSession();
-            void router.navigate(['/login']);
+            // Several requests may fail together; the first one already left the page.
+            if (!router.url.startsWith('/login')) {
+              void router.navigateByUrl(loginUrl(router, router.url));
+            }
             return throwError(() => error);
           }
           return next(withToken(req, token));

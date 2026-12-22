@@ -72,7 +72,9 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
               class="text-[11px] font-semibold text-brand-400 uppercase tracking-wider font-mono"
               >{{ i18n.t('dash.gateway_endpoint') }}</span
             >
-            <p class="font-mono text-sm text-white">{{ gatewayBase() }}/&lt;api&gt;/&lt;path&gt;</p>
+            <p class="font-mono text-sm text-white break-all">
+              {{ gatewayBase() }}/&lt;api&gt;/&lt;path&gt;
+            </p>
             <p class="text-xs text-slate-400">
               {{
                 i18n.t('dash.gateway_counts', {
@@ -215,103 +217,100 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
       <app-traffic-chart [points]="analytics()?.timeSeries ?? []"></app-traffic-chart>
 
       <!-- Real-Time Status & Top Endpoints Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" *ngIf="analytics()">
-        <!-- HTTP Status Breakdown -->
-        <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">{{ i18n.t('dash.status_breakdown') }}</h3>
-            <span
-              class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
-            >
-              {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
-            </span>
-          </div>
-
-          <div class="space-y-3 pt-2">
-            @for (bar of statusBars(); track bar.label) {
-              <div>
-                <div class="flex justify-between text-xs font-semibold mb-1">
-                  <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
-                  <span class="text-white font-mono">{{ bar.percent }}%</span>
+      @if (analytics()) {
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- HTTP Status Breakdown -->
+          <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base text-white">{{ i18n.t('dash.status_breakdown') }}</h3>
+              <span
+                class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
+              >
+                {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
+              </span>
+            </div>
+            <div class="space-y-3 pt-2">
+              @for (bar of statusBars(); track bar.label) {
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
+                    <span class="text-white font-mono">{{ bar.percent }}%</span>
+                  </div>
+                  <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                    <div
+                      class="h-full rounded-full"
+                      [class]="bar.fill"
+                      [style.width.%]="bar.percent"
+                    ></div>
+                  </div>
                 </div>
-                <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full"
-                    [class]="bar.fill"
-                    [style.width.%]="bar.percent"
-                  ></div>
-                </div>
+              }
+              <div
+                class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
+              >
+                <span
+                  >{{ i18n.t('dash.avg_latency') }}
+                  <strong class="text-brand-400 font-mono"
+                    >{{ analytics()?.avgLatencyMs }}ms</strong
+                  ></span
+                >
+                <span
+                  >{{ i18n.t('dash.rate_limited') }}
+                  <strong class="text-amber-400 font-mono"
+                    >{{ analytics()?.rateLimitBlocks }} req</strong
+                  ></span
+                >
               </div>
-            }
-
-            <div
-              class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
-            >
-              <span
-                >{{ i18n.t('dash.avg_latency') }}
-                <strong class="text-brand-400 font-mono"
-                  >{{ analytics()?.avgLatencyMs }}ms</strong
-                ></span
-              >
-              <span
-                >{{ i18n.t('dash.rate_limited') }}
-                <strong class="text-amber-400 font-mono"
-                  >{{ analytics()?.rateLimitBlocks }} req</strong
-                ></span
-              >
+            </div>
+          </div>
+          <!-- Top Consumed Endpoints -->
+          <div class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
+              <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead
+                  class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
+                >
+                  <tr>
+                    <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
+                    <th class="pb-2">{{ i18n.t('dash.th_category') }}</th>
+                    <th class="pb-2 text-center">{{ i18n.t('dash.th_calls') }}</th>
+                    <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/40">
+                  @for (ep of analytics()?.topEndpoints; track ep) {
+                    <tr class="hover:bg-slate-900/30 transition-all">
+                      <td class="py-2.5 font-mono text-white font-semibold">
+                        <span
+                          class="px-1.5 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 mr-1.5"
+                          >{{ ep.method }}</span
+                        >
+                        {{ ep.endpoint }}
+                      </td>
+                      <td class="py-2.5 text-slate-300">
+                        <span
+                          class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300"
+                          >{{ ep.category }}</span
+                        >
+                      </td>
+                      <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
+                        {{ ep.callCount | number }}
+                      </td>
+                      <td class="py-2.5 text-right font-mono text-slate-300">
+                        {{ ep.avgLatencyMs }}ms
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
-
-        <!-- Top Consumed Endpoints -->
-        <div class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
-            <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead
-                class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
-              >
-                <tr>
-                  <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
-                  <th class="pb-2">{{ i18n.t('dash.th_category') }}</th>
-                  <th class="pb-2 text-center">{{ i18n.t('dash.th_calls') }}</th>
-                  <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800/40">
-                <tr
-                  *ngFor="let ep of analytics()?.topEndpoints"
-                  class="hover:bg-slate-900/30 transition-all"
-                >
-                  <td class="py-2.5 font-mono text-white font-semibold">
-                    <span
-                      class="px-1.5 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 mr-1.5"
-                      >{{ ep.method }}</span
-                    >
-                    {{ ep.endpoint }}
-                  </td>
-                  <td class="py-2.5 text-slate-300">
-                    <span
-                      class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300"
-                      >{{ ep.category }}</span
-                    >
-                  </td>
-                  <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
-                    {{ ep.callCount | number }}
-                  </td>
-                  <td class="py-2.5 text-right font-mono text-slate-300">
-                    {{ ep.avgLatencyMs }}ms
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      }
 
       <app-dashboard-billing [dashboard]="dashboard()"></app-dashboard-billing>
     </div>

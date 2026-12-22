@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import { PaginationComponent } from '../../../core/components/pagination.component';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
+import { AuthService } from '../../../core/services/auth.service';
 import { RealtimeSocketService } from '../../../core/services/realtime-socket.service';
 import { SupportTicket, SupportTicketService } from '../../../core/services/support-ticket.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -12,7 +15,13 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
 @Component({
   selector: 'app-support-tickets',
   standalone: true,
-  imports: [CommonModule, FormsModule, LocalizedDatePipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    HasPermissionDirective,
+    LocalizedDatePipe,
+    PaginationComponent,
+  ],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -26,25 +35,29 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
         </div>
         <select
           [(ngModel)]="statusFilter"
-          (change)="loadTickets()"
+          (ngModelChange)="goTo(0)"
           class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2"
         >
           <option value="ALL">{{ i18n.t('support.all_statuses') }}</option>
-          <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ statusLabel(s) }}</option>
+          }
         </select>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div
-          *ngFor="let s of statuses"
-          class="bg-slate-900/80 border border-slate-800 rounded-xl p-4"
-        >
-          <div class="text-[11px] font-semibold text-slate-400">{{ statusLabel(s) }}</div>
-          <div class="text-2xl font-bold text-white mt-1">{{ summary()[s] || 0 }}</div>
-        </div>
+        @for (s of statuses; track s) {
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+            <div class="text-[11px] font-semibold text-slate-400">{{ statusLabel(s) }}</div>
+            <div class="text-2xl font-bold text-white mt-1">{{ summary()[s] || 0 }}</div>
+          </div>
+        }
       </div>
 
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+      <div
+        *appHasPermission="'ticket:create'"
+        class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5"
+      >
         <h2 class="text-sm font-bold text-white mb-4">{{ i18n.t('support.create_title') }}</h2>
         <form (ngSubmit)="createTicket()" class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <input
@@ -59,10 +72,10 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
             name="priority"
             class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
           >
-            <option value="URGENT">URGENT (SLA 15m / 2h)</option>
-            <option value="HIGH">HIGH (SLA 1h / 4h)</option>
-            <option value="MEDIUM">MEDIUM (SLA 4h / 12h)</option>
-            <option value="LOW">LOW (SLA 8h / 24h)</option>
+            <option value="URGENT">{{ i18n.t('priority.URGENT') }} (SLA 15m / 2h)</option>
+            <option value="HIGH">{{ i18n.t('priority.HIGH') }} (SLA 1h / 4h)</option>
+            <option value="MEDIUM">{{ i18n.t('priority.MEDIUM') }} (SLA 4h / 12h)</option>
+            <option value="LOW">{{ i18n.t('priority.LOW') }} (SLA 8h / 24h)</option>
           </select>
           <input
             [(ngModel)]="form.category"
@@ -89,77 +102,117 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
       </div>
 
       <div class="space-y-3">
-        <div
-          *ngFor="let t of tickets()"
-          class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3"
-        >
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-mono text-xs text-brand-400 font-bold">{{ t.code }}</span>
-                <span class="text-sm font-bold text-white">{{ t.title }}</span>
-                <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                  [ngClass]="
-                    t.slaBreached
-                      ? 'bg-rose-500/20 text-rose-300'
-                      : 'bg-emerald-500/15 text-emerald-300'
-                  "
-                >
-                  {{ t.slaBreached ? i18n.t('support.breached') : i18n.t('support.on_track') }}
-                </span>
-                <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300"
-                >
-                  {{ t.priority }}
-                </span>
+        @for (t of tickets(); track t.id) {
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-xs text-brand-400 font-bold">{{ t.code }}</span>
+                  <span class="text-sm font-bold text-white">{{ t.title }}</span>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                    [ngClass]="
+                      t.slaBreached
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : 'bg-emerald-500/15 text-emerald-300'
+                    "
+                  >
+                    {{ t.slaBreached ? i18n.t('support.breached') : i18n.t('support.on_track') }}
+                  </span>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300"
+                  >
+                    {{ i18n.t('priority.' + t.priority) }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">{{ t.description }}</p>
+                <div class="text-[11px] text-slate-500 mt-1">
+                  {{
+                    i18n.t('support.meta', {
+                      category: t.category,
+                      due: (t.slaResolutionDueAt | appDate: 'short') ?? '',
+                    })
+                  }}
+                </div>
               </div>
-              <p class="text-xs text-slate-400 mt-1">{{ t.description }}</p>
-              <div class="text-[11px] text-slate-500 mt-1">
-                {{
-                  i18n.t('support.meta', {
-                    category: t.category,
-                    due: (t.slaResolutionDueAt | appDate: 'short') ?? '',
-                  })
-                }}
+              @if (isStaff()) {
+                <select
+                  [ngModel]="t.status"
+                  (ngModelChange)="transition(t.id, $event)"
+                  class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
+                >
+                  @for (s of statuses; track s) {
+                    <option [value]="s">{{ statusLabel(s) }}</option>
+                  }
+                </select>
+              } @else {
+                <span
+                  data-testid="ticket-status"
+                  class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200"
+                >
+                  {{ statusLabel(t.status) }}
+                </span>
+              }
+            </div>
+            @if (t.comments?.length) {
+              <div class="border-t border-slate-800 pt-2 space-y-1.5">
+                @for (c of t.comments; track c.id) {
+                  <div
+                    class="text-xs text-slate-300 rounded-lg px-3 py-2"
+                    [ngClass]="
+                      c.isInternal
+                        ? 'bg-amber-500/10 border border-amber-500/30'
+                        : 'bg-slate-950/70'
+                    "
+                  >
+                    @if (c.isInternal) {
+                      <span
+                        class="mr-1.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-[10px] font-semibold text-amber-300"
+                        >{{ i18n.t('support.internal') }}</span
+                      >
+                    }
+                    <span class="font-semibold text-brand-400">{{ c.authorEmail }}</span>:
+                    {{ c.body }}
+                  </div>
+                }
               </div>
+            }
+            <div *appHasPermission="'ticket:comment'" class="flex items-center gap-2 pt-1">
+              <input
+                [(ngModel)]="commentDrafts[t.id]"
+                [placeholder]="i18n.t('support.reply_placeholder')"
+                class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+              />
+              @if (isStaff()) {
+                <label class="flex items-center gap-1.5 text-xs text-amber-300">
+                  <input type="checkbox" [(ngModel)]="internalDrafts[t.id]" />
+                  {{ i18n.t('support.internal') }}
+                </label>
+              }
+              <button
+                (click)="postComment(t.id)"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+              >
+                {{ i18n.t('support.send') }}
+              </button>
             </div>
-            <select
-              [ngModel]="t.status"
-              (ngModelChange)="transition(t.id, $event)"
-              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
-            >
-              <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
-            </select>
           </div>
+        }
 
-          <div *ngIf="t.comments?.length" class="border-t border-slate-800 pt-2 space-y-1.5">
-            <div
-              *ngFor="let c of t.comments"
-              class="text-xs text-slate-300 bg-slate-950/70 rounded-lg px-3 py-2"
-            >
-              <span class="font-semibold text-brand-400">{{ c.authorEmail }}</span>: {{ c.body }}
-            </div>
+        @if (tickets().length === 0) {
+          <div class="text-center text-xs text-slate-500 py-8">
+            {{ i18n.t('support.empty') }}
           </div>
-
-          <div class="flex gap-2 pt-1">
-            <input
-              [(ngModel)]="commentDrafts[t.id]"
-              [placeholder]="i18n.t('support.reply_placeholder')"
-              class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
-            />
-            <button
-              (click)="postComment(t.id)"
-              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
-            >
-              {{ i18n.t('support.send') }}
-            </button>
-          </div>
-        </div>
-
-        <div *ngIf="tickets().length === 0" class="text-center text-xs text-slate-500 py-8">
-          {{ i18n.t('support.empty') }}
-        </div>
+        } @else {
+          <app-pagination
+            [currentPage]="page()"
+            [pageSize]="pageSize()"
+            [totalElements]="total()"
+            [totalPages]="totalPages()"
+            (pageChange)="goTo($event)"
+            (pageSizeChange)="pageSize.set($event); goTo(0)"
+          />
+        }
       </div>
     </div>
   `,
@@ -169,6 +222,10 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
   private service = inject(SupportTicketService);
   private realtime = inject(RealtimeSocketService);
   private toast = inject(ToastService);
+  private auth = inject(AuthService);
+
+  /** Support staff move tickets along and see internal notes; customers do neither. */
+  readonly isStaff = computed(() => this.auth.can('ticket:transition'));
 
   statuses = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'];
   private readonly statusKeys: Record<string, string> = {
@@ -181,7 +238,12 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
   statusFilter = 'ALL';
   tickets = signal<SupportTicket[]>([]);
   summary = signal<Record<string, number>>({});
+  page = signal(0);
+  pageSize = signal(10);
+  total = signal(0);
+  totalPages = signal(1);
   commentDrafts: Record<string, string> = {};
+  internalDrafts: Record<string, boolean> = {};
   form = {
     title: '',
     description: '',
@@ -205,13 +267,20 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
     return this.statusKeys[status] ? this.i18n.t(this.statusKeys[status]) : status;
   }
 
+  goTo(page: number) {
+    this.page.set(page);
+    this.loadTickets();
+  }
+
   loadTickets() {
-    this.service.list(this.statusFilter).subscribe({
-      next: (res) => {
-        if (res.data) {
-          this.tickets.set(res.data.content || []);
-          this.summary.set(res.data.summary || {});
-        }
+    this.service.list(this.statusFilter, this.page(), this.pageSize()).subscribe({
+      next: ({ data }) => {
+        // The last ticket of the last page has moved to another status.
+        if (data.content.length === 0 && this.page() > 0) return this.goTo(this.page() - 1);
+        this.tickets.set(data.content);
+        this.summary.set(data.summary);
+        this.total.set(data.totalElements);
+        this.totalPages.set(data.totalPages);
       },
     });
   }
@@ -222,7 +291,7 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.toast.success(res.message || this.i18n.t('support.created'));
         this.form = { title: '', description: '', category: 'API_GATEWAY', priority: 'HIGH' };
-        this.loadTickets();
+        this.goTo(0);
       },
       error: (err) => this.toast.error(err?.error?.message || this.i18n.t('support.create_failed')),
     });
@@ -244,11 +313,13 @@ export class SupportTicketsComponent implements OnInit, OnDestroy {
   postComment(id: string) {
     const body = (this.commentDrafts[id] || '').trim();
     if (!body) return;
-    this.service.addComment(id, body).subscribe({
+    this.service.addComment(id, body, this.internalDrafts[id] ?? false).subscribe({
       next: () => {
         this.commentDrafts[id] = '';
+        this.internalDrafts[id] = false;
         this.loadTickets();
       },
+      error: (err) => this.toast.error(err?.error?.message || this.i18n.t('support.reply_failed')),
     });
   }
 }

@@ -7,8 +7,8 @@ module.exports = {
       // Templates use w-4.5/h-4.5 for icons, which Tailwind v3 does not ship.
       spacing: { 4.5: '1.125rem' },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'monospace'],
       },
       colors: {
         // Same hue as Tailwind's sky scale, so every shade the templates use exists.

@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -16,7 +16,7 @@ import { SidebarComponent } from './sidebar.component';
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, AppHeaderComponent],
+  imports: [RouterOutlet, RouterLink, SidebarComponent, AppHeaderComponent],
   host: { '(document:keydown.escape)': 'drawerOpen.set(false)' },
   template: `
     <div class="h-dvh w-full overflow-hidden bg-slate-950 flex text-slate-100 antialiased">
@@ -40,6 +40,13 @@ import { SidebarComponent } from './sidebar.component';
       <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <app-header (menu)="drawerOpen.set(true)" (logout)="logout()"></app-header>
         <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-8 custom-scrollbar">
+          @if (auth.currentUser()?.verificationRequired) {
+            <a
+              routerLink="/profile"
+              class="block mb-5 rounded-xl border border-sky-400/30 bg-sky-400/10 p-4 text-sm font-medium text-sky-200 hover:underline"
+              >{{ i18n.t('access.verifyFirst') }}</a
+            >
+          }
           <router-outlet></router-outlet>
         </main>
       </div>
@@ -47,7 +54,7 @@ import { SidebarComponent } from './sidebar.component';
   `,
 })
 export class MainLayoutComponent implements OnInit {
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

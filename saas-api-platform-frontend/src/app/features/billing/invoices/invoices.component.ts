@@ -36,13 +36,15 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
           >
             {{ i18n.t('inv.export_csv') }}
           </button>
-          <button
-            *appHasPermission="'billing:manage'"
-            (click)="generateInvoiceNow()"
-            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
-          >
-            {{ i18n.t('inv.auto_btn') }}
-          </button>
+          @if (sandbox()) {
+            <button
+              *appHasPermission="'billing:manage'"
+              (click)="generateInvoiceNow()"
+              class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
+            >
+              {{ i18n.t('inv.auto_btn') }}
+            </button>
+          }
         </div>
       </div>
 
@@ -62,57 +64,63 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/60">
-              <tr *ngIf="paginatedInvoices().length === 0">
-                <td colspan="5" class="text-center py-10 text-slate-400">
-                  {{ i18n.t('dashboard.no_invoices') }}
-                </td>
-              </tr>
-              <tr
-                *ngFor="let inv of paginatedInvoices()"
-                class="hover:bg-slate-900/40 transition-all"
-              >
-                <td class="py-4 px-6 font-mono font-bold text-white">{{ inv.invoiceNumber }}</td>
-                <td class="py-4 px-6 text-slate-400">{{ inv.createdAt | appDate: 'medium' }}</td>
-                <td class="py-4 px-6 font-bold text-white text-sm">
-                  {{ inv.amount | currency: 'USD' }}
-                </td>
-                <td class="py-4 px-6">
-                  <span
-                    [class]="
-                      inv.status === 'PAID'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                    "
-                    class="px-2.5 py-1 rounded-full font-semibold border"
-                  >
-                    {{ inv.status }}
-                  </span>
-                </td>
-                <td class="py-4 px-6 text-right space-x-2">
-                  <ng-container *ngIf="inv.status === 'PENDING' && auth.can('billing:manage')">
-                    <button
-                      (click)="openVietQrModal(inv.id)"
-                      class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/20 transition-all inline-flex items-center gap-1"
+              @if (paginatedInvoices().length === 0) {
+                <tr>
+                  <td colspan="5" class="text-center py-10 text-slate-400">
+                    {{ i18n.t('dashboard.no_invoices') }}
+                  </td>
+                </tr>
+              }
+              @for (inv of paginatedInvoices(); track inv) {
+                <tr class="hover:bg-slate-900/40 transition-all">
+                  <td class="py-4 px-6 font-mono font-bold text-white">{{ inv.invoiceNumber }}</td>
+                  <td class="py-4 px-6 text-slate-400">{{ inv.createdAt | appDate: 'medium' }}</td>
+                  <td class="py-4 px-6 font-bold text-white text-sm">
+                    {{ inv.amount | currency: 'USD' }}
+                  </td>
+                  <td class="py-4 px-6">
+                    <span
+                      [class]="
+                        inv.status === 'PAID'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                      "
+                      class="px-2.5 py-1 rounded-full font-semibold border"
                     >
-                      {{ i18n.t('inv.pay_vietqr') }}
+                      {{ i18n.t('invoice_status.' + inv.status) }}
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-right space-x-2">
+                    @if (sandbox() && inv.status === 'PENDING' && auth.can('billing:manage')) {
+                      <button
+                        (click)="openVietQrModal(inv.id)"
+                        class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/20 transition-all inline-flex items-center gap-1"
+                      >
+                        {{ i18n.t('inv.pay_vietqr') }}
+                      </button>
+                    }
+                    <button
+                      (click)="downloadPdf(inv)"
+                      class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold border border-slate-700 transition-all inline-flex items-center gap-1"
+                    >
+                      <svg
+                        class="w-3.5 h-3.5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                        />
+                      </svg>
+                      {{ i18n.t('inv.pdf_btn') }}
                     </button>
-                  </ng-container>
-                  <button
-                    (click)="downloadPdf(inv)"
-                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold border border-slate-700 transition-all inline-flex items-center gap-1"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                      />
-                    </svg>
-                    {{ i18n.t('inv.pdf_btn') }}
-                  </button>
-                </td>
-              </tr>
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
@@ -129,97 +137,104 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
       </div>
 
       <!-- VietQR Bank Transfer Modal -->
-      <div
-        *ngIf="qrData()"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
-      >
+      @if (qrData()) {
         <div
-          class="glass-panel w-full max-w-lg p-6 rounded-3xl border border-slate-700 shadow-2xl relative space-y-6 animate-fade-in"
+          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
         >
-          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div class="flex items-center gap-2">
-              <span class="text-xl">🏦</span>
-              <div>
-                <h3 class="text-base font-bold text-white">{{ i18n.t('inv.vietqr_title') }}</h3>
-                <p class="text-xs text-slate-400">{{ i18n.t('inv.vietqr_sub') }}</p>
+          <div
+            class="glass-panel w-full max-w-lg p-6 rounded-3xl border border-slate-700 shadow-2xl relative space-y-6 animate-fade-in"
+          >
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">🏦</span>
+                <div>
+                  <h3 class="text-base font-bold text-white">{{ i18n.t('inv.vietqr_title') }}</h3>
+                  <p class="text-xs text-slate-400">{{ i18n.t('inv.vietqr_sub') }}</p>
+                </div>
+              </div>
+              <button (click)="qrData.set(null)" class="text-slate-400 hover:text-white text-lg">
+                ✕
+              </button>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-6">
+              <!-- QR Image -->
+              @if (!qrData()?.sandbox && qrData()?.qrImageUrl) {
+                <div class="bg-white p-3 rounded-2xl shadow-xl shrink-0">
+                  <img
+                    [src]="qrData()?.qrImageUrl"
+                    alt="VietQR"
+                    class="w-48 h-48 object-contain rounded-xl"
+                  />
+                </div>
+              }
+              <!-- Transfer Info -->
+              <div class="space-y-2.5 text-xs flex-1 w-full">
+                @if (!qrData()?.sandbox) {
+                  <div>
+                    <span class="text-slate-400 block text-[11px]">{{
+                      i18n.t('inv.bank_name')
+                    }}</span>
+                    <span class="font-semibold text-white">{{ qrData()?.bankName }}</span>
+                  </div>
+                  <div>
+                    <span class="text-slate-400 block text-[11px]">{{
+                      i18n.t('inv.bank_account')
+                    }}</span>
+                    <span class="font-mono font-bold text-emerald-400 text-sm select-all">{{
+                      qrData()?.accountNumber
+                    }}</span>
+                  </div>
+                  <div>
+                    <span class="text-slate-400 block text-[11px]">{{
+                      i18n.t('inv.bank_holder')
+                    }}</span>
+                    <span class="font-semibold text-white uppercase">{{
+                      qrData()?.accountHolderName
+                    }}</span>
+                  </div>
+                }
+                <div>
+                  <span class="text-slate-400 block text-[11px]">{{
+                    i18n.t('inv.bank_amount')
+                  }}</span>
+                  <span class="font-bold text-amber-400 text-base">{{
+                    i18n.t('inv.vnd', { amount: (qrData()?.amountVnd | number) ?? '' })
+                  }}</span>
+                  <span class="text-[10px] text-slate-400 block"
+                    >({{ qrData()?.amountUsd | currency: 'USD' }})</span
+                  >
+                </div>
+                <div>
+                  <span class="text-slate-400 block text-[11px]">{{
+                    i18n.t('inv.bank_memo')
+                  }}</span>
+                  <span
+                    class="font-mono font-bold text-brand-400 bg-slate-900 px-2 py-1 rounded select-all"
+                    >{{ qrData()?.transferMemo }}</span
+                  >
+                </div>
               </div>
             </div>
-            <button (click)="qrData.set(null)" class="text-slate-400 hover:text-white text-lg">
-              ✕
-            </button>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-center gap-6">
-            <!-- QR Image -->
-            <div class="bg-white p-3 rounded-2xl shadow-xl shrink-0">
-              <img
-                [src]="qrData()?.qrImageUrl"
-                alt="VietQR"
-                class="w-48 h-48 object-contain rounded-xl"
-              />
-            </div>
-
-            <!-- Transfer Info -->
-            <div class="space-y-2.5 text-xs flex-1 w-full">
-              <div>
-                <span class="text-slate-400 block text-[11px]">{{ i18n.t('inv.bank_name') }}</span>
-                <span class="font-semibold text-white">{{ qrData()?.bankName }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[11px]">{{
-                  i18n.t('inv.bank_account')
-                }}</span>
-                <span class="font-mono font-bold text-emerald-400 text-sm select-all">{{
-                  qrData()?.accountNumber
-                }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[11px]">{{
-                  i18n.t('inv.bank_holder')
-                }}</span>
-                <span class="font-semibold text-white uppercase">{{
-                  qrData()?.accountHolderName
-                }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[11px]">{{
-                  i18n.t('inv.bank_amount')
-                }}</span>
-                <span class="font-bold text-amber-400 text-base">{{
-                  i18n.t('inv.vnd', { amount: (qrData()?.amountVnd | number) ?? '' })
-                }}</span>
-                <span class="text-[10px] text-slate-400 block"
-                  >({{ qrData()?.amountUsd | currency: 'USD' }})</span
+            <!-- Actions -->
+            <div class="pt-4 border-t border-slate-800 flex gap-3">
+              @if (qrData()?.sandbox) {
+                <button
+                  (click)="confirmPaymentManual()"
+                  class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all"
                 >
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[11px]">{{ i18n.t('inv.bank_memo') }}</span>
-                <span
-                  class="font-mono font-bold text-brand-400 bg-slate-900 px-2 py-1 rounded select-all"
-                  >{{ qrData()?.transferMemo }}</span
-                >
-              </div>
+                  {{ i18n.t('inv.bank_confirmed_btn') }}
+                </button>
+              }
+              <button
+                (click)="qrData.set(null)"
+                class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+              >
+                {{ i18n.t('btn.close') }}
+              </button>
             </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="pt-4 border-t border-slate-800 flex gap-3">
-            <button
-              *ngIf="qrData()?.sandbox"
-              (click)="confirmPaymentManual()"
-              class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/25 transition-all"
-            >
-              {{ i18n.t('inv.bank_confirmed_btn') }}
-            </button>
-            <button
-              (click)="qrData.set(null)"
-              class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-            >
-              {{ i18n.t('btn.close') }}
-            </button>
           </div>
         </div>
-      </div>
+      }
     </div>
   `,
 })
@@ -237,7 +252,12 @@ export class InvoicesComponent implements OnInit {
   public page = signal(0);
   public pageSize = signal(5);
 
+  readonly sandbox = signal(false);
   ngOnInit(): void {
+    this.invoiceService.sandbox().subscribe({
+      next: (res) => this.sandbox.set(res.data.enabled),
+      error: () => this.sandbox.set(false),
+    });
     this.loadInvoices();
   }
 
@@ -290,13 +310,7 @@ export class InvoicesComponent implements OnInit {
         window.URL.revokeObjectURL(url);
         this.toastService.success(this.i18n.t('inv.pdf_done'));
       },
-      error: (err) => {
-        if (inv.s3PdfUrl) {
-          window.open(inv.s3PdfUrl, '_blank');
-        } else {
-          this.toastService.error(err.error?.message || this.i18n.t('inv.pdf_failed'));
-        }
-      },
+      error: () => this.toastService.error(this.i18n.t('inv.pdf_failed')),
     });
   }
 

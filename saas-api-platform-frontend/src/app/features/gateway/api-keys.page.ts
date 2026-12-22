@@ -1,9 +1,10 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
 import { ApiKeyItem, CreatedApiKey } from '../../core/models';
+import { LocalizedDatePipe } from '../../core/pipes/localized-date.pipe';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
@@ -12,7 +13,7 @@ import { TranslationService } from '../../core/services/translation.service';
 @Component({
   selector: 'app-api-keys-page',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, HasPermissionDirective],
+  imports: [ReactiveFormsModule, DatePipe, HasPermissionDirective, LocalizedDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -60,7 +61,18 @@ import { TranslationService } from '../../core/services/translation.service';
                     <div class="font-semibold text-white">{{ key.keyName }}</div>
                     <div class="text-xs text-slate-500">{{ key.createdBy }}</div>
                   </td>
-                  <td class="px-4 py-3 font-mono text-xs text-slate-300">{{ key.maskedKey }}</td>
+                  <td class="px-4 py-3 text-xs text-slate-300">
+                    <div class="font-mono">{{ key.maskedKey }}</div>
+                    @if (key.expiresAt) {
+                      <div class="text-slate-500 mt-0.5">
+                        {{
+                          i18n.t('keys.expires_on', {
+                            date: (key.expiresAt | appDate: 'mediumDate') ?? '',
+                          })
+                        }}
+                      </div>
+                    }
+                  </td>
                   <td class="px-4 py-3 text-xs text-slate-300">
                     {{
                       key.allowedApis.length ? key.allowedApis.join(', ') : i18n.t('keys.all_apis')
@@ -80,20 +92,30 @@ import { TranslationService } from '../../core/services/translation.service';
                     <span
                       class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
                       [class]="
-                        key.isActive
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-slate-700 text-slate-300'
+                        isExpired(key)
+                          ? 'bg-rose-500/10 text-rose-300'
+                          : key.isActive
+                            ? 'bg-emerald-500/10 text-emerald-400'
+                            : 'bg-slate-700 text-slate-300'
                       "
                     >
-                      {{ key.isActive ? 'ACTIVE' : 'PAUSED' }}
+                      {{
+                        isExpired(key)
+                          ? i18n.t('keys.status_expired')
+                          : key.isActive
+                            ? i18n.t('keys.status_active')
+                            : i18n.t('keys.status_paused')
+                      }}
                     </span>
                     <ng-container *appHasPermission="'apikey:write'">
-                      <button
-                        (click)="toggle(key)"
-                        class="text-xs text-amber-300 hover:text-amber-200 mr-2"
-                      >
-                        {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
-                      </button>
+                      @if (!isExpired(key)) {
+                        <button
+                          (click)="toggle(key)"
+                          class="text-xs text-amber-300 hover:text-amber-200 mr-2"
+                        >
+                          {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
+                        </button>
+                      }
                       <button
                         (click)="revoke(key)"
                         class="text-xs text-rose-400 hover:text-rose-300"
@@ -162,6 +184,7 @@ import { TranslationService } from '../../core/services/translation.service';
                 <input
                   type="date"
                   formControlName="expiresAt"
+                  [min]="today()"
                   class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
                 />
               </label>
@@ -245,6 +268,7 @@ export class ApiKeysPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly scopes = signal<string[]>([]);
   protected readonly created = signal<CreatedApiKey | null>(null);
+  protected readonly today = signal('');
 
   protected readonly form = this.fb.group({
     keyName: ['', [Validators.required, Validators.maxLength(100)]],
@@ -274,7 +298,13 @@ export class ApiKeysPage implements OnInit {
   openCreate(): void {
     this.form.reset();
     this.scopes.set([]);
+    this.today.set(formatDate(new Date(), 'yyyy-MM-dd', 'en-US'));
     this.formOpen.set(true);
+  }
+
+  /** The gateway refuses an expired key even though nobody paused it. */
+  isExpired(key: ApiKeyItem): boolean {
+    return !!key.expiresAt && new Date(key.expiresAt) <= new Date();
   }
 
   toggleScope(slug: string): void {
@@ -292,7 +322,10 @@ export class ApiKeysPage implements OnInit {
         rateLimitPerMinute: value.rateLimitPerMinute,
         allowedApis: this.scopes(),
         ipWhitelist: value.ipWhitelist || undefined,
-        expiresAt: value.expiresAt ? new Date(value.expiresAt).toISOString() : undefined,
+        // The key works through the whole day that was picked, in the user's time zone.
+        expiresAt: value.expiresAt
+          ? new Date(`${value.expiresAt}T23:59:59`).toISOString()
+          : undefined,
       })
       .subscribe({
         next: (key) => {
