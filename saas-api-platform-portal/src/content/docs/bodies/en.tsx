@@ -295,6 +295,12 @@ function CachingAndPii() {
           </tr>
         </tbody>
       </table>
+      <p>
+        Fields with a sensitive name, such as <code>password</code>, <code>token</code> or{' '}
+        <code>address</code>, become <code>***</code>. When such a field holds an object or a list,
+        every value inside it is hidden. Only JSON and plain text can be masked; any other response
+        is refused with <code>PII_INSPECTION_REQUIRED</code>.
+      </p>
       <h2>Policy patterns</h2>
       <ul>
         <li>
@@ -306,8 +312,12 @@ function CachingAndPii() {
           <code>/customers/42/orders</code>.
         </li>
         <li>
-          Method <code>*</code> applies to every method. When several policies match, the one with a
-          specific method and the longer pattern wins.
+          Method <code>*</code> applies to every method. When several policies match, the one with
+          the narrowest path wins, then the one with a specific method.
+        </li>
+        <li>
+          Upper and lower case are the same: <code>/Customers/42</code> also matches{' '}
+          <code>/customers/*</code>.
         </li>
       </ul>
     </>
@@ -323,6 +333,7 @@ const ERRORS: Array<[number, string, string]> = [
   [413, 'PAYLOAD_TOO_LARGE', 'The request body is larger than 10 MB.'],
   [429, 'RATE_LIMITED', 'Wait for the Retry-After header, then send again.'],
   [502, 'UPSTREAM_UNAVAILABLE', 'Could not connect to your backend. You may retry later.'],
+  [502, 'PII_INSPECTION_REQUIRED', 'A response to mask is not valid JSON or plain text in UTF-8.'],
   [502, 'UPSTREAM_BLOCKED', 'Your backend points to a forbidden internal address.'],
   [502, 'UPSTREAM_RESPONSE_TOO_LARGE', 'A response to mask or cache is over 1 MB.'],
   [

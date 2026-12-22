@@ -1,6 +1,206 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgot",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_reset",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/request-verification": {
+      "post": {
+        "operationId": "AuthController_requestVerification",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "operationId": "AuthController_verify",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/accept-invitation": {
+      "post": {
+        "operationId": "AuthController_accept",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -486,6 +686,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the email or the full name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "Accept-Language",
             "required": false,
@@ -513,7 +722,64 @@
             "bearer": []
           }
         ],
-        "summary": "Admin: paginated list of users",
+        "summary": "Admin: paginated list of users, optionally filtered",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/status": {
+      "patch": {
+        "description": "Locking ends every session of the user. API keys belong to the organization and keep working. Administrators cannot be locked.",
+        "operationId": "UsersController_setStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Admin: lock or unlock an account",
         "tags": [
           "Users"
         ]
@@ -543,7 +809,32 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/OrganizationSummaryResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2967,6 +3258,18 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "CANCELLED"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "Accept-Language",
             "required": false,
@@ -2986,7 +3289,47 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/PageDto"
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "content"
+                              ],
+                              "properties": {
+                                "content": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/AdminSubscriptionResponse"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2994,6 +3337,7 @@
             "bearer": []
           }
         ],
+        "summary": "Admin: plans of every organization, newest first",
         "tags": [
           "Subscriptions"
         ]
@@ -3029,6 +3373,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribeDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created",
@@ -3061,6 +3415,7 @@
             "bearer": []
           }
         ],
+        "summary": "Subscribe the organization to a plan, optionally with a coupon",
         "tags": [
           "Subscriptions"
         ]
@@ -3106,6 +3461,7 @@
             "bearer": []
           }
         ],
+        "summary": "Cancel a plan now; months that already ended are still invoiced",
         "tags": [
           "Subscriptions"
         ]
@@ -3285,6 +3641,68 @@
         ]
       }
     },
+    "/api/v1/invoices/usage/daily": {
+      "get": {
+        "operationId": "InvoicesController_daily",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DailyUsageResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/v1/invoices/generate": {
       "post": {
         "operationId": "InvoicesController_generate",
@@ -3339,7 +3757,7 @@
             "bearer": []
           }
         ],
-        "summary": "Invoice the organization's plans and this month's gateway usage",
+        "summary": "Invoice the organization's plans and gateway usage for the last closed month",
         "tags": [
           "Invoices"
         ]
@@ -3434,6 +3852,19 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PENDING",
+                "PAID",
+                "FAILED"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "Accept-Language",
             "required": false,
@@ -3453,7 +3884,47 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/PageDto"
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "content"
+                              ],
+                              "properties": {
+                                "content": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/AdminInvoiceResponse"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3461,6 +3932,7 @@
             "bearer": []
           }
         ],
+        "summary": "Admin: invoices of every organization, newest first",
         "tags": [
           "Invoices"
         ]
@@ -3545,6 +4017,65 @@
         ],
         "tags": [
           "Invoices"
+        ]
+      }
+    },
+    "/api/v1/payments/sandbox": {
+      "get": {
+        "operationId": "PaymentsController_sandbox",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SandboxResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Payments (VietQR)"
         ]
       }
     },
@@ -3657,7 +4188,29 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SettlementResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "summary": "Bank transfer webhook (HMAC-signed, idempotent)",
@@ -3698,7 +4251,29 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SettlementResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4027,6 +4602,129 @@
         ]
       }
     },
+    "/api/v1/webhooks/{id}/failed": {
+      "get": {
+        "operationId": "WebhooksController_failed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/FailedDeliveryResponse"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}/replay/{eventId}": {
+      "post": {
+        "operationId": "WebhooksController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
     "/api/v1/webhooks/{id}/logs": {
       "get": {
         "operationId": "WebhooksController_logs",
@@ -4225,7 +4923,7 @@
             "bearer": []
           }
         ],
-        "summary": "List tickets with an SLA summary (staff see every ticket)",
+        "summary": "List tickets with an SLA summary (staff see every ticket and internal notes)",
         "tags": [
           "Support Tickets & SLA"
         ]
@@ -4343,6 +5041,38 @@
         ]
       }
     },
+    "/api/v1/live": {
+      "get": {
+        "operationId": "HealthController_live",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_health",
@@ -4449,6 +5179,43 @@
       }
     },
     "schemas": {
+      "RecoveryDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
+      "ActionTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "ApiEnvelopeDto": {
         "type": "object",
         "properties": {
@@ -4507,6 +5274,9 @@
       "AuthSessionResponse": {
         "type": "object",
         "properties": {
+          "verificationRequired": {
+            "type": "boolean"
+          },
           "accessToken": {
             "type": "string"
           },
@@ -4548,6 +5318,7 @@
           }
         },
         "required": [
+          "verificationRequired",
           "accessToken",
           "expiresIn",
           "userId",
@@ -4583,6 +5354,11 @@
       "LoginDto": {
         "type": "object",
         "properties": {
+          "otp": {
+            "type": "string",
+            "description": "Authenticator code for platform administrators",
+            "pattern": "^[0-9]{6}$"
+          },
           "email": {
             "type": "string",
             "example": "dev@saas-platform.com"
@@ -4633,6 +5409,21 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "SetUserStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOCKED"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "CreateOrganizationDto": {
@@ -5356,6 +6147,31 @@
               "CANCELLED"
             ]
           },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "couponCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "WELCOME50",
+            "description": "Coupon redeemed for this plan; it applies every month until the plan is cancelled"
+          },
+          "couponDiscountType": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED_AMOUNT",
+              null
+            ],
+            "nullable": true
+          },
+          "couponDiscountValue": {
+            "type": "number",
+            "nullable": true,
+            "example": 50
+          },
           "totalRequestsUsed": {
             "type": "number",
             "example": 0
@@ -5377,11 +6193,178 @@
           "userId",
           "productId",
           "status",
+          "cancelledAt",
+          "couponCode",
+          "couponDiscountType",
+          "couponDiscountValue",
           "totalRequestsUsed",
           "createdAt",
           "product",
           "user"
         ]
+      },
+      "PageDto": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "number",
+            "example": 1,
+            "description": "Starts at 1, unlike the `page` parameter"
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 10
+          },
+          "totalElements": {
+            "type": "number",
+            "example": 42
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 5
+          },
+          "isFirst": {
+            "type": "boolean"
+          },
+          "isLast": {
+            "type": "boolean"
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "hasPrevious": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pageNumber",
+          "pageSize",
+          "totalElements",
+          "totalPages",
+          "isFirst",
+          "isLast",
+          "hasNext",
+          "hasPrevious"
+        ]
+      },
+      "CustomerOrganizationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme"
+          },
+          "slug": {
+            "type": "string",
+            "example": "acme-1a2b3c"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ]
+      },
+      "AdminSubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who subscribed"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "CANCELLED"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "couponCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "WELCOME50",
+            "description": "Coupon redeemed for this plan; it applies every month until the plan is cancelled"
+          },
+          "couponDiscountType": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED_AMOUNT",
+              null
+            ],
+            "nullable": true
+          },
+          "couponDiscountValue": {
+            "type": "number",
+            "nullable": true,
+            "example": 50
+          },
+          "totalRequestsUsed": {
+            "type": "number",
+            "example": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductResponse"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PublicUserResponse"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/CustomerOrganizationResponse"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "productId",
+          "status",
+          "cancelledAt",
+          "couponCode",
+          "couponDiscountType",
+          "couponDiscountValue",
+          "totalRequestsUsed",
+          "createdAt",
+          "product",
+          "user",
+          "organization"
+        ]
+      },
+      "SubscribeDto": {
+        "type": "object",
+        "properties": {
+          "couponCode": {
+            "type": "string",
+            "example": "WELCOME50",
+            "description": "Discounts the plan every month until it is cancelled"
+          }
+        }
       },
       "ValidateCouponDto": {
         "type": "object",
@@ -5432,9 +6415,55 @@
           "discountValue"
         ]
       },
+      "DailyUsageResponse": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "delivered": {
+            "type": "number"
+          },
+          "cached": {
+            "type": "number"
+          },
+          "pending": {
+            "type": "number"
+          },
+          "aborted": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "delivered",
+          "cached",
+          "pending",
+          "aborted"
+        ]
+      },
       "InvoiceResponse": {
         "type": "object",
         "properties": {
+          "periodStart": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "amountVnd": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakdown": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -5479,6 +6508,10 @@
           }
         },
         "required": [
+          "periodStart",
+          "periodEnd",
+          "amountVnd",
+          "breakdown",
           "id",
           "invoiceNumber",
           "organizationId",
@@ -5488,6 +6521,102 @@
           "status",
           "createdAt",
           "user"
+        ]
+      },
+      "AdminInvoiceResponse": {
+        "type": "object",
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "amountVnd": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakdown": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "example": "INV-20261217-AB12CD"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Member who issued it"
+          },
+          "amount": {
+            "type": "number",
+            "example": 96.8,
+            "description": "USD, VAT included"
+          },
+          "s3PdfUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/api/v1/invoices/{id}/pdf"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PublicUserResponse"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/CustomerOrganizationResponse"
+          }
+        },
+        "required": [
+          "periodStart",
+          "periodEnd",
+          "amountVnd",
+          "breakdown",
+          "id",
+          "invoiceNumber",
+          "organizationId",
+          "userId",
+          "amount",
+          "s3PdfUrl",
+          "status",
+          "createdAt",
+          "user",
+          "organization"
+        ]
+      },
+      "SandboxResponse": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "VietQrResponse": {
@@ -5535,13 +6664,43 @@
           "invoiceNumber",
           "amountUsd",
           "amountVnd",
-          "bankId",
-          "bankName",
-          "accountNumber",
-          "accountHolderName",
           "transferMemo",
-          "qrImageUrl",
           "sandbox"
+        ]
+      },
+      "SettlementResponse": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string"
+          },
+          "transactionReference": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "duplicate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "transactionId",
+          "transactionReference",
+          "invoiceId",
+          "amount",
+          "currency",
+          "status",
+          "duplicate"
         ]
       },
       "VietQrCallbackDto": {
@@ -5745,6 +6904,25 @@
           "status",
           "success",
           "createdAt"
+        ]
+      },
+      "FailedDeliveryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "attempts"
         ]
       },
       "CreateSupportTicketRequest": {

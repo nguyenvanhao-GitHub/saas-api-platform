@@ -293,6 +293,12 @@ function CachingAndPii() {
           </tr>
         </tbody>
       </table>
+      <p>
+        <code>password</code>, <code>token</code>, <code>address</code>처럼 민감한 이름의 필드는{' '}
+        <code>***</code>로 바뀝니다. 그 필드가 객체나 목록이면 안의 모든 값이 가려집니다. JSON과
+        일반 텍스트만 마스킹할 수 있으며, 다른 형식의 응답은 <code>PII_INSPECTION_REQUIRED</code>로
+        거부됩니다.
+      </p>
       <h2>정책 패턴</h2>
       <ul>
         <li>
@@ -304,8 +310,12 @@ function CachingAndPii() {
           <code>/customers/42/orders</code>와도 일치합니다.
         </li>
         <li>
-          메서드 <code>*</code>는 모든 메서드에 적용됩니다. 여러 정책이 일치하면 메서드가 구체적이고
-          패턴이 더 긴 정책이 우선합니다.
+          메서드 <code>*</code>는 모든 메서드에 적용됩니다. 여러 정책이 일치하면 경로 범위가 가장
+          좁은 정책이, 그다음에는 메서드가 구체적인 정책이 우선합니다.
+        </li>
+        <li>
+          대소문자를 구분하지 않습니다: <code>/Customers/42</code>도 <code>/customers/*</code>와
+          일치합니다.
         </li>
       </ul>
     </>
@@ -333,6 +343,11 @@ const ERRORS: Array<[number, string, string]> = [
   [413, 'PAYLOAD_TOO_LARGE', '요청 본문이 10MB를 넘습니다.'],
   [429, 'RATE_LIMITED', 'Retry-After 헤더만큼 기다린 뒤 다시 보내세요.'],
   [502, 'UPSTREAM_UNAVAILABLE', '백엔드에 연결할 수 없습니다. 잠시 후 다시 시도할 수 있습니다.'],
+  [
+    502,
+    'PII_INSPECTION_REQUIRED',
+    '마스킹할 응답이 올바른 UTF-8 JSON 또는 일반 텍스트가 아닙니다.',
+  ],
   [502, 'UPSTREAM_BLOCKED', '백엔드가 금지된 내부 주소를 가리킵니다.'],
   [502, 'UPSTREAM_RESPONSE_TOO_LARGE', '마스킹하거나 캐시할 응답이 1MB를 넘습니다.'],
   [

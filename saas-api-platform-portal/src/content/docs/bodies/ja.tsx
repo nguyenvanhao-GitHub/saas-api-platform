@@ -294,6 +294,12 @@ function CachingAndPii() {
           </tr>
         </tbody>
       </table>
+      <p>
+        <code>password</code>、<code>token</code>、<code>address</code>
+        など機密性の高い名前のフィールドは<code>***</code>
+        に置き換えられます。フィールドがオブジェクトやリストの場合は、その中のすべての値が隠されます。マスクできるのはJSONとプレーンテキストだけで、それ以外のレスポンスは
+        <code>PII_INSPECTION_REQUIRED</code>で拒否されます。
+      </p>
       <h2>ポリシーのパターン</h2>
       <ul>
         <li>
@@ -306,7 +312,11 @@ function CachingAndPii() {
         </li>
         <li>
           メソッド<code>*</code>
-          はすべてのメソッドに適用されます。複数のポリシーが一致した場合、メソッドが具体的でパターンが長い方が優先されます。
+          はすべてのメソッドに適用されます。複数のポリシーが一致した場合、パスの範囲が最も狭いもの、次にメソッドが具体的なものが優先されます。
+        </li>
+        <li>
+          大文字と小文字は区別されません:<code>/Customers/42</code>も<code>/customers/*</code>
+          に一致します。
         </li>
       </ul>
     </>
@@ -334,6 +344,11 @@ const ERRORS: Array<[number, string, string]> = [
   [413, 'PAYLOAD_TOO_LARGE', 'リクエストボディが10MBを超えています。'],
   [429, 'RATE_LIMITED', 'Retry-Afterヘッダーの秒数だけ待ってから再送してください。'],
   [502, 'UPSTREAM_UNAVAILABLE', 'バックエンドに接続できません。しばらくしてから再試行できます。'],
+  [
+    502,
+    'PII_INSPECTION_REQUIRED',
+    'マスキングするレスポンスが有効なUTF-8のJSONまたはプレーンテキストではありません。',
+  ],
   [502, 'UPSTREAM_BLOCKED', 'バックエンドが禁止された内部アドレスを指しています。'],
   [
     502,

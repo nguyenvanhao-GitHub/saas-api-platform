@@ -296,6 +296,12 @@ function CachingAndPii() {
           </tr>
         </tbody>
       </table>
+      <p>
+        Trường có tên nhạy cảm, như <code>password</code>, <code>token</code> hay{' '}
+        <code>address</code>, được thay bằng <code>***</code>. Nếu trường đó chứa object hoặc danh
+        sách thì mọi giá trị bên trong đều bị che. Gateway chỉ che được JSON và văn bản thuần; phản
+        hồi dạng khác bị từ chối với mã <code>PII_INSPECTION_REQUIRED</code>.
+      </p>
       <h2>Pattern của chính sách</h2>
       <ul>
         <li>
@@ -308,7 +314,11 @@ function CachingAndPii() {
         </li>
         <li>
           Method <code>*</code> áp dụng cho mọi method. Khi nhiều chính sách cùng khớp, chính sách
-          có method cụ thể và pattern dài hơn được chọn.
+          có đường dẫn hẹp nhất được chọn, sau đó tới chính sách có method cụ thể.
+        </li>
+        <li>
+          Không phân biệt chữ hoa, chữ thường: <code>/Customers/42</code> cũng khớp{' '}
+          <code>/customers/*</code>.
         </li>
       </ul>
     </>
@@ -324,6 +334,11 @@ const ERRORS: Array<[number, string, string]> = [
   [413, 'PAYLOAD_TOO_LARGE', 'Body request lớn hơn 10 MB.'],
   [429, 'RATE_LIMITED', 'Chờ theo header Retry-After rồi gửi lại.'],
   [502, 'UPSTREAM_UNAVAILABLE', 'Không kết nối được backend. Có thể thử lại sau.'],
+  [
+    502,
+    'PII_INSPECTION_REQUIRED',
+    'Phản hồi cần che PII không phải JSON hoặc văn bản thuần UTF-8 hợp lệ.',
+  ],
   [502, 'UPSTREAM_BLOCKED', 'Backend trỏ tới địa chỉ nội bộ bị cấm.'],
   [502, 'UPSTREAM_RESPONSE_TOO_LARGE', 'Phản hồi cần che PII hoặc cache vượt 1 MB.'],
   [503, 'UPSTREAM_CIRCUIT_OPEN', 'Backend lỗi liên tục nên gateway tạm ngắt. Chờ Retry-After.'],

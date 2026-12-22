@@ -4,6 +4,86 @@
  */
 
 export interface paths {
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_forgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/request-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_requestVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/accept-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -151,7 +231,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin: paginated list of users */
+        /** Admin: paginated list of users, optionally filtered */
         get: operations["UsersController_list"];
         put?: never;
         post?: never;
@@ -159,6 +239,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Admin: lock or unlock an account
+         * @description Locking ends every session of the user. API keys belong to the organization and keep working. Administrators cannot be locked.
+         */
+        patch: operations["UsersController_setStatus"];
         trace?: never;
     };
     "/api/v1/organizations": {
@@ -822,6 +922,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Admin: plans of every organization, newest first */
         get: operations["SubscriptionsController_all"];
         put?: never;
         post?: never;
@@ -840,6 +941,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Subscribe the organization to a plan, optionally with a coupon */
         post: operations["SubscriptionsController_subscribe"];
         delete?: never;
         options?: never;
@@ -856,6 +958,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cancel a plan now; months that already ended are still invoiced */
         post: operations["SubscriptionsController_cancel"];
         delete?: never;
         options?: never;
@@ -911,6 +1014,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/usage/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_daily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices/generate": {
         parameters: {
             query?: never;
@@ -920,7 +1039,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Invoice the organization's plans and this month's gateway usage */
+        /** Invoice the organization's plans and gateway usage for the last closed month */
         post: operations["InvoicesController_generate"];
         delete?: never;
         options?: never;
@@ -952,6 +1071,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Admin: invoices of every organization, newest first */
         get: operations["InvoicesController_all"];
         put?: never;
         post?: never;
@@ -985,6 +1105,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["InvoicesController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_sandbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1130,6 +1266,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/{id}/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhooksController_failed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/replay/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhooksController_replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/{id}/logs": {
         parameters: {
             query?: never;
@@ -1153,7 +1321,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tickets with an SLA summary (staff see every ticket) */
+        /** List tickets with an SLA summary (staff see every ticket and internal notes) */
         get: operations["SupportTicketsController_list"];
         put?: never;
         /** Open a ticket; SLA deadlines are derived from its priority */
@@ -1198,6 +1366,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HealthController_live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1236,6 +1420,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        RecoveryDto: {
+            email: string;
+        };
+        ResetDto: {
+            token: string;
+            password: string;
+        };
+        ActionTokenDto: {
+            token: string;
+        };
         ApiEnvelopeDto: {
             /** @example 1000 */
             code: number;
@@ -1255,6 +1449,7 @@ export interface components {
             role: "OWNER" | "ADMIN" | "DEVELOPER" | "SUPPORT" | "VIEWER";
         };
         AuthSessionResponse: {
+            verificationRequired: boolean;
             accessToken: string;
             /**
              * @description Seconds until the access token expires
@@ -1288,6 +1483,8 @@ export interface components {
             fullName: string;
         };
         LoginDto: {
+            /** @description Authenticator code for platform administrators */
+            otp?: string;
             /** @example dev@saas-platform.com */
             email: string;
             /** @example Dev@123456 */
@@ -1303,6 +1500,10 @@ export interface components {
         ChangePasswordDto: {
             currentPassword: string;
             newPassword: string;
+        };
+        SetUserStatusDto: {
+            /** @enum {string} */
+            status: "ACTIVE" | "LOCKED";
         };
         CreateOrganizationDto: {
             /** @example Acme Payments */
@@ -1598,12 +1799,88 @@ export interface components {
             productId: string;
             /** @enum {string} */
             status: "ACTIVE" | "CANCELLED";
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * @description Coupon redeemed for this plan; it applies every month until the plan is cancelled
+             * @example WELCOME50
+             */
+            couponCode: string | null;
+            /** @enum {string|null} */
+            couponDiscountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+            /** @example 50 */
+            couponDiscountValue: number | null;
             /** @example 0 */
             totalRequestsUsed: number;
             /** Format: date-time */
             createdAt: string;
             product: components["schemas"]["ProductResponse"];
             user: components["schemas"]["PublicUserResponse"];
+        };
+        PageDto: {
+            /**
+             * @description Starts at 1, unlike the `page` parameter
+             * @example 1
+             */
+            pageNumber: number;
+            /** @example 10 */
+            pageSize: number;
+            /** @example 42 */
+            totalElements: number;
+            /** @example 5 */
+            totalPages: number;
+            isFirst: boolean;
+            isLast: boolean;
+            hasNext: boolean;
+            hasPrevious: boolean;
+        };
+        CustomerOrganizationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Acme */
+            name: string;
+            /** @example acme-1a2b3c */
+            slug: string;
+        };
+        AdminSubscriptionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who subscribed
+             */
+            userId: string;
+            /** Format: uuid */
+            productId: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "CANCELLED";
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /**
+             * @description Coupon redeemed for this plan; it applies every month until the plan is cancelled
+             * @example WELCOME50
+             */
+            couponCode: string | null;
+            /** @enum {string|null} */
+            couponDiscountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+            /** @example 50 */
+            couponDiscountValue: number | null;
+            /** @example 0 */
+            totalRequestsUsed: number;
+            /** Format: date-time */
+            createdAt: string;
+            product: components["schemas"]["ProductResponse"];
+            user: components["schemas"]["PublicUserResponse"];
+            organization: components["schemas"]["CustomerOrganizationResponse"];
+        };
+        SubscribeDto: {
+            /**
+             * @description Discounts the plan every month until it is cancelled
+             * @example WELCOME50
+             */
+            couponCode?: string;
         };
         ValidateCouponDto: {
             /** @example WELCOME50 */
@@ -1622,7 +1899,22 @@ export interface components {
             maxUses: number;
             expiresAt?: string;
         };
+        DailyUsageResponse: {
+            day: string;
+            delivered: number;
+            cached: number;
+            pending: number;
+            aborted: number;
+        };
         InvoiceResponse: {
+            /** Format: date-time */
+            periodStart: string | null;
+            /** Format: date-time */
+            periodEnd: string | null;
+            amountVnd: number | null;
+            breakdown: {
+                [key: string]: unknown;
+            } | null;
             /** Format: uuid */
             id: string;
             /** @example INV-20261217-AB12CD */
@@ -1647,6 +1939,43 @@ export interface components {
             createdAt: string;
             user: components["schemas"]["PublicUserResponse"];
         };
+        AdminInvoiceResponse: {
+            /** Format: date-time */
+            periodStart: string | null;
+            /** Format: date-time */
+            periodEnd: string | null;
+            amountVnd: number | null;
+            breakdown: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: uuid */
+            id: string;
+            /** @example INV-20261217-AB12CD */
+            invoiceNumber: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Member who issued it
+             */
+            userId: string;
+            /**
+             * @description USD, VAT included
+             * @example 96.8
+             */
+            amount: number;
+            /** @example /api/v1/invoices/{id}/pdf */
+            s3PdfUrl: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "PAID" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+            user: components["schemas"]["PublicUserResponse"];
+            organization: components["schemas"]["CustomerOrganizationResponse"];
+        };
+        SandboxResponse: {
+            enabled: boolean;
+        };
         VietQrResponse: {
             invoiceNumber: string;
             /** @example 96.8 */
@@ -1654,17 +1983,26 @@ export interface components {
             /** @example 2468400 */
             amountVnd: number;
             /** @example 970422 */
-            bankId: string;
+            bankId?: string;
             /** @example MB Bank */
-            bankName: string;
-            accountNumber: string;
-            accountHolderName: string;
+            bankName?: string;
+            accountNumber?: string;
+            accountHolderName?: string;
             /** @description Transfer content to match the payment to the invoice */
             transferMemo: string;
             /** Format: uri */
-            qrImageUrl: string;
+            qrImageUrl?: string;
             /** @description True when payments run in sandbox mode (demo) */
             sandbox: boolean;
+        };
+        SettlementResponse: {
+            transactionId: string;
+            transactionReference: string;
+            invoiceId: string;
+            amount: number;
+            currency: string;
+            status: string;
+            duplicate: boolean;
         };
         VietQrCallbackDto: {
             /** @example FT26349123456 */
@@ -1755,6 +2093,11 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        FailedDeliveryResponse: {
+            id: string;
+            eventType: string;
+            attempts: number;
+        };
         CreateSupportTicketRequest: {
             /** @example API Gateway returns 429 during peak load */
             title: string;
@@ -1820,6 +2163,122 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AuthController_forgot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_reset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_requestVerification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_verify: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionTokenDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_accept: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionTokenDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_register: {
         parameters: {
             query?: never;
@@ -2045,6 +2504,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                /** @description Part of the email or the full name */
+                search?: string;
             };
             header?: {
                 /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -2054,6 +2515,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UsersController_setStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserStatusDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -2075,11 +2562,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["OrganizationSummaryResponse"][];
+                    };
+                };
             };
         };
     };
@@ -3251,6 +3743,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                status?: "ACTIVE" | "CANCELLED";
             };
             header?: {
                 /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -3261,11 +3754,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["PageDto"] & {
+                            content: components["schemas"]["AdminSubscriptionResponse"][];
+                        };
+                    };
+                };
             };
         };
     };
@@ -3281,7 +3781,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscribeDto"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
@@ -3408,6 +3912,31 @@ export interface operations {
             };
         };
     };
+    InvoicesController_daily: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["DailyUsageResponse"][];
+                    };
+                };
+            };
+        };
+    };
     InvoicesController_generate: {
         parameters: {
             query?: never;
@@ -3463,6 +3992,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                status?: "PENDING" | "PAID" | "FAILED";
             };
             header?: {
                 /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -3473,11 +4003,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["PageDto"] & {
+                            content: components["schemas"]["AdminInvoiceResponse"][];
+                        };
+                    };
+                };
             };
         };
     };
@@ -3520,6 +4057,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    PaymentsController_sandbox: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["SandboxResponse"];
+                    };
+                };
             };
         };
     };
@@ -3568,11 +4130,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["SettlementResponse"];
+                    };
+                };
             };
         };
     };
@@ -3590,11 +4157,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["SettlementResponse"];
+                    };
+                };
             };
         };
     };
@@ -3728,6 +4300,56 @@ export interface operations {
             };
         };
     };
+    WebhooksController_failed: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["FailedDeliveryResponse"][];
+                    };
+                };
+            };
+        };
+    };
+    WebhooksController_replay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path: {
+                id: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WebhooksController_logs: {
         parameters: {
             query?: never;
@@ -3849,6 +4471,26 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HealthController_live: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

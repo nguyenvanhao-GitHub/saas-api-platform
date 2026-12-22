@@ -284,6 +284,12 @@ function CachingAndPii() {
           </tr>
         </tbody>
       </table>
+      <p>
+        名称敏感的字段（如 <code>password</code>、<code>token</code>、<code>address</code>）会变成{' '}
+        <code>***</code>
+        。如果该字段是对象或列表，其中的所有值都会被隐藏。只有 JSON
+        和纯文本可以脱敏，其他格式的响应会以 <code>PII_INSPECTION_REQUIRED</code> 拒绝。
+      </p>
       <h2>策略模式</h2>
       <ul>
         <li>
@@ -294,7 +300,11 @@ function CachingAndPii() {
           <code>/customers/42/orders</code>。
         </li>
         <li>
-          方法 <code>*</code> 适用于所有方法。多个策略同时匹配时，方法更具体、模式更长的策略优先。
+          方法 <code>*</code>{' '}
+          适用于所有方法。多个策略同时匹配时，路径范围最窄的策略优先，其次是指定了具体方法的策略。
+        </li>
+        <li>
+          不区分大小写：<code>/Customers/42</code> 也匹配 <code>/customers/*</code>。
         </li>
       </ul>
     </>
@@ -310,6 +320,7 @@ const ERRORS: Array<[number, string, string]> = [
   [413, 'PAYLOAD_TOO_LARGE', '请求体超过 10 MB。'],
   [429, 'RATE_LIMITED', '等待 Retry-After 响应头给出的秒数后再发送。'],
   [502, 'UPSTREAM_UNAVAILABLE', '无法连接你的后端，可以稍后重试。'],
+  [502, 'PII_INSPECTION_REQUIRED', '需要脱敏的响应不是有效的 UTF-8 JSON 或纯文本。'],
   [502, 'UPSTREAM_BLOCKED', '你的后端指向被禁止的内部地址。'],
   [502, 'UPSTREAM_RESPONSE_TOO_LARGE', '需要脱敏或缓存的响应超过 1 MB。'],
   [503, 'UPSTREAM_CIRCUIT_OPEN', '你的后端连续失败，网关已暂时停止转发。请等待 Retry-After。'],
