@@ -18,7 +18,7 @@ import {
           <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('logs.title') }}</h1>
           <p class="text-sm text-slate-400 mt-1">{{ t('logs.subtitle') }}</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <span
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold"
             [ngClass]="
@@ -31,7 +31,7 @@ import {
               class="w-2 h-2 rounded-full"
               [ngClass]="realtime.connected() ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"
             ></span>
-            {{ realtime.connected() ? 'Socket.IO LIVE' : 'Socket.IO Standby' }}
+            {{ t(realtime.connected() ? 'logs.connected' : 'logs.offline') }}
           </span>
           <button
             (click)="toggleStreaming()"

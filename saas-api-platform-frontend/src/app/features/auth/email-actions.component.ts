@@ -39,7 +39,7 @@ import { AccessIconComponent } from './access-icon.component';
           @if (mode() === 'verify-email') {
             <button
               type="button"
-              class="text-sky-300 text-xs font-semibold disabled:opacity-60 hover:underline"
+              class="min-h-8 text-sky-300 text-xs font-semibold disabled:opacity-60 hover:underline"
               [disabled]="busy()"
               (click)="send()"
             >

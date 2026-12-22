@@ -9,11 +9,26 @@ import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
+import { forkJoin } from 'rxjs';
+import { DialogComponent } from '../../core/components/dialog.component';
+import { LoadStateComponent } from '../../core/components/load-state.component';
+import { CardTableDirective } from '../../core/directives/card-table.directive';
+import { ConfirmService } from '../../core/services/confirm.service';
+import { loader } from '../../core/utils/loader';
+import { Action } from '../../core/utils/action';
 
 @Component({
   selector: 'app-api-keys-page',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, HasPermissionDirective, LocalizedDatePipe],
+  imports: [
+    CardTableDirective,
+    DatePipe,
+    DialogComponent,
+    HasPermissionDirective,
+    LoadStateComponent,
+    LocalizedDatePipe,
+    ReactiveFormsModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -27,120 +42,122 @@ import { TranslationService } from '../../core/services/translation.service';
         <button
           *appHasPermission="'apikey:write'"
           (click)="openCreate()"
-          class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
+          [disabled]="keysLoad.status() !== 'ready'"
+          class="shrink-0 whitespace-nowrap disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
         >
           {{ i18n.t('keys.create_btn') }}
         </button>
       </div>
 
-      @if (loading()) {
-        <div class="h-40 rounded-2xl bg-slate-800/50 animate-pulse"></div>
-      } @else if (keys().length === 0) {
-        <div
-          class="glass-panel p-10 rounded-2xl border border-slate-800 text-center text-slate-300"
-        >
-          {{ i18n.t('keys.empty') }}
-        </div>
-      } @else {
-        <div class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
-              <tr>
-                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_name') }}</th>
-                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_key') }}</th>
-                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_scope') }}</th>
-                <th class="text-right px-4 py-3">{{ i18n.t('keys.th_limit') }}</th>
-                <th class="text-left px-4 py-3">{{ i18n.t('keys.th_last_used') }}</th>
-                <th class="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (key of keys(); track key.id) {
-                <tr class="border-b border-slate-800/60 last:border-0">
-                  <td class="px-4 py-3">
-                    <div class="font-semibold text-white">{{ key.keyName }}</div>
-                    <div class="text-xs text-slate-500">{{ key.createdBy }}</div>
-                  </td>
-                  <td class="px-4 py-3 text-xs text-slate-300">
-                    <div class="font-mono">{{ key.maskedKey }}</div>
-                    @if (key.expiresAt) {
-                      <div class="text-slate-500 mt-0.5">
-                        {{
-                          i18n.t('keys.expires_on', {
-                            date: (key.expiresAt | appDate: 'mediumDate') ?? '',
-                          })
-                        }}
-                      </div>
-                    }
-                  </td>
-                  <td class="px-4 py-3 text-xs text-slate-300">
-                    {{
-                      key.allowedApis.length ? key.allowedApis.join(', ') : i18n.t('keys.all_apis')
-                    }}
-                  </td>
-                  <td class="px-4 py-3 text-right text-slate-300">
-                    {{ i18n.t('common.per_min', { n: key.rateLimitPerMinute }) }}
-                  </td>
-                  <td class="px-4 py-3 text-xs text-slate-400">
-                    {{
-                      key.lastUsedAt
-                        ? (key.lastUsedAt | date: 'dd/MM HH:mm')
-                        : i18n.t('keys.never_used')
-                    }}
-                  </td>
-                  <td class="px-4 py-3 text-right whitespace-nowrap">
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
-                      [class]="
-                        isExpired(key)
-                          ? 'bg-rose-500/10 text-rose-300'
-                          : key.isActive
-                            ? 'bg-emerald-500/10 text-emerald-400'
-                            : 'bg-slate-700 text-slate-300'
-                      "
-                    >
-                      {{
-                        isExpired(key)
-                          ? i18n.t('keys.status_expired')
-                          : key.isActive
-                            ? i18n.t('keys.status_active')
-                            : i18n.t('keys.status_paused')
-                      }}
-                    </span>
-                    <ng-container *appHasPermission="'apikey:write'">
-                      @if (!isExpired(key)) {
-                        <button
-                          (click)="toggle(key)"
-                          class="text-xs text-amber-300 hover:text-amber-200 mr-2"
-                        >
-                          {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
-                        </button>
-                      }
-                      <button
-                        (click)="revoke(key)"
-                        class="text-xs text-rose-400 hover:text-rose-300"
-                      >
-                        {{ i18n.t('keys.revoke') }}
-                      </button>
-                    </ng-container>
-                  </td>
+      <app-load-state [of]="keysLoad" (retry)="load()">
+        @if (keys().length === 0) {
+          <div
+            class="glass-panel p-10 rounded-2xl border border-slate-800 text-center text-slate-300"
+          >
+            {{ i18n.t('keys.empty') }}
+          </div>
+        } @else {
+          <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="text-left px-4 py-3">{{ i18n.t('keys.th_name') }}</th>
+                  <th class="text-left px-4 py-3">{{ i18n.t('keys.th_key') }}</th>
+                  <th class="text-left px-4 py-3">{{ i18n.t('keys.th_scope') }}</th>
+                  <th class="text-right px-4 py-3">{{ i18n.t('keys.th_limit') }}</th>
+                  <th class="text-left px-4 py-3">{{ i18n.t('keys.th_last_used') }}</th>
+                  <th class="px-4 py-3"></th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
+              </thead>
+              <tbody>
+                @for (key of keys(); track key.id) {
+                  <tr class="border-b border-slate-800/60 last:border-0">
+                    <td class="px-4 py-3">
+                      <div class="font-semibold text-white">{{ key.keyName }}</div>
+                      <div class="text-xs text-slate-500">{{ key.createdBy }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-300">
+                      <div class="font-mono">{{ key.maskedKey }}</div>
+                      @if (key.expiresAt) {
+                        <div class="text-slate-500 mt-0.5">
+                          {{
+                            i18n.t('keys.expires_on', {
+                              date: (key.expiresAt | appDate: 'mediumDate') ?? '',
+                            })
+                          }}
+                        </div>
+                      }
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-300">
+                      {{
+                        key.allowedApis.length
+                          ? key.allowedApis.join(', ')
+                          : i18n.t('keys.all_apis')
+                      }}
+                    </td>
+                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                      {{ i18n.t('common.per_min', { n: key.rateLimitPerMinute }) }}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-400">
+                      {{
+                        key.lastUsedAt
+                          ? (key.lastUsedAt | date: 'dd/MM HH:mm')
+                          : i18n.t('keys.never_used')
+                      }}
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                      <span
+                        class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
+                        [class]="
+                          isExpired(key)
+                            ? 'bg-rose-500/10 text-rose-300'
+                            : key.isActive
+                              ? 'bg-emerald-500/10 text-emerald-400'
+                              : 'bg-slate-700 text-slate-300'
+                        "
+                      >
+                        {{
+                          isExpired(key)
+                            ? i18n.t('keys.status_expired')
+                            : key.isActive
+                              ? i18n.t('keys.status_active')
+                              : i18n.t('keys.status_paused')
+                        }}
+                      </span>
+                      <ng-container *appHasPermission="'apikey:write'">
+                        @if (!isExpired(key)) {
+                          <button
+                            (click)="toggle(key)"
+                            [disabled]="changing.busy()"
+                            class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-300 hover:text-amber-200 hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
+                          </button>
+                        }
+                        <button
+                          (click)="revoke(key)"
+                          [disabled]="changing.busy()"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-400 hover:text-rose-300 hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {{ i18n.t('keys.revoke') }}
+                        </button>
+                      </ng-container>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </app-load-state>
 
       @if (formOpen()) {
-        <div
-          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+        <app-dialog
+          [heading]="i18n.t('keys.modal_title')"
+          (closed)="formOpen.set(false)"
+          [busy]="saving.busy()"
         >
-          <form
-            [formGroup]="form"
-            (ngSubmit)="create()"
-            class="glass-panel w-full max-w-lg rounded-2xl border border-slate-700 p-6 space-y-4"
-          >
-            <h2 class="text-lg font-bold text-white">{{ i18n.t('keys.modal_title') }}</h2>
+          <form [formGroup]="form" (ngSubmit)="create()" class="space-y-4">
             <label class="block text-xs text-slate-300">
               {{ i18n.t('keys.field_name') }}
               <input
@@ -157,7 +174,8 @@ import { TranslationService } from '../../core/services/translation.service';
                   <button
                     type="button"
                     (click)="toggleScope(api.slug)"
-                    class="px-3 py-1 rounded-lg border text-xs font-mono"
+                    [attr.aria-pressed]="scopes().includes(api.slug)"
+                    class="px-3 min-h-8 rounded-lg border text-xs font-mono"
                     [class]="
                       scopes().includes(api.slug)
                         ? 'border-brand-500 bg-brand-600/20 text-brand-200'
@@ -208,49 +226,46 @@ import { TranslationService } from '../../core/services/translation.service';
               </button>
               <button
                 type="submit"
-                [disabled]="form.invalid || saving()"
+                [disabled]="form.invalid || saving.busy()"
                 class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
               >
                 {{ i18n.t('keys.submit') }}
               </button>
             </div>
           </form>
-        </div>
+        </app-dialog>
       }
 
       @if (created(); as key) {
-        <div
-          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+        <app-dialog
+          [heading]="i18n.t('keys.once_title')"
+          (closed)="created.set(null)"
+          [dismissible]="false"
         >
-          <div
-            class="glass-panel w-full max-w-lg rounded-2xl border border-amber-500/40 p-6 space-y-4"
-          >
-            <h2 class="text-lg font-bold text-white">{{ i18n.t('keys.once_title') }}</h2>
-            <p class="text-sm text-amber-200">
-              {{ i18n.t('keys.once_hint') }}
-            </p>
-            <div class="flex items-center gap-2">
-              <code
-                class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
-                >{{ key.apiKey }}</code
-              >
-              <button
-                (click)="copyKey(key.apiKey)"
-                class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
-              >
-                {{ i18n.t('btn.copy') }}
-              </button>
-            </div>
-            <div class="flex justify-end">
-              <button
-                (click)="created.set(null)"
-                class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
-              >
-                {{ i18n.t('keys.saved_btn') }}
-              </button>
-            </div>
+          <p class="text-sm text-amber-200">
+            {{ i18n.t('keys.once_hint') }}
+          </p>
+          <div class="flex items-center gap-2">
+            <code
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
+              >{{ key.apiKey }}</code
+            >
+            <button
+              (click)="copyKey(key.apiKey)"
+              class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
+            >
+              {{ i18n.t('btn.copy') }}
+            </button>
           </div>
-        </div>
+          <div class="flex justify-end">
+            <button
+              (click)="created.set(null)"
+              class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
+            >
+              {{ i18n.t('keys.saved_btn') }}
+            </button>
+          </div>
+        </app-dialog>
       }
     </div>
   `,
@@ -259,13 +274,15 @@ export class ApiKeysPage implements OnInit {
   protected readonly i18n = inject(TranslationService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly keys = signal<ApiKeyItem[]>([]);
   protected readonly apis = signal<UpstreamApi[]>([]);
-  protected readonly loading = signal(true);
+  protected readonly keysLoad = loader();
   protected readonly formOpen = signal(false);
-  protected readonly saving = signal(false);
+  protected readonly saving = new Action();
+  protected readonly changing = new Action();
   protected readonly scopes = signal<string[]>([]);
   protected readonly created = signal<CreatedApiKey | null>(null);
   protected readonly today = signal('');
@@ -279,19 +296,17 @@ export class ApiKeysPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.gateway
-      .listApis()
-      .subscribe({ next: (apis) => this.apis.set(apis), error: () => undefined });
   }
 
+  /**
+   * Both or nothing: without the list of APIs the form would silently offer no
+   * scope at all, and the new key would open every API.
+   */
   load(): void {
-    this.loading.set(true);
-    this.gateway.listKeys().subscribe({
-      next: (keys) => {
-        this.keys.set(keys);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
+    const page$ = forkJoin([this.gateway.listKeys(), this.gateway.listApis()]);
+    this.keysLoad.run(page$, ([keys, apis]) => {
+      this.keys.set(keys);
+      this.apis.set(apis);
     });
   }
 
@@ -315,34 +330,29 @@ export class ApiKeysPage implements OnInit {
 
   create(): void {
     const value = this.form.getRawValue();
-    this.saving.set(true);
-    this.gateway
-      .createKey({
-        keyName: value.keyName,
-        rateLimitPerMinute: value.rateLimitPerMinute,
-        allowedApis: this.scopes(),
-        ipWhitelist: value.ipWhitelist || undefined,
-        // The key works through the whole day that was picked, in the user's time zone.
-        expiresAt: value.expiresAt
-          ? new Date(`${value.expiresAt}T23:59:59`).toISOString()
-          : undefined,
-      })
-      .subscribe({
-        next: (key) => {
-          this.saving.set(false);
-          this.formOpen.set(false);
-          this.created.set(key);
-          this.keys.update((list) => [key, ...list]);
-        },
-        error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
-          this.toast.error(err.error?.detail ?? this.i18n.t('keys.create_failed'));
-        },
-      });
+    const request$ = this.gateway.createKey({
+      keyName: value.keyName,
+      rateLimitPerMinute: value.rateLimitPerMinute,
+      allowedApis: this.scopes(),
+      ipWhitelist: value.ipWhitelist || undefined,
+      // The key works through the whole day that was picked, in the user's time zone.
+      expiresAt: value.expiresAt
+        ? new Date(`${value.expiresAt}T23:59:59`).toISOString()
+        : undefined,
+    });
+    this.saving.run(request$, {
+      next: (key) => {
+        this.formOpen.set(false);
+        this.created.set(key);
+        this.keys.update((list) => [key, ...list]);
+      },
+      error: (err: HttpErrorResponse) =>
+        this.toast.error(err.error?.detail ?? this.i18n.t('keys.create_failed')),
+    });
   }
 
   toggle(key: ApiKeyItem): void {
-    this.gateway.toggleKey(key.id).subscribe({
+    this.changing.run(this.gateway.toggleKey(key.id), {
       next: (updated) =>
         this.keys.update((list) => list.map((k) => (k.id === key.id ? updated : k))),
       error: (err: HttpErrorResponse) =>
@@ -350,9 +360,10 @@ export class ApiKeysPage implements OnInit {
     });
   }
 
-  revoke(key: ApiKeyItem): void {
-    if (!confirm(this.i18n.t('keys.confirm_revoke', { name: key.keyName }))) return;
-    this.gateway.revokeKey(key.id).subscribe({
+  async revoke(key: ApiKeyItem): Promise<void> {
+    const question = this.i18n.t('keys.confirm_revoke', { name: key.keyName });
+    if (!(await this.confirm.ask(question, this.i18n.t('keys.revoke')))) return;
+    this.changing.run(this.gateway.revokeKey(key.id), {
       next: () => {
         this.keys.update((list) => list.filter((k) => k.id !== key.id));
         this.toast.success(this.i18n.t('keys.revoked'));
@@ -363,7 +374,8 @@ export class ApiKeysPage implements OnInit {
   }
 
   copyKey(key: string): void {
-    void navigator.clipboard.writeText(key);
-    this.toast.info(this.i18n.t('keys.copied'));
+    void navigator.clipboard
+      ?.writeText(key)
+      .then(() => this.toast.info(this.i18n.t('keys.copied')));
   }
 }

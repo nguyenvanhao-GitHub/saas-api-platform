@@ -1,9 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { RealtimeSocketService } from '../../core/services/realtime-socket.service';
 import { StatusService } from '../../core/services/status.service';
 import { MainLayoutComponent } from './main-layout.component';
 
@@ -20,18 +21,22 @@ describe('MainLayoutComponent (phone drawer)', () => {
     logout: jest.fn(),
   };
   const notifications = {
-    fetchUnreadCount: () => of(0),
+    fetchUnreadCount: jest.fn(() => of(0)),
     unreadCount: signal(0),
     notifications: signal([]),
   };
 
+  const realtime = { connect: jest.fn(), notification$: new Subject<unknown>() };
+
   beforeEach(() => {
+    jest.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
       providers: [
         provideRouter([{ path: 'page', component: PageComponent }]),
         { provide: AuthService, useValue: auth },
         { provide: NotificationService, useValue: notifications },
+        { provide: RealtimeSocketService, useValue: realtime },
         {
           provide: StatusService,
           useValue: { getPublicStatus: () => of({ data: { overallStatus: 'UNKNOWN' } }) },
@@ -65,5 +70,14 @@ describe('MainLayoutComponent (phone drawer)', () => {
     fixture.componentInstance.drawerOpen.set(true);
     await TestBed.inject(Router).navigateByUrl('/page');
     expect(fixture.componentInstance.drawerOpen()).toBe(false);
+  });
+
+  it('counts again when something new arrives, on whatever page the user is', () => {
+    const fixture = TestBed.createComponent(MainLayoutComponent);
+    fixture.detectChanges();
+    expect(realtime.connect).toHaveBeenCalled();
+    const before = notifications.fetchUnreadCount.mock.calls.length;
+    realtime.notification$.next({ userId: 'u-1', payload: null });
+    expect(notifications.fetchUnreadCount).toHaveBeenCalledTimes(before + 1);
   });
 });

@@ -15,13 +15,26 @@ import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
+import { forkJoin } from 'rxjs';
+import { DialogComponent } from '../../core/components/dialog.component';
+import { LoadStateComponent } from '../../core/components/load-state.component';
+import { CardTableDirective } from '../../core/directives/card-table.directive';
+import { ConfirmService } from '../../core/services/confirm.service';
+import { loader } from '../../core/utils/loader';
+import { Action } from '../../core/utils/action';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 @Component({
   selector: 'app-endpoint-policies-page',
   standalone: true,
-  imports: [FormsModule, HasPermissionDirective],
+  imports: [
+    CardTableDirective,
+    DialogComponent,
+    FormsModule,
+    HasPermissionDirective,
+    LoadStateComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -38,6 +51,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
           <select
             [ngModel]="filterApiId()"
             (ngModelChange)="filterApiId.set($event)"
+            [attr.aria-label]="i18n.t('policies.filter_label')"
             class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
           >
             <option value="">{{ i18n.t('keys.all_apis') }}</option>
@@ -49,80 +63,86 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             *appHasPermission="'upstream:write'"
             (click)="openCreate()"
             [disabled]="apis().length === 0"
-            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50"
+            class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50"
           >
             {{ i18n.t('policies.add_btn') }}
           </button>
         </div>
       </div>
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
-            <tr>
-              <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
-              <th class="text-left px-4 py-3">{{ i18n.t('policies.th_pattern') }}</th>
-              <th class="text-center px-4 py-3">{{ i18n.t('policies.th_method') }}</th>
-              <th class="text-center px-4 py-3">{{ i18n.t('policies.th_pii') }}</th>
-              <th class="text-center px-4 py-3">{{ i18n.t('policies.th_status') }}</th>
-              <th class="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (policy of visiblePolicies(); track policy.id) {
-              <tr class="border-b border-slate-800/60 last:border-0">
-                <td class="px-4 py-3 font-mono text-xs text-slate-300">
-                  {{ policy.upstreamApi?.slug }}
-                </td>
-                <td class="px-4 py-3 font-mono text-white">{{ policy.endpointPath }}</td>
-                <td class="px-4 py-3 text-center">
-                  <span
-                    class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-brand-300"
-                    >{{ policy.httpMethod }}</span
-                  >
-                </td>
-                <td class="px-4 py-3 text-center text-xs">
-                  {{ policy.isPiiMaskingEnabled ? i18n.t('common.on') : i18n.t('common.off_cap') }}
-                </td>
-                <td class="px-4 py-3 text-center">
-                  <span
-                    class="px-2 py-0.5 rounded text-[10px] font-semibold"
-                    [class]="
-                      policy.isActive
-                        ? 'bg-emerald-500/10 text-emerald-400'
-                        : 'bg-slate-700 text-slate-300'
-                    "
-                  >
-                    {{ policy.isActive ? 'ACTIVE' : 'INACTIVE' }}
-                  </span>
-                </td>
-                <td class="px-4 py-3 text-right whitespace-nowrap">
-                  <ng-container *appHasPermission="'upstream:write'">
-                    <button
-                      (click)="toggle(policy)"
-                      class="text-xs text-amber-300 hover:text-amber-200 mr-2"
-                    >
-                      {{ policy.isActive ? i18n.t('common.disable') : i18n.t('common.enable') }}
-                    </button>
-                    <button
-                      (click)="remove(policy)"
-                      class="text-xs text-rose-400 hover:text-rose-300"
-                    >
-                      {{ i18n.t('btn.delete') }}
-                    </button>
-                  </ng-container>
-                </td>
-              </tr>
-            } @empty {
+      <app-load-state [of]="listLoad" (retry)="load()">
+        <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
               <tr>
-                <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-400">
-                  {{ i18n.t('policies.empty') }}
-                </td>
+                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
+                <th class="text-left px-4 py-3">{{ i18n.t('policies.th_pattern') }}</th>
+                <th class="text-center px-4 py-3">{{ i18n.t('policies.th_method') }}</th>
+                <th class="text-center px-4 py-3">{{ i18n.t('policies.th_pii') }}</th>
+                <th class="text-center px-4 py-3">{{ i18n.t('policies.th_status') }}</th>
+                <th class="px-4 py-3"></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (policy of visiblePolicies(); track policy.id) {
+                <tr class="border-b border-slate-800/60 last:border-0">
+                  <td class="px-4 py-3 font-mono text-xs text-slate-300">
+                    {{ policy.upstreamApi?.slug }}
+                  </td>
+                  <td class="px-4 py-3 font-mono text-white">{{ policy.endpointPath }}</td>
+                  <td class="px-4 py-3 text-center">
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-brand-300"
+                      >{{ policy.httpMethod }}</span
+                    >
+                  </td>
+                  <td class="px-4 py-3 text-center text-xs">
+                    {{
+                      policy.isPiiMaskingEnabled ? i18n.t('common.on') : i18n.t('common.off_cap')
+                    }}
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                      [class]="
+                        policy.isActive
+                          ? 'bg-emerald-500/10 text-emerald-400'
+                          : 'bg-slate-700 text-slate-300'
+                      "
+                    >
+                      {{ i18n.t(policy.isActive ? 'keys.status_active' : 'keys.status_paused') }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <ng-container *appHasPermission="'upstream:write'">
+                      <button
+                        (click)="toggle(policy)"
+                        [disabled]="changing.busy()"
+                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-slate-800 disabled:opacity-50 text-amber-300 hover:text-amber-200 mr-1"
+                      >
+                        {{ policy.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
+                      </button>
+                      <button
+                        (click)="remove(policy)"
+                        [disabled]="changing.busy()"
+                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-slate-800 disabled:opacity-50 text-rose-400 hover:text-rose-300"
+                      >
+                        {{ i18n.t('btn.delete') }}
+                      </button>
+                    </ng-container>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-400">
+                    {{ i18n.t(policies().length ? 'policies.none_for_api' : 'policies.empty') }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </app-load-state>
 
       <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-3">
         <h2 class="text-sm font-semibold text-white">{{ i18n.t('policies.preview_title') }}</h2>
@@ -133,6 +153,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
           <textarea
             [ngModel]="sample()"
             (ngModelChange)="sample.set($event)"
+            [attr.aria-label]="i18n.t('policies.sample_label')"
             rows="7"
             class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white"
           ></textarea>
@@ -149,14 +170,13 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
       </div>
 
       @if (formOpen()) {
-        <div
-          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+        <app-dialog
+          [heading]="i18n.t('policies.modal_title')"
+          (closed)="formOpen.set(false)"
+          width="28rem"
+          [busy]="saving.busy()"
         >
-          <form
-            (ngSubmit)="create()"
-            class="glass-panel w-full max-w-md rounded-2xl border border-slate-700 p-6 space-y-4"
-          >
-            <h2 class="text-lg font-bold text-white">{{ i18n.t('policies.modal_title') }}</h2>
+          <form (ngSubmit)="create()" class="space-y-4">
             <label class="block text-xs text-slate-300">
               {{ i18n.t('policies.field_api') }}
               <select
@@ -206,14 +226,16 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
               </button>
               <button
                 type="submit"
-                [disabled]="!draft.upstreamApiId || !draft.endpointPath.startsWith('/')"
+                [disabled]="
+                  saving.busy() || !draft.upstreamApiId || !draft.endpointPath.startsWith('/')
+                "
                 class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
               >
                 {{ i18n.t('common.save') }}
               </button>
             </div>
           </form>
-        </div>
+        </app-dialog>
       }
     </div>
   `,
@@ -223,8 +245,12 @@ export class EndpointPoliciesPage implements OnInit {
   private readonly policiesApi = inject(EndpointPolicyService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   protected readonly methods = METHODS;
+  protected readonly listLoad = loader();
+  protected readonly saving = new Action();
+  protected readonly changing = new Action();
   protected readonly apis = signal<UpstreamApi[]>([]);
   protected readonly policies = signal<EndpointPolicy[]>([]);
   protected readonly filterApiId = signal('');
@@ -247,16 +273,15 @@ export class EndpointPoliciesPage implements OnInit {
   };
 
   ngOnInit(): void {
-    this.gateway
-      .listApis()
-      .subscribe({ next: (apis) => this.apis.set(apis), error: () => undefined });
     this.load();
   }
 
   load(): void {
-    this.policiesApi
-      .getPolicies()
-      .subscribe({ next: (policies) => this.policies.set(policies), error: () => undefined });
+    const page$ = forkJoin([this.gateway.listApis(), this.policiesApi.getPolicies()]);
+    this.listLoad.run(page$, ([apis, policies]) => {
+      this.apis.set(apis);
+      this.policies.set(policies);
+    });
   }
 
   openCreate(): void {
@@ -270,7 +295,7 @@ export class EndpointPoliciesPage implements OnInit {
   }
 
   create(): void {
-    this.policiesApi.createPolicy(this.draft).subscribe({
+    this.saving.run(this.policiesApi.createPolicy(this.draft), {
       next: () => {
         this.formOpen.set(false);
         this.toast.success(this.i18n.t('policies.created'));
@@ -282,7 +307,7 @@ export class EndpointPoliciesPage implements OnInit {
   }
 
   toggle(policy: EndpointPolicy): void {
-    this.policiesApi.togglePolicy(policy.id).subscribe({
+    this.changing.run(this.policiesApi.togglePolicy(policy.id), {
       next: (updated) =>
         this.policies.update((list) =>
           list.map((p) => (p.id === policy.id ? { ...p, isActive: updated.isActive } : p)),
@@ -292,17 +317,13 @@ export class EndpointPoliciesPage implements OnInit {
     });
   }
 
-  remove(policy: EndpointPolicy): void {
-    if (
-      !confirm(
-        this.i18n.t('policies.confirm_delete', {
-          method: policy.httpMethod,
-          path: policy.endpointPath,
-        }),
-      )
-    )
-      return;
-    this.policiesApi.deletePolicy(policy.id).subscribe({
+  async remove(policy: EndpointPolicy): Promise<void> {
+    const question = this.i18n.t('policies.confirm_delete', {
+      method: policy.httpMethod,
+      path: policy.endpointPath,
+    });
+    if (!(await this.confirm.ask(question, this.i18n.t('btn.delete')))) return;
+    this.changing.run(this.policiesApi.deletePolicy(policy.id), {
       next: () => this.policies.update((list) => list.filter((p) => p.id !== policy.id)),
       error: (err: HttpErrorResponse) =>
         this.toast.error(err.error?.detail ?? this.i18n.t('policies.delete_failed')),

@@ -17,8 +17,10 @@ export class InvoiceService {
     return this.http.get<ApiResponse<{ enabled: boolean }>>(this.paymentsUrl + '/sandbox');
   }
 
-  getMyInvoices(): Observable<ApiResponse<Invoice[]>> {
-    return this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}/me`);
+  getMyInvoices(page: number, size: number): Observable<ApiResponse<PageResponse<Invoice>>> {
+    return this.http.get<ApiResponse<PageResponse<Invoice>>>(`${this.apiUrl}/me`, {
+      params: { page, size },
+    });
   }
 
   generateInvoice(): Observable<ApiResponse<Invoice>> {

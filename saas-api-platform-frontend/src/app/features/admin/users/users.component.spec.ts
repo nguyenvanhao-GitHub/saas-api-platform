@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AdminUsersComponent } from './users.component';
@@ -18,18 +19,19 @@ const admin = { ...user, id: 'a-1', email: 'admin@test.local', role: 'ADMIN' };
 describe('AdminUsersComponent', () => {
   let fixture: ComponentFixture<AdminUsersComponent>;
   let http: HttpTestingController;
-  let ask: jest.SpyInstance;
+  const ask = jest.fn();
   const toast = { success: jest.fn(), error: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    ask = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    ask.mockResolvedValue(true);
     TestBed.configureTestingModule({
       imports: [AdminUsersComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ToastService, useValue: toast },
+        { provide: ConfirmService, useValue: { ask } },
         { provide: TranslationService, useValue: { t: (k: string) => k, currentLang: () => 'en' } },
       ],
     });
@@ -37,10 +39,7 @@ describe('AdminUsersComponent', () => {
     fixture = TestBed.createComponent(AdminUsersComponent);
     fixture.detectChanges();
   });
-  afterEach(() => {
-    http.verify();
-    ask.mockRestore();
-  });
+  afterEach(() => http.verify());
 
   function list(content: object[]) {
     const sent = http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/users'));
@@ -48,15 +47,20 @@ describe('AdminUsersComponent', () => {
     fixture.detectChanges();
     return sent.request.params;
   }
+  /** Clicks the button of the first row and lets the answer to the question arrive. */
+  async function lock(): Promise<void> {
+    rows()[0].querySelector('button')!.click();
+    await Promise.resolve();
+  }
   const rows = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('tbody tr')];
 
-  it('locks an account after asking, and offers to unlock it', () => {
+  it('locks an account after asking, and offers to unlock it', async () => {
     list([user, admin]);
     // Administrators cannot be locked, so there is no button that would only fail.
     expect(rows()[1].querySelector('button')).toBeNull();
 
-    rows()[0].querySelector('button')!.click();
-    expect(ask).toHaveBeenCalledWith('admin.confirm_lock');
+    await lock();
+    expect(ask).toHaveBeenCalledWith('admin.confirm_lock', 'admin.lock', true);
     const sent = http.expectOne((r) => r.url.endsWith('/users/u-1/status'));
     expect(sent.request.body).toEqual({ status: 'LOCKED' });
     sent.flush({ message: 'Account locked', data: { ...user, status: 'LOCKED' } });
@@ -66,16 +70,16 @@ describe('AdminUsersComponent', () => {
     expect(rows()[0].querySelector('button')!.textContent).toContain('admin.unlock');
   });
 
-  it('does nothing when the administrator changes their mind', () => {
+  it('does nothing when the administrator changes their mind', async () => {
     list([user]);
-    ask.mockReturnValue(false);
-    rows()[0].querySelector('button')!.click();
+    ask.mockResolvedValue(false);
+    await lock();
     http.expectNone((r) => r.method === 'PATCH');
   });
 
-  it('keeps the status and shows the reason when the change is refused', () => {
+  it('keeps the status and shows the reason when the change is refused', async () => {
     list([user]);
-    rows()[0].querySelector('button')!.click();
+    await lock();
     http
       .expectOne((r) => r.method === 'PATCH')
       .flush({ detail: 'Not allowed' }, { status: 403, statusText: 'Forbidden' });

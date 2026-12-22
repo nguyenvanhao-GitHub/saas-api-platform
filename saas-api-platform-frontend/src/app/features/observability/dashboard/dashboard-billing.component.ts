@@ -41,14 +41,14 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
               }}</span>
               <p class="text-sm font-semibold text-white">{{ sub.product.name }}</p>
               <p class="text-xs text-slate-400">
-                {{ sub.product.rateLimitPerMinute }} req/min •
+                {{ i18n.t('products.req_per_min', { n: sub.product.rateLimitPerMinute }) }} •
                 {{ sub.product.basePrice | currency: 'USD' }}
               </p>
             </div>
             <span
               class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
             >
-              ACTIVE
+              {{ i18n.t('plan_status.ACTIVE') }}
             </span>
           </div>
         }

@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { TracingService } from '../../../core/services/tracing.service';
 import { RequestTrace, TraceWaterfallDto } from '../../../core/models';
 import { TranslationService } from '../../../core/services/translation.service';
+import { LoadStateComponent } from '../../../core/components/load-state.component';
+import { loader } from '../../../core/utils/loader';
 
 @Component({
   selector: 'app-tracing',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, LoadStateComponent],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -17,7 +19,7 @@ import { TranslationService } from '../../../core/services/translation.service';
         </div>
         <button
           (click)="loadTraces()"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition-all"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition-all"
         >
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
@@ -38,110 +40,125 @@ import { TranslationService } from '../../../core/services/translation.service';
           <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">
             {{ t('tracing.recent_traces') }}
           </h2>
-          <div class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
-            @for (trace of traces(); track trace) {
-              <div
-                (click)="selectTrace(trace.traceId)"
-                [ngClass]="
-                  selectedTraceId() === trace.traceId
-                    ? 'border-brand-500 bg-brand-500/10'
-                    : 'border-slate-800 bg-slate-950/40'
-                "
-                class="p-3 rounded-xl border hover:border-slate-700 cursor-pointer transition-all"
-              >
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-xs font-bold font-mono text-white"
-                    >{{ trace.httpMethod }} {{ trace.endpoint }}</span
-                  >
-                  <span
-                    class="text-[10px] font-mono px-2 py-0.5 rounded"
-                    [ngClass]="
-                      trace.httpStatus >= 400
-                        ? 'bg-rose-500/20 text-rose-400'
-                        : 'bg-emerald-500/20 text-emerald-400'
-                    "
-                  >
-                    {{ trace.httpStatus }}
-                  </span>
-                </div>
-                <div
-                  class="flex items-center justify-between gap-3 text-[11px] text-slate-500 font-mono"
+          <app-load-state [of]="tracesLoad" (retry)="loadTraces()">
+            <div class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+              @for (trace of traces(); track trace.traceId) {
+                <button
+                  type="button"
+                  (click)="selectTrace(trace.traceId)"
+                  [ngClass]="
+                    selectedTraceId() === trace.traceId
+                      ? 'border-brand-500 bg-brand-500/10'
+                      : 'border-slate-800 bg-slate-950/40'
+                  "
+                  class="w-full text-left p-3 rounded-xl border hover:border-slate-700 cursor-pointer transition-all"
                 >
-                  <span class="min-w-0 truncate" [title]="trace.traceId">{{ trace.traceId }}</span>
-                  <span class="shrink-0 text-amber-400 font-semibold"
-                    >{{ trace.durationMs }}ms</span
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold font-mono text-white"
+                      >{{ trace.httpMethod }} {{ trace.endpoint }}</span
+                    >
+                    <span
+                      class="text-[10px] font-mono px-2 py-0.5 rounded"
+                      [ngClass]="
+                        trace.httpStatus >= 400
+                          ? 'bg-rose-500/20 text-rose-400'
+                          : 'bg-emerald-500/20 text-emerald-400'
+                      "
+                    >
+                      {{ trace.httpStatus }}
+                    </span>
+                  </div>
+                  <div
+                    class="flex items-center justify-between gap-3 text-[11px] text-slate-500 font-mono"
                   >
-                </div>
-              </div>
-            }
-          </div>
+                    <span class="min-w-0 truncate" [title]="trace.traceId">{{
+                      trace.traceId
+                    }}</span>
+                    <span class="shrink-0 text-amber-400 font-semibold"
+                      >{{ trace.durationMs }}ms</span
+                    >
+                  </div>
+                </button>
+              } @empty {
+                <p class="py-8 text-center text-xs text-slate-400">{{ t('tracing.empty') }}</p>
+              }
+            </div>
+          </app-load-state>
         </div>
 
         <div
           class="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden backdrop-blur-xl p-6"
         >
-          @if (waterfall(); as wf) {
-            <div>
-              <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+          @if (selectedTraceId()) {
+            <app-load-state [of]="detailLoad" (retry)="selectTrace(selectedTraceId())">
+              @if (waterfall(); as wf) {
                 <div>
-                  <span class="text-xs font-mono text-brand-400 font-semibold"
-                    >TRACE: {{ wf.traceId }}</span
+                  <div
+                    class="flex items-center justify-between pb-4 mb-6 border-b border-slate-800"
                   >
-                  <h3 class="text-lg font-bold text-white mt-0.5">
-                    {{ wf.httpMethod }} {{ wf.endpoint }}
-                  </h3>
-                </div>
-                <div class="text-right">
-                  <div class="text-2xl font-extrabold text-amber-400 font-mono">
-                    {{ wf.totalDurationMs }}ms
-                  </div>
-                  <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
-                </div>
-              </div>
-              <div class="space-y-4">
-                @for (span of wf.spans; track span) {
-                  <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-medium text-slate-300">{{ span.name }}</span>
-                      <span class="font-mono text-slate-400">{{ span.durationMs }}ms</span>
+                    <div>
+                      <span class="text-xs font-mono text-brand-400 font-semibold"
+                        >TRACE: {{ wf.traceId }}</span
+                      >
+                      <h3 class="text-lg font-bold text-white mt-0.5">
+                        {{ wf.httpMethod }} {{ wf.endpoint }}
+                      </h3>
                     </div>
-                    <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden p-0.5 flex">
-                      <div
-                        [style.margin-left.%]="span.offsetPercent"
-                        [style.width.%]="span.widthPercent"
-                        class="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500 shadow-sm transition-all duration-500"
-                      ></div>
+                    <div class="text-right">
+                      <div class="text-2xl font-extrabold text-amber-400 font-mono">
+                        {{ wf.totalDurationMs }}ms
+                      </div>
+                      <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
                     </div>
                   </div>
-                }
-              </div>
-              <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
-                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                  <div class="text-[11px] text-slate-500 font-medium">
-                    {{ t('tracing.stage_auth') }}
+                  <div class="space-y-4">
+                    @for (span of wf.spans; track span.name) {
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-medium text-slate-300">{{ span.name }}</span>
+                          <span class="font-mono text-slate-400">{{ span.durationMs }}ms</span>
+                        </div>
+                        <div
+                          class="w-full bg-slate-950 rounded-full h-3 overflow-hidden p-0.5 flex"
+                        >
+                          <div
+                            [style.margin-left.%]="span.offsetPercent"
+                            [style.width.%]="span.widthPercent"
+                            class="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500 shadow-sm transition-all duration-500"
+                          ></div>
+                        </div>
+                      </div>
+                    }
                   </div>
-                  <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
-                    {{ wf.authLatencyMs }}ms
+                  <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
+                    <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                      <div class="text-[11px] text-slate-500 font-medium">
+                        {{ t('tracing.stage_auth') }}
+                      </div>
+                      <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
+                        {{ wf.authLatencyMs }}ms
+                      </div>
+                    </div>
+                    <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                      <div class="text-[11px] text-slate-500 font-medium">
+                        {{ t('tracing.stage_limits') }}
+                      </div>
+                      <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
+                        {{ wf.gatewayLatencyMs }}ms
+                      </div>
+                    </div>
+                    <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                      <div class="text-[11px] text-slate-500 font-medium">
+                        {{ t('tracing.stage_upstream') }}
+                      </div>
+                      <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
+                        {{ wf.upstreamLatencyMs }}ms
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                  <div class="text-[11px] text-slate-500 font-medium">
-                    {{ t('tracing.stage_limits') }}
-                  </div>
-                  <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
-                    {{ wf.gatewayLatencyMs }}ms
-                  </div>
-                </div>
-                <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                  <div class="text-[11px] text-slate-500 font-medium">
-                    {{ t('tracing.stage_upstream') }}
-                  </div>
-                  <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
-                    {{ wf.upstreamLatencyMs }}ms
-                  </div>
-                </div>
-              </div>
-            </div>
+              }
+            </app-load-state>
           } @else {
             <div class="h-64 flex flex-col items-center justify-center text-slate-500">
               <svg
@@ -172,6 +189,8 @@ export class TracingComponent implements OnInit {
   traces = signal<RequestTrace[]>([]);
   selectedTraceId = signal<string>('');
   waterfall = signal<TraceWaterfallDto | null>(null);
+  protected readonly tracesLoad = loader();
+  protected readonly detailLoad = loader();
 
   t(key: string): string {
     return this.trans.t(key);
@@ -182,20 +201,14 @@ export class TracingComponent implements OnInit {
   }
 
   loadTraces() {
-    this.tracingService.getRecentTraces().subscribe({
-      next: (res) => {
-        this.traces.set(res);
-        if (res.length > 0 && !this.selectedTraceId()) {
-          this.selectTrace(res[0].traceId);
-        }
-      },
+    this.tracesLoad.run(this.tracingService.getRecentTraces(), (traces) => {
+      this.traces.set(traces);
+      if (traces.length > 0 && !this.selectedTraceId()) this.selectTrace(traces[0].traceId);
     });
   }
 
   selectTrace(traceId: string) {
     this.selectedTraceId.set(traceId);
-    this.tracingService.getWaterfall(traceId).subscribe({
-      next: (wf) => this.waterfall.set(wf),
-    });
+    this.detailLoad.run(this.tracingService.getWaterfall(traceId), (wf) => this.waterfall.set(wf));
   }
 }

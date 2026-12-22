@@ -13,11 +13,13 @@ export class AuditService {
   private readonly apiUrl = `${environment.apiBaseUrl}/audit-logs`;
 
   getAllAuditLogs(
-    page: number = 0,
-    size: number = 20,
+    page: number,
+    size: number,
+    action = '',
+    search = '',
   ): Observable<ApiResponse<PageResponse<AuditLog>>> {
-    return this.http.get<ApiResponse<PageResponse<AuditLog>>>(
-      `${this.apiUrl}?page=${page}&size=${size}`,
-    );
+    return this.http.get<ApiResponse<PageResponse<AuditLog>>>(this.apiUrl, {
+      params: { page, size, ...(action ? { action } : {}), ...(search ? { search } : {}) },
+    });
   }
 }

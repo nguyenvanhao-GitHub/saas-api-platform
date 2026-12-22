@@ -96,14 +96,17 @@ describe('AdminCustomerBillingComponent', () => {
     const slow = request('subscriptions');
     fixture.componentInstance.open('invoices');
     answer(request('invoices'), [invoice], 25);
-    const rows = answer(slow, [plan]);
-    expect(rows).toContain('INV-1');
-    expect(rows).not.toContain('Pro');
+    expect(slow.cancelled).toBe(true);
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('INV-1');
     expect(fixture.componentInstance.total()).toBe(25);
   });
 
   it('says so when the list cannot be loaded', () => {
     request('subscriptions').flush({}, { status: 500, statusText: 'Error' });
-    expect(toast.error).toHaveBeenCalledWith('admin.load_failed');
+    fixture.detectChanges();
+    const failure = fixture.nativeElement.querySelector('[data-testid=load-failed]');
+    expect(fixture.nativeElement.textContent).not.toContain('admin.no_plans');
+    failure.querySelector('button').click();
+    expect(answer(request('subscriptions'), [plan])).toContain('Acme');
   });
 });

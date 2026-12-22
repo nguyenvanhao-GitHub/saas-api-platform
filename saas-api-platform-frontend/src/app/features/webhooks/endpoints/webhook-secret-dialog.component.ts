@@ -2,46 +2,45 @@ import { ChangeDetectionStrategy, Component, inject, input, output } from '@angu
 import { WebhookWithSecret } from '../../../core/models';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { DialogComponent } from '../../../core/components/dialog.component';
 
 /** The signing secret, shown once after an endpoint is created or its secret is rotated. */
 @Component({
   selector: 'app-webhook-secret-dialog',
   standalone: true,
+  imports: [DialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
+    <app-dialog
+      [heading]="t('wh.secret_once_title')"
+      (closed)="closed.emit()"
+      [dismissible]="false"
     >
-      <div class="glass-panel w-full max-w-lg rounded-2xl border border-amber-500/40 p-6 space-y-4">
-        <h2 class="text-lg font-bold text-white">{{ t('wh.secret_once_title') }}</h2>
-        <p class="text-sm text-amber-200">{{ t('wh.secret_once_hint') }}</p>
-        <p class="text-xs text-slate-400 font-mono break-all">{{ hook().targetUrl }}</p>
-        <div class="flex items-center gap-2">
-          <code
-            class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
-            >{{ hook().secret }}</code
-          >
-          <button
-            type="button"
-            (click)="copy()"
-            class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
-          >
-            {{ t('btn.copy') }}
-          </button>
-        </div>
-        <div class="flex justify-end">
-          <button
-            type="button"
-            (click)="closed.emit()"
-            class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
-          >
-            {{ t('wh.secret_saved_btn') }}
-          </button>
-        </div>
+      <p class="text-sm text-amber-200">{{ t('wh.secret_once_hint') }}</p>
+      <p class="text-xs text-slate-400 font-mono break-all">{{ hook().targetUrl }}</p>
+      <div class="flex items-center gap-2">
+        <code
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
+          >{{ hook().secret }}</code
+        >
+        <button
+          type="button"
+          (click)="copy()"
+          class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
+        >
+          {{ t('btn.copy') }}
+        </button>
       </div>
-    </div>
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="closed.emit()"
+          class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
+        >
+          {{ t('wh.secret_saved_btn') }}
+        </button>
+      </div>
+    </app-dialog>
   `,
 })
 export class WebhookSecretDialogComponent {

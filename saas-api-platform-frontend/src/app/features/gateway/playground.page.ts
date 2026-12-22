@@ -12,6 +12,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { GatewayApiService } from './gateway-api.service';
 import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
+import { LoadStateComponent } from '../../core/components/load-state.component';
+import { loader } from '../../core/utils/loader';
 
 /**
  * Sends real requests through the gateway with an API key, exactly as a
@@ -21,7 +23,7 @@ import { TranslationService } from '../../core/services/translation.service';
 @Component({
   selector: 'app-playground-page',
   standalone: true,
-  imports: [FormsModule, KeyValuePipe],
+  imports: [FormsModule, KeyValuePipe, LoadStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -34,18 +36,22 @@ import { TranslationService } from '../../core/services/translation.service';
 
       <div class="grid lg:grid-cols-2 gap-6">
         <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
-          <label class="block text-xs text-slate-300">
-            {{ i18n.t('pg.api') }}
-            <select
-              [ngModel]="apiSlug()"
-              (ngModelChange)="apiSlug.set($event)"
-              class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
-            >
-              @for (api of apis(); track api.id) {
-                <option [value]="api.slug">{{ api.name }} ({{ api.slug }})</option>
-              }
-            </select>
-          </label>
+          <app-load-state [of]="apisLoad" (retry)="loadApis()">
+            <label class="block text-xs text-slate-300">
+              {{ i18n.t('pg.api') }}
+              <select
+                [ngModel]="apiSlug()"
+                (ngModelChange)="apiSlug.set($event)"
+                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+              >
+                @for (api of apis(); track api.id) {
+                  <option [value]="api.slug">{{ api.name }} ({{ api.slug }})</option>
+                } @empty {
+                  <option value="">{{ i18n.t('pg.no_apis') }}</option>
+                }
+              </select>
+            </label>
+          </app-load-state>
 
           <div class="grid grid-cols-[110px_1fr] gap-3">
             <label class="block text-xs text-slate-300">
@@ -182,6 +188,7 @@ export class PlaygroundPage implements OnInit {
 
   protected readonly methods: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   protected readonly apis = signal<UpstreamApi[]>([]);
+  protected readonly apisLoad = loader();
   protected readonly apiSlug = signal('');
   protected readonly method = signal<HttpMethod>('GET');
   protected readonly path = signal('/rates');
@@ -213,12 +220,15 @@ export class PlaygroundPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.gateway.listApis().subscribe({
-      next: (apis) => {
-        this.apis.set(apis.filter((api) => api.isActive));
-        if (apis[0]) this.apiSlug.set(apis[0].slug);
-      },
-      error: () => undefined,
+    this.loadApis();
+  }
+
+  /** The gateway refuses a paused API, so only those that are on are offered. */
+  loadApis(): void {
+    this.apisLoad.run(this.gateway.listApis(), (apis) => {
+      const active = apis.filter((api) => api.isActive);
+      this.apis.set(active);
+      this.apiSlug.set(active[0]?.slug ?? '');
     });
   }
 

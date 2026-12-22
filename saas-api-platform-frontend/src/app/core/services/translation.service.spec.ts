@@ -6,6 +6,7 @@ import ja from '../i18n/ja.json';
 import ko from '../i18n/ko.json';
 import vi from '../i18n/vi.json';
 import zh from '../i18n/zh.json';
+import { AUDIT_ACTIONS } from '../models';
 import { initialLanguage, Language, LANGUAGES, TranslationService } from './translation.service';
 
 const DICTIONARIES: Record<Language, Record<string, string>> = { vi, en, ja, ko, zh };
@@ -77,11 +78,22 @@ describe('TranslationService', () => {
       rule: ['DENY', 'ALLOW'],
       webhook_status: ['ACTIVE'],
       health: ['OPERATIONAL', 'DEGRADED', 'DOWN'],
+      ticket_category: ['API_GATEWAY', 'BILLING', 'ACCOUNT', 'OTHER'],
+      audit_action: AUDIT_ACTIONS,
     };
     const keys = Object.entries(codes).flatMap(([group, names]) =>
       names.map((name) => `${group}.${name}`),
     );
     expect(keys.filter((key) => !(key in vi))).toEqual([]);
+  });
+
+  it('knows a text for every kind of thing the audit log is about', () => {
+    const backend = join(__dirname, '../../../../../saas-api-platform-backend/src');
+    const kinds = sourceFiles(backend).flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/\bresourceType: '(\w+)'/g)].map((match) => match[1]),
+    );
+    expect(kinds.length).toBeGreaterThan(10);
+    expect([...new Set(kinds)].filter((kind) => !(`audit_resource.${kind}` in vi))).toEqual([]);
   });
 
   it('leaves no Vietnamese text hard-coded outside the dictionaries', () => {

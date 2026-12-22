@@ -8,11 +8,22 @@ import { PaginationComponent } from '../../../core/components/pagination.compone
 import { User } from '../../../core/models';
 
 import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+import { LoadStateComponent } from '../../../core/components/load-state.component';
+import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { ConfirmService } from '../../../core/services/confirm.service';
+import { loader } from '../../../core/utils/loader';
+import { Action } from '../../../core/utils/action';
 
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [FormsModule, PaginationComponent, LocalizedDatePipe],
+  imports: [
+    CardTableDirective,
+    FormsModule,
+    LoadStateComponent,
+    LocalizedDatePipe,
+    PaginationComponent,
+  ],
   template: `
     <div class="space-y-8">
       <div>
@@ -41,90 +52,92 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
       </form>
 
       <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead
-              class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
-            >
-              <tr>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_name') }}</th>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_email') }}</th>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_role') }}</th>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_status') }}</th>
-                <th class="py-3.5 px-6">{{ i18n.t('admin.th_created') }}</th>
-                <th class="py-3.5 px-6 text-right">{{ i18n.t('inv.th_actions') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800/60">
-              @for (user of users(); track user.id) {
-                <tr class="hover:bg-slate-900/40 transition-all">
-                  <td class="py-4 px-6 font-semibold text-white">{{ user.fullName }}</td>
-                  <td class="py-4 px-6 text-slate-300 font-mono">{{ user.email }}</td>
-                  <td class="py-4 px-6">
-                    <span
-                      [class]="
-                        user.role === 'ADMIN'
-                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                          : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                      "
-                      class="px-2.5 py-0.5 rounded-full font-semibold border text-[10px]"
-                    >
-                      {{ i18n.t('role.' + user.role) }}
-                    </span>
-                  </td>
-                  <td class="py-4 px-6">
-                    <span
-                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
-                      [class]="
-                        user.status === 'ACTIVE'
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                          : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                      "
-                    >
-                      {{ i18n.t('account_status.' + user.status) }}
-                    </span>
-                  </td>
-                  <td class="py-4 px-6 text-slate-400">{{ user.createdAt | appDate: 'short' }}</td>
-                  <td class="py-4 px-6 text-right">
-                    @if (user.role !== 'ADMIN') {
-                      <button
-                        type="button"
-                        (click)="toggleLock(user)"
-                        [disabled]="saving() === user.id"
+        <app-load-state [of]="usersLoad" (retry)="loadUsers()">
+          <div appCardTable class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead
+                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+              >
+                <tr>
+                  <th class="py-3.5 px-6">{{ i18n.t('admin.th_name') }}</th>
+                  <th class="py-3.5 px-6">{{ i18n.t('admin.th_email') }}</th>
+                  <th class="py-3.5 px-6">{{ i18n.t('admin.th_role') }}</th>
+                  <th class="py-3.5 px-6">{{ i18n.t('admin.th_status') }}</th>
+                  <th class="py-3.5 px-6">{{ i18n.t('admin.th_created') }}</th>
+                  <th class="py-3.5 px-6 text-right">{{ i18n.t('inv.th_actions') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                @for (user of users(); track user.id) {
+                  <tr class="hover:bg-slate-900/40 transition-all">
+                    <td class="py-4 px-6 font-semibold text-white">{{ user.fullName }}</td>
+                    <td class="py-4 px-6 text-slate-300 font-mono">{{ user.email }}</td>
+                    <td class="py-4 px-6">
+                      <span
+                        [class]="
+                          user.role === 'ADMIN'
+                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                        "
+                        class="px-2.5 py-0.5 rounded-full font-semibold border text-[10px]"
+                      >
+                        {{ i18n.t('role.' + user.role) }}
+                      </span>
+                    </td>
+                    <td class="py-4 px-6">
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
                         [class]="
                           user.status === 'ACTIVE'
-                            ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20'
-                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
                         "
-                        class="px-2.5 py-1.5 rounded-lg font-semibold border whitespace-nowrap disabled:opacity-50"
                       >
-                        {{ i18n.t(user.status === 'ACTIVE' ? 'admin.lock' : 'admin.unlock') }}
-                      </button>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                @if (loaded()) {
+                        {{ i18n.t('account_status.' + user.status) }}
+                      </span>
+                    </td>
+                    <td class="py-4 px-6 text-slate-400">
+                      {{ user.createdAt | appDate: 'short' }}
+                    </td>
+                    <td class="py-4 px-6 text-right">
+                      @if (user.role !== 'ADMIN') {
+                        <button
+                          type="button"
+                          (click)="toggleLock(user)"
+                          [disabled]="saving.busy()"
+                          [class]="
+                            user.status === 'ACTIVE'
+                              ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20'
+                              : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                          "
+                          class="px-2.5 py-1.5 rounded-lg font-semibold border whitespace-nowrap disabled:opacity-50"
+                        >
+                          {{ i18n.t(user.status === 'ACTIVE' ? 'admin.lock' : 'admin.unlock') }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
                   <tr>
                     <td colspan="6" class="text-center py-10 text-slate-400">
                       {{ i18n.t('admin.no_users') }}
                     </td>
                   </tr>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
 
-        <!-- Pagination Controls -->
-        <app-pagination
-          [currentPage]="page()"
-          [pageSize]="pageSize()"
-          [totalElements]="totalElements()"
-          [totalPages]="totalPages()"
-          (pageChange)="onPageChange($event)"
-          (pageSizeChange)="onPageSizeChange($event)"
-        />
+          <!-- Pagination Controls -->
+          <app-pagination
+            [currentPage]="page()"
+            [pageSize]="pageSize()"
+            [totalElements]="totalElements()"
+            [totalPages]="totalPages()"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
+          />
+        </app-load-state>
       </div>
     </div>
   `,
@@ -132,6 +145,7 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
 export class AdminUsersComponent implements OnInit {
   private userService = inject(UserService);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   public i18n = inject(TranslationService);
 
   public users = signal<User[]>([]);
@@ -139,9 +153,8 @@ export class AdminUsersComponent implements OnInit {
   public pageSize = signal(10);
   public totalElements = signal(0);
   public totalPages = signal(1);
-  public loaded = signal(false);
-  /** Id of the account whose status is being changed. */
-  public saving = signal<string | null>(null);
+  protected readonly usersLoad = loader();
+  protected readonly saving = new Action();
   public query = '';
   private applied = '';
 
@@ -150,15 +163,14 @@ export class AdminUsersComponent implements OnInit {
   }
 
   loadUsers(): void {
-    this.userService.getAllUsers(this.page(), this.pageSize(), this.applied).subscribe({
-      next: (res) => {
-        this.users.set(res.data.content);
-        this.totalElements.set(res.data.totalElements);
-        this.totalPages.set(res.data.totalPages);
-        this.loaded.set(true);
+    this.usersLoad.run(
+      this.userService.getAllUsers(this.page(), this.pageSize(), this.applied),
+      ({ data }) => {
+        this.users.set(data.content);
+        this.totalElements.set(data.totalElements);
+        this.totalPages.set(data.totalPages);
       },
-      error: () => this.toast.error(this.i18n.t('admin.load_failed')),
-    });
+    );
   }
 
   search(): void {
@@ -166,21 +178,19 @@ export class AdminUsersComponent implements OnInit {
     this.onPageChange(0);
   }
 
-  toggleLock(user: User): void {
+  async toggleLock(user: User): Promise<void> {
     const lock = user.status === 'ACTIVE';
-    const question = lock ? 'admin.confirm_lock' : 'admin.confirm_unlock';
-    if (!confirm(this.i18n.t(question, { email: user.email }))) return;
-    this.saving.set(user.id);
-    this.userService.setStatus(user.id, lock ? 'LOCKED' : 'ACTIVE').subscribe({
+    const question = this.i18n.t(lock ? 'admin.confirm_lock' : 'admin.confirm_unlock', {
+      email: user.email,
+    });
+    const action = this.i18n.t(lock ? 'admin.lock' : 'admin.unlock');
+    if (!(await this.confirm.ask(question, action, lock))) return;
+    this.saving.run(this.userService.setStatus(user.id, lock ? 'LOCKED' : 'ACTIVE'), {
       next: (res) => {
-        this.saving.set(null);
         this.users.update((list) => list.map((item) => (item.id === user.id ? res.data : item)));
         this.toast.success(res.message);
       },
-      error: (err) => {
-        this.saving.set(null);
-        this.toast.error(err.error?.detail || this.i18n.t('admin.status_failed'));
-      },
+      error: (err) => this.toast.error(err.error?.detail || this.i18n.t('admin.status_failed')),
     });
   }
 

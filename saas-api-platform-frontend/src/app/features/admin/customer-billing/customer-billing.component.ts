@@ -8,6 +8,9 @@ import { InvoiceService } from '../../../core/services/invoice.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { LoadStateComponent } from '../../../core/components/load-state.component';
+import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { loader } from '../../../core/utils/loader';
 
 type Tab = 'plans' | 'invoices';
 const STATUSES = {
@@ -22,7 +25,14 @@ const ENDED = 'bg-slate-500/10 text-slate-400 border-slate-500/20';
 @Component({
   selector: 'app-admin-customer-billing',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule, LocalizedDatePipe, PaginationComponent],
+  imports: [
+    CardTableDirective,
+    CurrencyPipe,
+    FormsModule,
+    LoadStateComponent,
+    LocalizedDatePipe,
+    PaginationComponent,
+  ],
   template: `
     <div class="space-y-6">
       <div>
@@ -64,118 +74,127 @@ const ENDED = 'bg-slate-500/10 text-slate-400 border-slate-500/20';
       </div>
 
       <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead
-              class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
-            >
-              @if (tab() === 'plans') {
-                <tr>
-                  <th class="py-3.5 px-6">{{ t('admin.th_customer') }}</th>
-                  <th class="py-3.5 px-6">{{ t('products.th_name') }}</th>
-                  <th class="py-3.5 px-6">{{ t('products.th_price') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_coupon') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_status') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_subscribed') }}</th>
-                </tr>
-              } @else {
-                <tr>
-                  <th class="py-3.5 px-6">{{ t('inv.th_number') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_customer') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_period') }}</th>
-                  <th class="py-3.5 px-6">{{ t('inv.th_amount') }}</th>
-                  <th class="py-3.5 px-6">{{ t('admin.th_status') }}</th>
-                  <th class="py-3.5 px-6">{{ t('inv.th_date') }}</th>
-                  <th class="py-3.5 px-6 text-right">{{ t('inv.th_actions') }}</th>
-                </tr>
-              }
-            </thead>
-            <tbody class="divide-y divide-slate-800/60">
-              @for (sub of plans(); track sub.id) {
-                <tr class="hover:bg-slate-900/40 transition-all">
-                  <td class="py-4 px-6">
-                    <span class="block font-semibold text-white">{{ sub.organization.name }}</span>
-                    <span class="text-slate-400 font-mono">{{ sub.user.email }}</span>
-                  </td>
-                  <td class="py-4 px-6 text-slate-200">
-                    {{ sub.product.name }}
-                    <span class="text-slate-400">· {{ t('plan.' + sub.product.planType) }}</span>
-                  </td>
-                  <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
-                    {{ sub.product.basePrice | currency: 'USD' }}
-                  </td>
-                  <td class="py-4 px-6 font-mono text-slate-300">{{ sub.couponCode || '—' }}</td>
-                  <td class="py-4 px-6">
-                    <span [class]="badge(sub.status)">{{ statusLabel(sub.status) }}</span>
-                  </td>
-                  <td class="py-4 px-6 text-slate-400">
-                    {{ sub.createdAt | appDate: 'mediumDate' }}
-                    @if (sub.cancelledAt) {
-                      <span class="block">
-                        {{
-                          t('admin.cancelled_on', {
-                            date: (sub.cancelledAt | appDate: 'mediumDate') ?? '',
-                          })
-                        }}
-                      </span>
-                    }
-                  </td>
-                </tr>
-              }
-              @for (inv of invoices(); track inv.id) {
-                <tr class="hover:bg-slate-900/40 transition-all">
-                  <td class="py-4 px-6 font-mono font-bold text-white whitespace-nowrap">
-                    {{ inv.invoiceNumber }}
-                  </td>
-                  <td class="py-4 px-6">
-                    <span class="block font-semibold text-white">{{ inv.organization.name }}</span>
-                    <span class="text-slate-400 font-mono">{{ inv.user.email }}</span>
-                  </td>
-                  <td class="py-4 px-6 font-mono text-slate-300">{{ period(inv) }}</td>
-                  <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
-                    <span class="block font-bold text-white">{{
-                      inv.amount | currency: 'USD'
-                    }}</span>
-                    @if (inv.amountVnd) {
-                      <span class="text-slate-400">{{ vnd(inv.amountVnd) }}</span>
-                    }
-                  </td>
-                  <td class="py-4 px-6">
-                    <span [class]="badge(inv.status)">{{ statusLabel(inv.status) }}</span>
-                  </td>
-                  <td class="py-4 px-6 text-slate-400">
-                    {{ inv.createdAt | appDate: 'mediumDate' }}
-                  </td>
-                  <td class="py-4 px-6 text-right">
-                    <button
-                      type="button"
-                      (click)="downloadPdf(inv)"
-                      class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold border border-slate-700 whitespace-nowrap"
+        <app-load-state [of]="listLoad" (retry)="load()">
+          <div appCardTable class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead
+                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+              >
+                @if (tab() === 'plans') {
+                  <tr>
+                    <th class="py-3.5 px-6">{{ t('admin.th_customer') }}</th>
+                    <th class="py-3.5 px-6">{{ t('products.th_name') }}</th>
+                    <th class="py-3.5 px-6">{{ t('products.th_price') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_coupon') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_status') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_subscribed') }}</th>
+                  </tr>
+                } @else {
+                  <tr>
+                    <th class="py-3.5 px-6">{{ t('inv.th_number') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_customer') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_period') }}</th>
+                    <th class="py-3.5 px-6">{{ t('inv.th_amount') }}</th>
+                    <th class="py-3.5 px-6">{{ t('admin.th_status') }}</th>
+                    <th class="py-3.5 px-6">{{ t('inv.th_date') }}</th>
+                    <th class="py-3.5 px-6 text-right">{{ t('inv.th_actions') }}</th>
+                  </tr>
+                }
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                @for (sub of plans(); track sub.id) {
+                  <tr class="hover:bg-slate-900/40 transition-all">
+                    <td class="py-4 px-6">
+                      <span class="block font-semibold text-white">{{
+                        sub.organization.name
+                      }}</span>
+                      <span class="text-slate-400 font-mono">{{ sub.user.email }}</span>
+                    </td>
+                    <td class="py-4 px-6 text-slate-200">
+                      {{ sub.product.name }}
+                      <span class="text-slate-400">· {{ t('plan.' + sub.product.planType) }}</span>
+                    </td>
+                    <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
+                      {{ sub.product.basePrice | currency: 'USD' }}
+                    </td>
+                    <td class="py-4 px-6 font-mono text-slate-300">{{ sub.couponCode || '—' }}</td>
+                    <td class="py-4 px-6">
+                      <span [class]="badge(sub.status)">{{ statusLabel(sub.status) }}</span>
+                    </td>
+                    <td class="py-4 px-6 text-slate-400">
+                      {{ sub.createdAt | appDate: 'mediumDate' }}
+                      @if (sub.cancelledAt) {
+                        <span class="block">
+                          {{
+                            t('admin.cancelled_on', {
+                              date: (sub.cancelledAt | appDate: 'mediumDate') ?? '',
+                            })
+                          }}
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+                @for (inv of invoices(); track inv.id) {
+                  <tr class="hover:bg-slate-900/40 transition-all">
+                    <td class="py-4 px-6 font-mono font-bold text-white whitespace-nowrap">
+                      {{ inv.invoiceNumber }}
+                    </td>
+                    <td class="py-4 px-6">
+                      <span class="block font-semibold text-white">{{
+                        inv.organization.name
+                      }}</span>
+                      <span class="text-slate-400 font-mono">{{ inv.user.email }}</span>
+                    </td>
+                    <td class="py-4 px-6 font-mono text-slate-300">{{ period(inv) }}</td>
+                    <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
+                      <span class="block font-bold text-white">{{
+                        inv.amount | currency: 'USD'
+                      }}</span>
+                      @if (inv.amountVnd) {
+                        <span class="text-slate-400">{{ vnd(inv.amountVnd) }}</span>
+                      }
+                    </td>
+                    <td class="py-4 px-6">
+                      <span [class]="badge(inv.status)">{{ statusLabel(inv.status) }}</span>
+                    </td>
+                    <td class="py-4 px-6 text-slate-400">
+                      {{ inv.createdAt | appDate: 'mediumDate' }}
+                    </td>
+                    <td class="py-4 px-6 text-right">
+                      <button
+                        type="button"
+                        (click)="downloadPdf(inv)"
+                        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold border border-slate-700 whitespace-nowrap"
+                      >
+                        {{ t('inv.pdf_btn') }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+                @if (total() === 0) {
+                  <tr>
+                    <td
+                      [attr.colspan]="tab() === 'plans' ? 6 : 7"
+                      class="text-center py-10 text-slate-400"
                     >
-                      {{ t('inv.pdf_btn') }}
-                    </button>
-                  </td>
-                </tr>
-              }
-              @if (loaded() && total() === 0) {
-                <tr>
-                  <td colspan="7" class="text-center py-10 text-slate-400">
-                    {{ t(tab() === 'plans' ? 'admin.no_plans' : 'admin.no_invoices') }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+                      {{ t(tab() === 'plans' ? 'admin.no_plans' : 'admin.no_invoices') }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
 
-        <app-pagination
-          [currentPage]="page()"
-          [pageSize]="pageSize()"
-          [totalElements]="total()"
-          [totalPages]="totalPages()"
-          (pageChange)="goTo($event)"
-          (pageSizeChange)="pageSize.set($event); goTo(0)"
-        />
+          <app-pagination
+            [currentPage]="page()"
+            [pageSize]="pageSize()"
+            [totalElements]="total()"
+            [totalPages]="totalPages()"
+            (pageChange)="goTo($event)"
+            (pageSizeChange)="pageSize.set($event); goTo(0)"
+          />
+        </app-load-state>
       </div>
     </div>
   `,
@@ -197,7 +216,7 @@ export class AdminCustomerBillingComponent implements OnInit {
   readonly status = signal('');
   readonly plans = signal<AdminSubscription[]>([]);
   readonly invoices = signal<AdminInvoice[]>([]);
-  readonly loaded = signal(false);
+  protected readonly listLoad = loader();
   readonly page = signal(0);
   readonly pageSize = signal(10);
   readonly total = signal(0);
@@ -212,7 +231,7 @@ export class AdminCustomerBillingComponent implements OnInit {
     this.tab.set(tab);
     this.plans.set([]);
     this.invoices.set([]);
-    this.loaded.set(false);
+    this.listLoad.reset();
     this.filter('');
   }
 
@@ -226,35 +245,23 @@ export class AdminCustomerBillingComponent implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    const tab = this.tab();
+  load(): void {
     const status = this.status();
-    const page = this.page();
-    const size = this.pageSize();
-    // An answer to a question the administrator has moved on from must not fill the table.
-    const current = () =>
-      tab === this.tab() &&
-      status === this.status() &&
-      page === this.page() &&
-      size === this.pageSize();
     const show = <T>(result: PageResponse<T>, rows: { set(value: T[]): void }) => {
-      if (!current()) return;
       rows.set(result.content);
       this.total.set(result.totalElements);
       this.totalPages.set(result.totalPages);
-      this.loaded.set(true);
     };
-    const error = () => {
-      if (current()) this.toast.error(this.t('admin.load_failed'));
-    };
-    if (tab === 'plans') {
-      this.subscriptionService
-        .getAllSubscriptions(page, size, status)
-        .subscribe({ next: (res) => show(res.data, this.plans), error });
+    if (this.tab() === 'plans') {
+      this.listLoad.run(
+        this.subscriptionService.getAllSubscriptions(this.page(), this.pageSize(), status),
+        (res) => show(res.data, this.plans),
+      );
     } else {
-      this.invoiceService
-        .getAllInvoices(page, size, status)
-        .subscribe({ next: (res) => show(res.data, this.invoices), error });
+      this.listLoad.run(
+        this.invoiceService.getAllInvoices(this.page(), this.pageSize(), status),
+        (res) => show(res.data, this.invoices),
+      );
     }
   }
 

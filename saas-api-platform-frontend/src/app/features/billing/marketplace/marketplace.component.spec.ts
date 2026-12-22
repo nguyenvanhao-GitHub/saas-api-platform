@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../core/services/auth.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { MarketplaceComponent } from './marketplace.component';
@@ -25,7 +26,7 @@ function subscription(overrides: object = {}) {
 describe('MarketplaceComponent', () => {
   let fixture: ComponentFixture<MarketplaceComponent>;
   let http: HttpTestingController;
-  let confirmed: jest.SpyInstance;
+  const confirmed = jest.fn();
   const toast = { success: jest.fn(), error: jest.fn(), warning: jest.fn() };
   const permissions = new Set<string>();
 
@@ -33,7 +34,7 @@ describe('MarketplaceComponent', () => {
     jest.clearAllMocks();
     permissions.clear();
     permissions.add('billing:manage');
-    confirmed = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmed.mockResolvedValue(true);
     TestBed.configureTestingModule({
       imports: [MarketplaceComponent],
       providers: [
@@ -41,6 +42,7 @@ describe('MarketplaceComponent', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { can: (p: string) => permissions.has(p) } },
         { provide: ToastService, useValue: toast },
+        { provide: ConfirmService, useValue: { ask: confirmed } },
         {
           provide: TranslationService,
           useValue: {
@@ -53,10 +55,7 @@ describe('MarketplaceComponent', () => {
     fixture = TestBed.createComponent(MarketplaceComponent);
   });
 
-  afterEach(() => {
-    http.verify();
-    confirmed.mockRestore();
-  });
+  afterEach(() => http.verify());
 
   /** Answers the two requests every load makes. */
   function load(subscriptions: object[]): void {
@@ -75,9 +74,15 @@ describe('MarketplaceComponent', () => {
     return [...card(name).querySelectorAll('button')].find((b) => b.textContent?.includes(label));
   }
 
+  /** Clicks and lets the answer to the question arrive. */
+  async function click(name: string, label: string): Promise<void> {
+    button(name, label)!.click();
+    await Promise.resolve();
+  }
+
   const price = (name: string) => card(name).querySelector('.text-3xl')?.textContent?.trim();
 
-  it('orders a plan with the coupon whose price it shows', () => {
+  it('orders a plan with the coupon whose price it shows', async () => {
     load([]);
     // No code is given away: until the customer enters one, plans show their full price.
     fixture.componentInstance.applyCoupon();
@@ -90,7 +95,7 @@ describe('MarketplaceComponent', () => {
     fixture.detectChanges();
     expect(price('Growth')).toBe('$24.50');
 
-    button('Growth', 'market.subscribe')!.click();
+    await click('Growth', 'market.subscribe');
     expect(confirmed.mock.calls[0][0]).toContain('Growth $24.50');
     const order = http.expectOne((r) => r.url.endsWith('/subscriptions/p-growth'));
     expect(order.request.body).toEqual({ couponCode: 'WELCOME50' });
@@ -122,17 +127,17 @@ describe('MarketplaceComponent', () => {
     expect(price('Starter')).toBe('$5.00');
   });
 
-  it('warns that a second plan is billed on top of the first', () => {
-    confirmed.mockReturnValue(false);
+  it('warns that a second plan is billed on top of the first', async () => {
+    confirmed.mockResolvedValue(false);
     load([subscription()]);
-    button('Starter', 'market.subscribe')!.click();
+    await click('Starter', 'market.subscribe');
     expect(confirmed.mock.calls[0][0]).toContain('market.confirm_additional Growth');
     // Declined: nothing is ordered (http.verify).
   });
 
-  it('cancels a plan after asking, then shows it as available again', () => {
+  it('cancels a plan after asking, then shows it as available again', async () => {
     load([subscription()]);
-    button('Growth', 'market.cancel_plan')!.click();
+    await click('Growth', 'market.cancel_plan');
     expect(confirmed.mock.calls[0][0]).toContain('market.confirm_cancel Growth');
     http.expectOne((r) => r.url.endsWith('/subscriptions/s-1/cancel')).flush({ data: null });
     load([subscription({ status: 'CANCELLED' })]);
@@ -141,9 +146,9 @@ describe('MarketplaceComponent', () => {
     expect(button('Growth', 'market.subscribe')).toBeDefined();
   });
 
-  it('says why a cancellation failed and lets the user try again', () => {
+  it('says why a cancellation failed and lets the user try again', async () => {
     load([subscription()]);
-    button('Growth', 'market.cancel_plan')!.click();
+    await click('Growth', 'market.cancel_plan');
     http
       .expectOne((r) => r.url.endsWith('/cancel'))
       .flush({ message: 'Try later' }, { status: 503, statusText: 'Unavailable' });

@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { RealtimeSocketService } from '../../core/services/realtime-socket.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { AppHeaderComponent } from './app-header.component';
 import { SidebarComponent } from './sidebar.component';
@@ -56,6 +57,7 @@ import { SidebarComponent } from './sidebar.component';
 export class MainLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly realtime = inject(RealtimeSocketService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly i18n = inject(TranslationService);
@@ -65,7 +67,11 @@ export class MainLayoutComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.isAuthenticated()) {
-      this.notifications.fetchUnreadCount().subscribe();
+      this.countUnread();
+      this.realtime.connect();
+      this.realtime.notification$
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.countUnread());
     }
     this.router.events
       .pipe(
@@ -73,6 +79,11 @@ export class MainLayoutComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.drawerOpen.set(false));
+  }
+
+  /** The bell keeps its last number when this fails; the next event asks again. */
+  private countUnread(): void {
+    this.notifications.fetchUnreadCount().subscribe({ error: () => undefined });
   }
 
   logout(): void {

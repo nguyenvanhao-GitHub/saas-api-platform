@@ -7,13 +7,25 @@ import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
 import { UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
+import { DialogComponent } from '../../core/components/dialog.component';
+import { LoadStateComponent } from '../../core/components/load-state.component';
+import { CardTableDirective } from '../../core/directives/card-table.directive';
+import { ConfirmService } from '../../core/services/confirm.service';
+import { loader } from '../../core/utils/loader';
+import { Action } from '../../core/utils/action';
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 @Component({
   selector: 'app-upstream-apis-page',
   standalone: true,
-  imports: [ReactiveFormsModule, HasPermissionDirective],
+  imports: [
+    CardTableDirective,
+    DialogComponent,
+    HasPermissionDirective,
+    LoadStateComponent,
+    ReactiveFormsModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -30,129 +42,111 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
         <button
           *appHasPermission="'upstream:write'"
           (click)="openCreate()"
-          class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
+          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
         >
           {{ i18n.t('apis.add_btn') }}
         </button>
       </div>
 
-      @if (loading()) {
-        <div class="space-y-3">
-          @for (row of [1, 2, 3]; track row) {
-            <div class="h-16 rounded-2xl bg-slate-800/50 animate-pulse"></div>
-          }
-        </div>
-      } @else if (error()) {
-        <div
-          class="glass-panel p-6 rounded-2xl border border-rose-500/30 text-sm text-rose-300 flex items-center justify-between"
-        >
-          <span>{{ error() }}</span>
-          <button
-            (click)="load()"
-            class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs"
-          >
-            {{ i18n.t('common.retry') }}
-          </button>
-        </div>
-      } @else if (apis().length === 0) {
-        <div class="glass-panel p-10 rounded-2xl border border-slate-800 text-center">
-          <p class="text-slate-300 font-semibold">{{ i18n.t('apis.empty_title') }}</p>
-          <p class="text-sm text-slate-400 mt-1">
-            {{ i18n.t('apis.empty_hint') }}
-          </p>
-        </div>
-      } @else {
-        <div class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
-              <tr>
-                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
-                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_path') }}</th>
-                <th class="text-left px-4 py-3">{{ i18n.t('apis.th_upstream') }}</th>
-                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_timeout') }}</th>
-                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_cache') }}</th>
-                <th class="text-right px-4 py-3">{{ i18n.t('apis.th_limit') }}</th>
-                <th class="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (api of apis(); track api.id) {
-                <tr class="border-b border-slate-800/60 last:border-0">
-                  <td class="px-4 py-3">
-                    <div class="font-semibold text-white">{{ api.name }}</div>
-                    <div class="text-xs font-mono text-slate-400">{{ api.slug }}</div>
-                  </td>
-                  <td class="px-4 py-3">
-                    <button
-                      (click)="copy(gatewayUrl(api))"
-                      class="font-mono text-xs text-brand-300 hover:text-brand-200"
-                      [title]="i18n.t('common.copy_url')"
-                    >
-                      {{ api.gatewayPath }}
-                    </button>
-                  </td>
-                  <td class="px-4 py-3 font-mono text-xs text-slate-300 max-w-[260px] truncate">
-                    {{ api.baseUrl }}
-                  </td>
-                  <td class="px-4 py-3 text-right text-slate-300">{{ api.timeoutMs }} ms</td>
-                  <td class="px-4 py-3 text-right text-slate-300">
-                    {{ api.cacheTtlSeconds ? api.cacheTtlSeconds + ' s' : i18n.t('common.off') }}
-                  </td>
-                  <td class="px-4 py-3 text-right text-slate-300">
-                    {{ i18n.t('common.per_min', { n: api.rateLimitPerMinute }) }}
-                  </td>
-                  <td class="px-4 py-3 text-right whitespace-nowrap">
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
-                      [class]="
-                        api.isActive
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-slate-700 text-slate-300'
-                      "
-                    >
-                      {{ api.isActive ? 'ACTIVE' : 'PAUSED' }}
-                    </span>
-                    <ng-container *appHasPermission="'upstream:write'">
-                      <button
-                        (click)="openEdit(api)"
-                        class="text-xs text-slate-300 hover:text-white mr-2"
-                      >
-                        {{ i18n.t('common.edit') }}
-                      </button>
-                      <button
-                        (click)="toggle(api)"
-                        class="text-xs text-amber-300 hover:text-amber-200 mr-2"
-                      >
-                        {{ api.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
-                      </button>
-                      <button
-                        (click)="remove(api)"
-                        class="text-xs text-rose-400 hover:text-rose-300"
-                      >
-                        {{ i18n.t('btn.delete') }}
-                      </button>
-                    </ng-container>
-                  </td>
+      <app-load-state [of]="apisLoad" (retry)="load()">
+        @if (apis().length === 0) {
+          <div class="glass-panel p-10 rounded-2xl border border-slate-800 text-center">
+            <p class="text-slate-300 font-semibold">{{ i18n.t('apis.empty_title') }}</p>
+            <p class="text-sm text-slate-400 mt-1">
+              {{ i18n.t('apis.empty_hint') }}
+            </p>
+          </div>
+        } @else {
+          <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
+                  <th class="text-left px-4 py-3">{{ i18n.t('apis.th_path') }}</th>
+                  <th class="text-left px-4 py-3">{{ i18n.t('apis.th_upstream') }}</th>
+                  <th class="text-right px-4 py-3">{{ i18n.t('apis.th_timeout') }}</th>
+                  <th class="text-right px-4 py-3">{{ i18n.t('apis.th_cache') }}</th>
+                  <th class="text-right px-4 py-3">{{ i18n.t('apis.th_limit') }}</th>
+                  <th class="px-4 py-3"></th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
+              </thead>
+              <tbody>
+                @for (api of apis(); track api.id) {
+                  <tr class="border-b border-slate-800/60 last:border-0">
+                    <td class="px-4 py-3">
+                      <div class="font-semibold text-white">{{ api.name }}</div>
+                      <div class="text-xs font-mono text-slate-400">{{ api.slug }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button
+                        (click)="copy(gatewayUrl(api))"
+                        class="min-h-8 text-right sm:text-left font-mono text-xs text-brand-300 hover:text-brand-200"
+                        [title]="i18n.t('common.copy_url')"
+                      >
+                        {{ api.gatewayPath }}
+                      </button>
+                    </td>
+                    <td class="px-4 py-3 font-mono text-xs text-slate-300 max-w-[260px] truncate">
+                      {{ api.baseUrl }}
+                    </td>
+                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                      {{ api.timeoutMs }} ms
+                    </td>
+                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                      {{ api.cacheTtlSeconds ? api.cacheTtlSeconds + ' s' : i18n.t('common.off') }}
+                    </td>
+                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                      {{ i18n.t('common.per_min', { n: api.rateLimitPerMinute }) }}
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                      <span
+                        class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
+                        [class]="
+                          api.isActive
+                            ? 'bg-emerald-500/10 text-emerald-400'
+                            : 'bg-slate-700 text-slate-300'
+                        "
+                      >
+                        {{ i18n.t(api.isActive ? 'keys.status_active' : 'keys.status_paused') }}
+                      </span>
+                      <ng-container *appHasPermission="'upstream:write'">
+                        <button
+                          (click)="openEdit(api)"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                        >
+                          {{ i18n.t('common.edit') }}
+                        </button>
+                        <button
+                          (click)="toggle(api)"
+                          [disabled]="changing.busy()"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-300 hover:text-amber-200 hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {{ api.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
+                        </button>
+                        <button
+                          (click)="remove(api)"
+                          [disabled]="changing.busy()"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-400 hover:text-rose-300 hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {{ i18n.t('btn.delete') }}
+                        </button>
+                      </ng-container>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </app-load-state>
 
       @if (formOpen()) {
-        <div
-          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+        <app-dialog
+          [heading]="i18n.t(editingId() ? 'apis.edit_title' : 'apis.create_title')"
+          (closed)="formOpen.set(false)"
+          [busy]="saving.busy()"
         >
-          <form
-            [formGroup]="form"
-            (ngSubmit)="save()"
-            class="glass-panel w-full max-w-lg rounded-2xl border border-slate-700 p-6 space-y-4"
-          >
-            <h2 class="text-lg font-bold text-white">
-              {{ editingId() ? i18n.t('apis.edit_title') : i18n.t('apis.create_title') }}
-            </h2>
-
+          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
             <label class="block text-xs text-slate-300">
               {{ i18n.t('apis.field_name') }}
               <input
@@ -217,14 +211,14 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
               </button>
               <button
                 type="submit"
-                [disabled]="form.invalid || saving()"
+                [disabled]="form.invalid || saving.busy()"
                 class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
               >
-                {{ saving() ? i18n.t('common.saving') : i18n.t('common.save') }}
+                {{ saving.busy() ? i18n.t('common.saving') : i18n.t('common.save') }}
               </button>
             </div>
           </form>
-        </div>
+        </app-dialog>
       }
     </div>
   `,
@@ -234,13 +228,14 @@ export class UpstreamApisPage implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly apis = signal<UpstreamApi[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly error = signal<string | null>(null);
+  protected readonly apisLoad = loader();
   protected readonly formOpen = signal(false);
-  protected readonly saving = signal(false);
+  protected readonly saving = new Action();
+  protected readonly changing = new Action();
   protected readonly editingId = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
@@ -257,18 +252,7 @@ export class UpstreamApisPage implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.gateway.listApis().subscribe({
-      next: (apis) => {
-        this.apis.set(apis);
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(err.error?.detail ?? this.i18n.t('apis.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    this.apisLoad.run(this.gateway.listApis(), (apis) => this.apis.set(apis));
   }
 
   gatewayUrl(api: UpstreamApi): string {
@@ -296,27 +280,23 @@ export class UpstreamApisPage implements OnInit {
 
   save(): void {
     if (this.form.invalid) return;
-    this.saving.set(true);
     const id = this.editingId();
     const request$ = id
       ? this.gateway.updateApi(id, this.form.getRawValue())
       : this.gateway.createApi(this.form.getRawValue());
-    request$.subscribe({
+    this.saving.run(request$, {
       next: () => {
-        this.saving.set(false);
         this.formOpen.set(false);
         this.toast.success(this.i18n.t(id ? 'apis.updated' : 'apis.created'));
         this.load();
       },
-      error: (err: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.toast.error(err.error?.detail ?? this.i18n.t('apis.save_failed'));
-      },
+      error: (err: HttpErrorResponse) =>
+        this.toast.error(err.error?.detail ?? this.i18n.t('apis.save_failed')),
     });
   }
 
   toggle(api: UpstreamApi): void {
-    this.gateway.updateApi(api.id, { isActive: !api.isActive }).subscribe({
+    this.changing.run(this.gateway.updateApi(api.id, { isActive: !api.isActive }), {
       next: (updated) =>
         this.apis.update((list) => list.map((a) => (a.id === api.id ? { ...a, ...updated } : a))),
       error: (err: HttpErrorResponse) =>
@@ -324,12 +304,13 @@ export class UpstreamApisPage implements OnInit {
     });
   }
 
-  remove(api: UpstreamApi): void {
-    if (
-      !confirm(this.i18n.t('apis.confirm_delete', { name: api.name, path: api.gatewayPath ?? '' }))
-    )
-      return;
-    this.gateway.deleteApi(api.id).subscribe({
+  async remove(api: UpstreamApi): Promise<void> {
+    const question = this.i18n.t('apis.confirm_delete', {
+      name: api.name,
+      path: api.gatewayPath ?? '',
+    });
+    if (!(await this.confirm.ask(question, this.i18n.t('btn.delete')))) return;
+    this.changing.run(this.gateway.deleteApi(api.id), {
       next: () => {
         this.apis.update((list) => list.filter((a) => a.id !== api.id));
         this.toast.success(this.i18n.t('apis.deleted'));
@@ -340,7 +321,8 @@ export class UpstreamApisPage implements OnInit {
   }
 
   copy(text: string): void {
-    void navigator.clipboard.writeText(text);
-    this.toast.info(this.i18n.t('common.url_copied'));
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => this.toast.info(this.i18n.t('common.url_copied')));
   }
 }

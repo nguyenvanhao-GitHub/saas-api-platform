@@ -7,16 +7,21 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LoadStateComponent } from '../../core/components/load-state.component';
 import { AppNotification } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
+import { RealtimeSocketService } from '../../core/services/realtime-socket.service';
+import { ToastService } from '../../core/services/toast.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { loader } from '../../core/utils/loader';
 
 /** Bell with the unread count; the list opens below it and closes on an outside click or Escape. */
 @Component({
   selector: 'app-notification-bell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [DatePipe, LoadStateComponent],
   template: `
     <div class="relative">
       <button
@@ -71,11 +76,16 @@ import { TranslationService } from '../../core/services/translation.service';
             }
           </div>
 
-          <div class="max-h-80 overflow-y-auto divide-y divide-slate-800/60">
+          <app-load-state
+            [of]="loading"
+            (retry)="load()"
+            class="max-h-80 overflow-y-auto divide-y divide-slate-800/60"
+          >
             @for (n of notifications.notifications(); track n.id) {
-              <div
+              <button
+                type="button"
                 (click)="markAsRead(n)"
-                class="p-3.5 hover:bg-slate-800/50 transition-all cursor-pointer flex gap-3 items-start"
+                class="w-full text-left p-3.5 hover:bg-slate-800/50 transition-all cursor-pointer flex gap-3 items-start"
                 [class.bg-slate-800]="!n.isRead"
               >
                 <div
@@ -92,11 +102,11 @@ import { TranslationService } from '../../core/services/translation.service';
                     n.createdAt | date: 'HH:mm dd/MM/yyyy'
                   }}</span>
                 </div>
-              </div>
+              </button>
             } @empty {
               <div class="p-8 text-center text-slate-500 text-xs">{{ i18n.t('notif.empty') }}</div>
             }
-          </div>
+          </app-load-state>
         </div>
       }
     </div>
@@ -105,25 +115,41 @@ import { TranslationService } from '../../core/services/translation.service';
 export class NotificationBellComponent {
   readonly notifications = inject(NotificationService);
   readonly i18n = inject(TranslationService);
+  private readonly toast = inject(ToastService);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly open = signal(false);
+  protected readonly loading = loader();
+
+  constructor() {
+    inject(RealtimeSocketService)
+      .notification$.pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (this.open()) this.load();
+      });
+  }
+
+  protected load(): void {
+    this.loading.run(this.notifications.getMyNotifications(), () => undefined);
+  }
 
   toggle(): void {
     this.open.update((v) => !v);
-    if (this.open()) {
-      this.notifications.getMyNotifications().subscribe();
-    }
+    if (this.open()) this.load();
   }
 
   markAsRead(n: AppNotification): void {
     if (!n.isRead) {
-      this.notifications.markAsRead(n.id).subscribe();
+      this.notifications.markAsRead(n.id).subscribe({ error: () => this.failed() });
     }
   }
 
   markAllAsRead(): void {
-    this.notifications.markAllAsRead().subscribe();
+    this.notifications.markAllAsRead().subscribe({ error: () => this.failed() });
+  }
+
+  private failed(): void {
+    this.toast.error(this.i18n.t('common.action_failed'));
   }
 
   @HostListener('document:click', ['$event'])

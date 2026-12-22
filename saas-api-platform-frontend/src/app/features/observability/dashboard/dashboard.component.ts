@@ -10,11 +10,21 @@ import { AnalyticsOverview, DeveloperDashboard } from '../../../core/models';
 import { GatewayApiService } from '../../gateway/gateway-api.service';
 import { UsageSummary } from '../../gateway/gateway.models';
 import { DashboardBillingComponent } from './dashboard-billing.component';
+import { LoadStateComponent } from '../../../core/components/load-state.component';
+import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { loader } from '../../../core/utils/loader';
 
 @Component({
   selector: 'app-developer-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, TrafficChartComponent, DashboardBillingComponent],
+  imports: [
+    CardTableDirective,
+    CommonModule,
+    DashboardBillingComponent,
+    LoadStateComponent,
+    RouterLink,
+    TrafficChartComponent,
+  ],
   template: `
     <div class="space-y-8">
       <!-- Welcome & Header Banner -->
@@ -29,7 +39,7 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
         <div class="flex items-center gap-3">
           <button
             (click)="refreshStats()"
-            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-all flex items-center gap-2"
+            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-all flex items-center justify-center gap-2"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -43,7 +53,7 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
           </button>
           <a
             routerLink="/playground"
-            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center gap-2"
+            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center gap-2"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -78,8 +88,8 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
             <p class="text-xs text-slate-400">
               {{
                 i18n.t('dash.gateway_counts', {
-                  apis: usage()?.upstreamApis ?? 0,
-                  keys: usage()?.activeApiKeys ?? 0,
+                  apis: usage()?.upstreamApis ?? '—',
+                  keys: usage()?.activeApiKeys ?? '—',
                 })
               }}
             </p>
@@ -87,12 +97,12 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
           <div class="flex items-center gap-2">
             <a
               routerLink="/apis"
-              class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+              class="px-3.5 py-2 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
               >{{ i18n.t('dash.manage_apis') }}</a
             >
             <a
               routerLink="/api-keys"
-              class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+              class="px-3.5 py-2 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
               >{{ i18n.t('keys.title') }}</a
             >
           </div>
@@ -100,219 +110,229 @@ import { DashboardBillingComponent } from './dashboard-billing.component';
       </div>
 
       <!-- Realtime Metric Stats Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
-        <!-- Total Requests -->
-        <div class="glass-card p-5 rounded-2xl border border-slate-800">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
-              i18n.t('dashboard.stat_total_requests')
-            }}</span>
-            <div
-              class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center"
-            >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                />
-              </svg>
-            </div>
-          </div>
-          <div class="text-2xl font-bold text-white">
-            {{ usage()?.totalRequests ?? 0 | number }}
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">
-            {{ i18n.t('dash.last_24h_success', { rate: usage()?.successRate ?? 0 }) }}
-          </p>
-        </div>
-
-        <!-- Requests This Minute -->
-        <div class="glass-card p-5 rounded-2xl border border-slate-800">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
-              i18n.t('dashboard.stat_requests_min')
-            }}</span>
-            <div
-              class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center"
-            >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-            </div>
-          </div>
-          <div class="text-2xl font-bold text-emerald-400">
-            {{ usage()?.requestsLastMinute ?? 0 }}
-            <span class="text-xs text-slate-400 font-normal">req</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.last_60s') }}</p>
-        </div>
-
-        <!-- Rate Limit Remaining -->
-        <div class="glass-card p-5 rounded-2xl border border-slate-800">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
-              i18n.t('dash.p95_latency')
-            }}</span>
-            <div
-              class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center"
-            >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                />
-              </svg>
-            </div>
-          </div>
-          <div class="text-2xl font-bold text-white">
-            {{ usage()?.p95LatencyMs ?? 0 }}
-            <span class="text-xs text-slate-400 font-normal">ms</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">
-            {{
-              i18n.t('dash.latency_summary', {
-                avg: usage()?.avgLatencyMs ?? 0,
-                limited: usage()?.rateLimited ?? 0,
-              })
-            }}
-          </p>
-        </div>
-
-        <!-- Total Spent -->
-        <div class="glass-card p-5 rounded-2xl border border-slate-800">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
-              i18n.t('dashboard.stat_spent')
-            }}</span>
-            <div
-              class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center"
-            >
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-            </div>
-          </div>
-          <div class="text-2xl font-bold text-white">
-            {{ dashboard()?.totalSpent || 0 | currency: 'USD' }}
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
-        </div>
-      </div>
-
-      <!-- 7-Day Interactive API Traffic Chart -->
-      <app-traffic-chart [points]="analytics()?.timeSeries ?? []"></app-traffic-chart>
-
-      <!-- Real-Time Status & Top Endpoints Grid -->
-      @if (analytics()) {
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- HTTP Status Breakdown -->
-          <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-white">{{ i18n.t('dash.status_breakdown') }}</h3>
-              <span
-                class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
-              >
-                {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
-              </span>
-            </div>
-            <div class="space-y-3 pt-2">
-              @for (bar of statusBars(); track bar.label) {
-                <div>
-                  <div class="flex justify-between text-xs font-semibold mb-1">
-                    <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
-                    <span class="text-white font-mono">{{ bar.percent }}%</span>
-                  </div>
-                  <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
-                    <div
-                      class="h-full rounded-full"
-                      [class]="bar.fill"
-                      [style.width.%]="bar.percent"
-                    ></div>
-                  </div>
-                </div>
-              }
+      <app-load-state [of]="usageLoad" (retry)="loadUsage()">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+          <!-- Total Requests -->
+          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+                i18n.t('dashboard.stat_total_requests')
+              }}</span>
               <div
-                class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
+                class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center"
               >
-                <span
-                  >{{ i18n.t('dash.avg_latency') }}
-                  <strong class="text-brand-400 font-mono"
-                    >{{ analytics()?.avgLatencyMs }}ms</strong
-                  ></span
-                >
-                <span
-                  >{{ i18n.t('dash.rate_limited') }}
-                  <strong class="text-amber-400 font-mono"
-                    >{{ analytics()?.rateLimitBlocks }} req</strong
-                  ></span
-                >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
+                  />
+                </svg>
               </div>
             </div>
+            <div class="text-2xl font-bold text-white">
+              {{ usage()?.totalRequests ?? 0 | number }}
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">
+              {{ i18n.t('dash.last_24h_success', { rate: usage()?.successRate ?? 0 }) }}
+            </p>
           </div>
-          <!-- Top Consumed Endpoints -->
-          <div class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
-              <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
+
+          <!-- Requests This Minute -->
+          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+                i18n.t('dashboard.stat_requests_min')
+              }}</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+              </div>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead
-                  class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
-                >
-                  <tr>
-                    <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
-                    <th class="pb-2">{{ i18n.t('dash.th_category') }}</th>
-                    <th class="pb-2 text-center">{{ i18n.t('dash.th_calls') }}</th>
-                    <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/40">
-                  @for (ep of analytics()?.topEndpoints; track ep) {
-                    <tr class="hover:bg-slate-900/30 transition-all">
-                      <td class="py-2.5 font-mono text-white font-semibold">
-                        <span
-                          class="px-1.5 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 mr-1.5"
-                          >{{ ep.method }}</span
-                        >
-                        {{ ep.endpoint }}
-                      </td>
-                      <td class="py-2.5 text-slate-300">
-                        <span
-                          class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300"
-                          >{{ ep.category }}</span
-                        >
-                      </td>
-                      <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
-                        {{ ep.callCount | number }}
-                      </td>
-                      <td class="py-2.5 text-right font-mono text-slate-300">
-                        {{ ep.avgLatencyMs }}ms
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+            <div class="text-2xl font-bold text-emerald-400">
+              {{ usage()?.requestsLastMinute ?? 0 }}
+              <span class="text-xs text-slate-400 font-normal">req</span>
             </div>
+            <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.last_60s') }}</p>
+          </div>
+
+          <!-- Rate Limit Remaining -->
+          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+                i18n.t('dash.p95_latency')
+              }}</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-white">
+              {{ usage()?.p95LatencyMs ?? 0 }}
+              <span class="text-xs text-slate-400 font-normal">ms</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">
+              {{
+                i18n.t('dash.latency_summary', {
+                  avg: usage()?.avgLatencyMs ?? 0,
+                  limited: usage()?.rateLimited ?? 0,
+                })
+              }}
+            </p>
+          </div>
+
+          <!-- Total Spent -->
+          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+                i18n.t('dashboard.stat_spent')
+              }}</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-white">
+              {{ dashboard() ? (dashboard()?.totalSpent | currency: 'USD') : '—' }}
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
           </div>
         </div>
-      }
+      </app-load-state>
+      <!-- 7-Day Interactive API Traffic Chart -->
+      <app-load-state [of]="trafficLoad" (retry)="loadTraffic()">
+        <div class="space-y-8">
+          <app-traffic-chart [points]="analytics()?.timeSeries ?? []"></app-traffic-chart>
 
-      <app-dashboard-billing [dashboard]="dashboard()"></app-dashboard-billing>
+          <!-- Real-Time Status & Top Endpoints Grid -->
+          @if (analytics()) {
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <!-- HTTP Status Breakdown -->
+              <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-base text-white">
+                    {{ i18n.t('dash.status_breakdown') }}
+                  </h3>
+                  <span
+                    class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
+                  >
+                    {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
+                  </span>
+                </div>
+                <div class="space-y-3 pt-2">
+                  @for (bar of statusBars(); track bar.label) {
+                    <div>
+                      <div class="flex justify-between text-xs font-semibold mb-1">
+                        <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
+                        <span class="text-white font-mono">{{ bar.percent }}%</span>
+                      </div>
+                      <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                        <div
+                          class="h-full rounded-full"
+                          [class]="bar.fill"
+                          [style.width.%]="bar.percent"
+                        ></div>
+                      </div>
+                    </div>
+                  }
+                  <div
+                    class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
+                  >
+                    <span
+                      >{{ i18n.t('dash.avg_latency') }}
+                      <strong class="text-brand-400 font-mono"
+                        >{{ analytics()?.avgLatencyMs }}ms</strong
+                      ></span
+                    >
+                    <span
+                      >{{ i18n.t('dash.rate_limited') }}
+                      <strong class="text-amber-400 font-mono"
+                        >{{ analytics()?.rateLimitBlocks }} req</strong
+                      ></span
+                    >
+                  </div>
+                </div>
+              </div>
+              <!-- Top Consumed Endpoints -->
+              <div
+                class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4"
+              >
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
+                  <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
+                </div>
+                <div appCardTable class="overflow-x-auto">
+                  <table class="w-full text-left text-xs">
+                    <thead
+                      class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
+                    >
+                      <tr>
+                        <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
+                        <th class="pb-2">{{ i18n.t('dash.th_category') }}</th>
+                        <th class="pb-2 text-center">{{ i18n.t('dash.th_calls') }}</th>
+                        <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/40">
+                      @for (ep of analytics()?.topEndpoints; track ep) {
+                        <tr class="hover:bg-slate-900/30 transition-all">
+                          <td class="py-2.5 font-mono text-white font-semibold">
+                            <span
+                              class="px-1.5 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 mr-1.5"
+                              >{{ ep.method }}</span
+                            >
+                            {{ ep.endpoint }}
+                          </td>
+                          <td class="py-2.5 text-slate-300">
+                            <span
+                              class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300"
+                              >{{ ep.category }}</span
+                            >
+                          </td>
+                          <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
+                            {{ ep.callCount | number }}
+                          </td>
+                          <td class="py-2.5 text-right font-mono text-slate-300">
+                            {{ ep.avgLatencyMs }}ms
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </app-load-state>
+      <app-load-state [of]="billingLoad" (retry)="loadBilling()">
+        <app-dashboard-billing [dashboard]="dashboard()"></app-dashboard-billing>
+      </app-load-state>
     </div>
   `,
 })
@@ -326,6 +346,9 @@ export class DeveloperDashboardComponent implements OnInit {
   public usage = signal<UsageSummary | null>(null);
   public dashboard = signal<DeveloperDashboard | null>(null);
   public analytics = signal<AnalyticsOverview | null>(null);
+  protected readonly usageLoad = loader();
+  protected readonly billingLoad = loader();
+  protected readonly trafficLoad = loader();
 
   public gatewayBase = computed(
     () => `${this.gateway.gatewayOrigin}/gw/${this.authService.organization()?.slug ?? ''}`,
@@ -365,16 +388,24 @@ export class DeveloperDashboardComponent implements OnInit {
   }
 
   refreshStats(): void {
-    this.gateway
-      .usageSummary()
-      .subscribe({ next: (data) => this.usage.set(data), error: () => undefined });
-    this.reportService.getDeveloperDashboard().subscribe({
-      next: (res) => this.dashboard.set(res.data),
-      error: () => undefined,
-    });
-    this.analyticsService.getOverview().subscribe({
-      next: (res) => this.analytics.set(res.data),
-      error: () => undefined,
-    });
+    this.loadUsage();
+    this.loadTraffic();
+    this.loadBilling();
+  }
+
+  loadUsage(): void {
+    this.usageLoad.run(this.gateway.usageSummary(), (data) => this.usage.set(data));
+  }
+
+  loadTraffic(): void {
+    this.trafficLoad.run(this.analyticsService.getOverview(), (res) =>
+      this.analytics.set(res.data),
+    );
+  }
+
+  loadBilling(): void {
+    this.billingLoad.run(this.reportService.getDeveloperDashboard(), (res) =>
+      this.dashboard.set(res.data),
+    );
   }
 }

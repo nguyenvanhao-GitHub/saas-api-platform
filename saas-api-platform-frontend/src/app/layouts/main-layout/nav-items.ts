@@ -77,7 +77,12 @@ export const NAV_SECTIONS: NavSection[] = [
         hover: 'group-hover:text-cyan-400',
         route: '/playground',
       },
-      { label: 'nav.profile', icon: 'key', hover: 'group-hover:text-brand-400', route: '/profile' },
+      {
+        label: 'nav.profile',
+        icon: 'user',
+        hover: 'group-hover:text-brand-400',
+        route: '/profile',
+      },
       {
         label: 'nav.webhooks',
         icon: 'bolt',

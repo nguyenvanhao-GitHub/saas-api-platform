@@ -27,6 +27,7 @@ import { TranslationService } from '../services/translation.service';
           [disabled]="currentPage === 0"
           class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
           [title]="i18n.t('page.prev')"
+          [attr.aria-label]="i18n.t('page.prev')"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
@@ -45,6 +46,7 @@ import { TranslationService } from '../services/translation.service';
           } @else {
             <button
               (click)="onPageChange(p)"
+              [attr.aria-current]="currentPage === p ? 'page' : null"
               [class]="
                 currentPage === p
                   ? 'bg-brand-600 text-white font-bold shadow-lg shadow-brand-500/20 border-brand-500'
@@ -63,6 +65,7 @@ import { TranslationService } from '../services/translation.service';
           [disabled]="currentPage >= totalPages - 1"
           class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
           [title]="i18n.t('page.next')"
+          [attr.aria-label]="i18n.t('page.next')"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
@@ -77,6 +80,7 @@ import { TranslationService } from '../services/translation.service';
         <!-- Page Size Selector -->
         <select
           (change)="onPageSizeChange($event)"
+          [attr.aria-label]="i18n.t('page.size')"
           class="ml-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 outline-none focus:border-brand-500"
         >
           <!-- Selected on the option: a value set on the select runs before its options exist. -->
