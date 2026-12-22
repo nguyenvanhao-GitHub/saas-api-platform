@@ -71,12 +71,31 @@ export class UpstreamApisService {
   async update(user: AuthUser, id: string, dto: UpdateUpstreamApiDto) {
     const existing = await this.get(user, id);
     if (dto.baseUrl) await this.assertReachableSafely(dto.baseUrl);
-    const updated = await this.prisma.upstreamApi.update({ where: { id: existing.id }, data: dto });
-    await this.audit.record(user, {
-      action: 'UPSTREAM_UPDATED',
-      resourceType: 'UPSTREAM_API',
-      resourceId: id,
+    const { updated, keys } = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.upstreamApi.update({ where: { id: existing.id }, data: dto });
+      const renamed = updated.slug !== existing.slug;
+      // Keys name the APIs they may call by slug, so a rename has to follow in them.
+      const keys = renamed
+        ? await tx.$queryRaw<Array<{ key_hash: string }>>`
+            UPDATE api_keys
+            SET allowed_apis = array_replace(allowed_apis, ${existing.slug}, ${updated.slug}),
+                updated_at = now()
+            WHERE organization_id = ${user.orgId}::uuid AND ${existing.slug} = ANY(allowed_apis)
+            RETURNING key_hash`
+        : [];
+      await this.audit.record(
+        user,
+        {
+          action: 'UPSTREAM_UPDATED',
+          resourceType: 'UPSTREAM_API',
+          resourceId: id,
+          description: renamed ? `${existing.slug} -> ${updated.slug}` : updated.slug,
+        },
+        tx,
+      );
+      return { updated, keys };
     });
+    for (const key of keys) await this.cache.evictApiKey(key.key_hash);
     await this.evict(user, existing.slug);
     if (updated.slug !== existing.slug) await this.evict(user, updated.slug);
     return updated;

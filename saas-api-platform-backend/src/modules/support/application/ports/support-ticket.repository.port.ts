@@ -22,6 +22,8 @@ export interface ListSupportTicketsFilter {
   userId?: string;
   status?: TicketStatus;
   priority?: TicketPriority;
+  /** Staff only. Internal notes must never reach the customer who opened the ticket. */
+  includeInternalNotes: boolean;
   page: number;
   size: number;
 }
@@ -42,12 +44,16 @@ export interface SupportTicketRepositoryPort {
       slaBreached: boolean;
     },
   ): Promise<SupportTicketEntity>;
-  addComment(data: {
-    ticketId: string;
-    authorEmail: string;
-    authorRole: string;
-    body: string;
-    isInternal: boolean;
-  }): Promise<SupportTicketCommentEntity>;
+  /** `notify` is told about the reply together with it, or not at all. */
+  addComment(
+    data: {
+      ticketId: string;
+      authorEmail: string;
+      authorRole: string;
+      body: string;
+      isInternal: boolean;
+    },
+    notify?: { userId: string; code: string; title: string },
+  ): Promise<SupportTicketCommentEntity>;
   getSummaryByStatus(userId?: string): Promise<Record<string, number>>;
 }

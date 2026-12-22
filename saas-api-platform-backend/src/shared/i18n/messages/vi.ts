@@ -8,6 +8,9 @@ export const vi = {
   'error.duplicate': 'Dữ liệu đã tồn tại',
   'error.not_found': 'Không tìm thấy dữ liệu',
   'error.internal': 'Đã có lỗi xảy ra, vui lòng thử lại',
+  'error.value_too_long': 'Giá trị quá dài',
+  'error.body_too_large': 'Nội dung gửi lên quá lớn (tối đa 1 MB)',
+  'error.unreadable_body': 'Không đọc được nội dung gửi lên',
 
   // Sign-in, sessions and permissions
   'auth.registered': 'Đăng ký tài khoản thành công',
@@ -15,6 +18,10 @@ export const vi = {
   'auth.switched_org': 'Đã chuyển tổ chức',
   'auth.logged_out': 'Đăng xuất thành công',
   'auth.email_taken': 'Email đã được đăng ký trước đó',
+  'auth.verify_first': 'Xác minh email trong hồ sơ trước khi thực hiện thao tác này.',
+  'auth.mfa_required': 'Nhập mã 6 chữ số từ ứng dụng xác thực.',
+  'auth.mfa_invalid': 'Mã không đúng, đã hết hạn hoặc đã được dùng.',
+  'auth.mfa_unavailable': 'Tài khoản quản trị chưa được cấp khóa xác thực.',
   'auth.invalid_credentials': 'Email hoặc mật khẩu không chính xác',
   'auth.account_locked': 'Tài khoản đang bị khóa',
   'auth.not_member': 'Bạn không thuộc tổ chức này',
@@ -32,6 +39,9 @@ export const vi = {
   'user.password_changed': 'Đổi mật khẩu thành công',
   'user.wrong_password': 'Mật khẩu hiện tại không đúng',
   'user.not_found': 'Không tìm thấy người dùng',
+  'user.locked': 'Đã khóa tài khoản {email}',
+  'user.unlocked': 'Đã mở khóa tài khoản {email}',
+  'user.cannot_lock_admin': 'Không thể khóa tài khoản quản trị viên',
   'org.created': 'Đã tạo tổ chức',
   'org.invited': 'Đã gửi lời mời thành viên',
   'org.role_updated': 'Cập nhật quyền thành công',
@@ -49,6 +59,7 @@ export const vi = {
   'gateway.key_created': 'Đã tạo API key, hãy lưu lại ngay',
   'gateway.key_revoked': 'Đã thu hồi API key',
   'gateway.key_not_found': 'API key không tồn tại',
+  'gateway.key_expiry_past': 'Ngày hết hạn phải ở tương lai',
   'gateway.firewall_created': 'Đã thêm quy tắc tường lửa',
   'gateway.firewall_platform_created': 'Đã thêm quy tắc toàn hệ thống',
   'gateway.firewall_deleted': 'Đã xóa quy tắc tường lửa',
@@ -71,6 +82,7 @@ export const vi = {
   'proxy.timeout': 'Upstream không phản hồi kịp thời gian chờ',
   'proxy.unsafe_upstream': 'Upstream trỏ tới địa chỉ không được phép',
   'proxy.unreachable': 'Không kết nối được tới upstream',
+  'proxy.mask_required': 'Không thể che dữ liệu trong phản hồi này',
   'proxy.response_too_large': 'Phản hồi upstream quá lớn để xử lý',
 
   // Outbound URL checks (webhooks, upstreams)
@@ -92,11 +104,16 @@ export const vi = {
   'billing.coupon_invalid': 'Mã giảm giá không hợp lệ',
   'billing.coupon_expired': 'Mã giảm giá đã hết hạn',
   'billing.coupon_used_up': 'Mã giảm giá đã hết lượt sử dụng',
+  'billing.coupon_percent_max': 'Mã giảm theo phần trăm không được quá 100%',
+  'billing.coupon_expiry_past': 'Ngày hết hạn của mã phải ở tương lai',
+  'billing.coupon_new_plan_only':
+    'Mã giảm giá chỉ dùng được khi đăng ký gói mới. Gói này đang giữ nguyên giá đã đăng ký.',
   'billing.invoice_issued': 'Đã phát hành hóa đơn',
-  'billing.nothing_to_invoice': 'Chưa có phí phát sinh để lập hóa đơn',
+  'billing.nothing_to_invoice': 'Tháng trước không có phí phát sinh để lập hóa đơn',
   'billing.invoice_not_found': 'Không tìm thấy hóa đơn',
   'billing.invoice_number_not_found': 'Không tìm thấy hóa đơn {invoiceNumber}',
   'billing.invoice_already_paid': 'Hóa đơn đã được thanh toán',
+  'billing.pending_usage': 'Còn lượt gọi chưa đối soát',
   'billing.sandbox_off': 'Chế độ sandbox đang tắt',
   'billing.sandbox_paid': 'Đã ghi nhận thanh toán (sandbox)',
   'billing.memo_missing': 'Không tìm thấy mã hóa đơn trong nội dung chuyển khoản',
@@ -145,6 +162,12 @@ export const vi = {
   'notification.alert_test.title': 'Cảnh báo thử nghiệm ({threshold}%)',
   'notification.alert_test.content':
     'Thông báo thử cho quy tắc cảnh báo {threshold}%. Cảnh báo được gửi trong ứng dụng.',
+  'notification.ticket_reply.title': 'Yêu cầu {code} có phản hồi mới',
+  'notification.ticket_reply.content': 'Bộ phận hỗ trợ đã trả lời yêu cầu "{title}".',
+
+  // Around the notification in its email copy
+  'mail.open_console': 'Mở bảng điều khiển',
+  'mail.notification_reason': 'Bạn nhận thư này vì tài khoản của bạn có thông báo mới.',
 } as const;
 
 export type MessageKey = keyof typeof vi;

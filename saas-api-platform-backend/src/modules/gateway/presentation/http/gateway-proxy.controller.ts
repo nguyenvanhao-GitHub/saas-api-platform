@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { pipeline } from 'stream/promises';
 import { Public } from '../../../../shared/auth/decorators';
-import { ProxyService, ProxyTrace } from '../../application/proxy.service';
+import { ClientUpload, ProxyService, ProxyTrace } from '../../application/proxy.service';
 import { UsageRecorder } from '../../application/usage-recorder.service';
 
 /**
@@ -51,9 +51,20 @@ export class GatewayProxyController {
 
     // Use the raw, still-encoded URL: Express has already decoded req.params,
     // and decoding twice would turn %252e%252e into "..".
-    const [pathname, search = ''] = req.originalUrl.split('?', 2);
+    // Only the first "?" starts the query string; later ones belong to its values.
+    const queryAt = req.originalUrl.indexOf('?');
+    const pathname = queryAt < 0 ? req.originalUrl : req.originalUrl.slice(0, queryAt);
+    const search = queryAt < 0 ? '' : req.originalUrl.slice(queryAt + 1);
     const prefix = `/gw/${encodeURIComponent(orgSlug)}/${encodeURIComponent(apiSlug)}`;
     const rawPath = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '/';
+
+    // Kept here: undici detaches the socket from a request whose forwarding failed.
+    const socket = req.socket;
+    const upload = (): ClientUpload => {
+      if (req.complete) return 'complete';
+      if (socket.destroyed) return 'aborted';
+      return req.readableLength === 0 ? 'waiting' : 'sending';
+    };
 
     const result = await this.proxy.handle(
       {
@@ -64,6 +75,7 @@ export class GatewayProxyController {
         method: req.method,
         headers: req.headers,
         body: req,
+        upload,
         clientIp,
         requestId,
         protocol: req.protocol,
@@ -71,6 +83,33 @@ export class GatewayProxyController {
       trace,
     );
 
+    let pending: boolean;
+    try {
+      pending = await this.recorder.prepare(
+        requestId,
+        trace,
+        result.status,
+        result.cache === 'HIT',
+      );
+    } catch (error) {
+      if (!Buffer.isBuffer(result.body)) result.body.destroy();
+      throw error;
+    }
+    if (pending) {
+      const complete = () => {
+        if (pending) {
+          pending = false;
+          this.recorder.complete(requestId, res.writableFinished);
+        }
+      };
+      if (res.destroyed) {
+        complete();
+        if (!Buffer.isBuffer(result.body)) result.body.destroy();
+        return;
+      }
+      res.once('finish', complete);
+      res.once('close', complete);
+    }
     res.status(result.status);
     res.set(result.headers);
     res.setHeader('X-Cache', result.cache);

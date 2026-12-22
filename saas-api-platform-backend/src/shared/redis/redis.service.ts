@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ServiceUnavailableException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import Redis from 'ioredis';
@@ -11,7 +11,7 @@ interface MemoryEntry {
 }
 
 @Injectable()
-export class RedisService implements OnModuleInit, OnModuleDestroy {
+export class RedisService implements OnModuleInit {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private ready = false;
@@ -30,16 +30,22 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     this.client = new Redis({
       host,
       port,
+      password: this.config.get<string>('REDIS_PASSWORD') || undefined,
       maxRetriesPerRequest: 1,
-      retryStrategy: (times) => (times > 3 ? null : times * 200),
+      retryStrategy: (times) => Math.min(times * 200, 5000),
       lazyConnect: true,
     });
 
     this.client.on('ready', () => {
+      this.memory.clear();
       this.ready = true;
       this.logger.log(`Connected to Redis at ${host}:${port}`);
     });
 
+    this.client.on('close', () => {
+      this.ready = false;
+      this.logger.warn('Redis connection closed, readiness check unavailable');
+    });
     this.client.on('error', () => {
       this.ready = false;
     });
@@ -57,13 +63,28 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       });
   }
 
-  async onModuleDestroy() {
+  /** Called by SharedModule at the end of a shutdown. */
+  async close(): Promise<void> {
     if (this.client) {
       await this.client.quit().catch(() => undefined);
     }
   }
 
+  private assertFallback(key: string) {
+    if (
+      this.config.get('NODE_ENV') === 'production' &&
+      /^(rt:|rtfam:|rtused:|jwt:|lock:)/.test(key)
+    ) {
+      throw new ServiceUnavailableException();
+    }
+  }
+
+  private reserve(key: string) {
+    if (this.memory.size >= 10000 && !this.memory.has(key))
+      this.memory.delete(this.memory.keys().next().value!);
+  }
   private getMemoryRaw(key: string): string | null {
+    this.assertFallback(key);
     const entry = this.memory.get(key);
     if (!entry) return null;
     if (entry.expiresAt && Date.now() > entry.expiresAt) {
@@ -94,6 +115,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       }
       return;
     }
+    this.assertFallback(key);
+    this.reserve(key);
     this.memory.set(key, {
       value,
       expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined,
@@ -106,6 +129,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       return (await this.client.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
     }
     if (this.getMemoryRaw(key) !== null) return false;
+    this.reserve(key);
     this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
     return true;
   }
@@ -125,6 +149,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     const current = Number(this.getMemoryRaw(key) ?? '0');
     const next = current + 1;
+    this.reserve(key);
     const existing = this.memory.get(key);
     const expiresAt =
       existing?.expiresAt ?? (ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined);
@@ -167,7 +192,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       await this.client.del(...keys);
       return;
     }
-    for (const key of keys) this.memory.delete(key);
+    for (const key of keys) {
+      this.assertFallback(key);
+      this.memory.delete(key);
+    }
   }
 
   /** Keys are a hash of the token, so no usable credential ever sits in Redis. */

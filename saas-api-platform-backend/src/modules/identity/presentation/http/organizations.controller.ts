@@ -14,6 +14,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, RequirePermission } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
+import { OrganizationSummaryResponse } from './dto/auth.responses';
+import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { OrganizationsService } from '../../application/organizations.service';
 import {
   CreateOrganizationDto,
@@ -30,6 +32,7 @@ export class OrganizationsController {
 
   @Get()
   @ApiOperation({ summary: 'Organizations the current user belongs to' })
+  @ApiOkEnvelope(OrganizationSummaryResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.organizations.listMine(user));
   }

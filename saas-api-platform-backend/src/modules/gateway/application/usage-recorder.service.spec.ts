@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { BackgroundTasks } from '../../../shared/background/background-tasks.service';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
@@ -9,6 +10,10 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function setup(options: { traceFails?: boolean; lastUsedMarker?: string | null } = {}) {
   const prisma = {
+    usageEvent: {
+      create: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     requestTrace: {
       create: jest.fn(() =>
         options.traceFails ? Promise.reject(new Error('db down')) : Promise.resolve({}),
@@ -28,6 +33,7 @@ function setup(options: { traceFails?: boolean; lastUsedMarker?: string | null }
     redis as unknown as RedisService,
     telemetry as unknown as TelemetryMongoService,
     realtime as unknown as RealtimeGateway,
+    new BackgroundTasks(),
   );
   return { recorder, prisma, redis, telemetry, realtime };
 }
@@ -59,7 +65,7 @@ function storedLatencies(prisma: ReturnType<typeof setup>['prisma']) {
 }
 
 describe('UsageRecorder', () => {
-  beforeAll(() => jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined));
+  beforeAll(() => jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined));
 
   it('splits a served request into auth, limits and upstream time', () => {
     const { recorder, prisma } = setup();
@@ -74,6 +80,14 @@ describe('UsageRecorder', () => {
       endpoint: '/fx/rates',
       status: 200,
     });
+  });
+
+  it('shortens a path that does not fit the column instead of losing the trace', () => {
+    const { recorder, prisma } = setup();
+    recorder.record(completed({ path: `/${'a'.repeat(400)}` }));
+    const { endpoint } = storedLatencies(prisma);
+    expect(endpoint).toHaveLength(255);
+    expect(endpoint).toMatch(/^\/fx\/a+…$/);
   });
 
   it('puts all the time of a request rejected at the key check on the first stage', () => {
@@ -118,6 +132,19 @@ describe('UsageRecorder', () => {
     });
   });
 
+  it('survives Redis dropping the connection while a request is recorded', async () => {
+    const unheard = jest.fn();
+    process.once('unhandledRejection', unheard);
+    const { recorder, redis } = setup();
+    redis.get.mockRejectedValue(new Error('Connection is closed.'));
+    recorder.record(completed({ apiKeyId: 'key-1' }));
+    await flush();
+    await flush();
+    process.removeListener('unhandledRejection', unheard);
+    expect(unheard).not.toHaveBeenCalled();
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('lastUsedAt'));
+  });
+
   it('updates last_used_at at most once a minute per key', async () => {
     const fresh = setup();
     fresh.recorder.record(completed({ apiKeyId: 'key-1' }));
@@ -136,4 +163,27 @@ describe('UsageRecorder', () => {
     expect(() => recorder.record(completed({}))).not.toThrow();
     await flush();
   });
+});
+
+describe('usage ledger', () => {
+  it.each([200, 201, 204, 299, 300, 401, 429, 502, 504])(
+    'reserves only successful usage for %s',
+    async (status) => {
+      const { recorder, prisma } = setup();
+      const billable = status >= 200 && status < 300;
+      expect(await recorder.prepare('request', completed({}).trace, status, true)).toBe(billable);
+      expect(prisma.usageEvent.create).toHaveBeenCalledTimes(billable ? 1 : 0);
+    },
+  );
+  it.each([true, false])(
+    'finalizes a pending event exactly once on finish or abort (%s)',
+    (finished) => {
+      const { recorder, prisma } = setup();
+      recorder.complete('request', finished);
+      expect(prisma.usageEvent.updateMany).toHaveBeenCalledWith({
+        where: { requestId: 'request', state: 'PENDING' },
+        data: { state: finished ? 'DELIVERED' : 'ABORTED' },
+      });
+    },
+  );
 });

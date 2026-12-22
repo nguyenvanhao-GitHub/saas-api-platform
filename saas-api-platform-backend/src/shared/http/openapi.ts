@@ -22,6 +22,33 @@ export class ApiEnvelopeDto {
   timestamp!: string;
 }
 
+/** Position of a page in a list; `content` is typed by ApiOkEnvelope. */
+export class PageDto {
+  @ApiProperty({ example: 1, description: 'Starts at 1, unlike the `page` parameter' })
+  pageNumber!: number;
+
+  @ApiProperty({ example: 10 })
+  pageSize!: number;
+
+  @ApiProperty({ example: 42 })
+  totalElements!: number;
+
+  @ApiProperty({ example: 5 })
+  totalPages!: number;
+
+  @ApiProperty()
+  isFirst!: boolean;
+
+  @ApiProperty()
+  isLast!: boolean;
+
+  @ApiProperty()
+  hasNext!: boolean;
+
+  @ApiProperty()
+  hasPrevious!: boolean;
+}
+
 /**
  * Documents a success response as the envelope with `data` of the given
  * model, so generated clients (portal and console) get the real response
@@ -29,13 +56,19 @@ export class ApiEnvelopeDto {
  */
 export function ApiOkEnvelope<T extends Type<unknown>>(
   model: T,
-  options: { isArray?: boolean; status?: 200 | 201 } = {},
+  options: { isArray?: boolean; isPage?: boolean; status?: 200 | 201 } = {},
 ) {
-  const data = options.isArray
-    ? { type: 'array', items: { $ref: getSchemaPath(model) } }
-    : { $ref: getSchemaPath(model) };
+  const item = { $ref: getSchemaPath(model) };
+  const list = { type: 'array', items: item };
+  const page = {
+    allOf: [
+      { $ref: getSchemaPath(PageDto) },
+      { type: 'object', required: ['content'], properties: { content: list } },
+    ],
+  };
+  const data = options.isPage ? page : options.isArray ? list : item;
   return applyDecorators(
-    ApiExtraModels(ApiEnvelopeDto, model),
+    ApiExtraModels(ApiEnvelopeDto, ...(options.isPage ? [PageDto] : []), model),
     ApiResponse({
       status: options.status ?? 200,
       description: options.status === 201 ? 'Created' : 'OK',

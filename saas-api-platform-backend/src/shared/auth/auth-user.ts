@@ -7,6 +7,7 @@ import { MemberRole, UserRole } from '@prisma/client';
  */
 export interface AuthUser {
   userId: string;
+  verificationRequired?: boolean;
   email: string;
   /** Platform-level role. ADMIN operates the platform itself. */
   role: UserRole;

@@ -1,10 +1,12 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { assertTestDatabase } from './database-safety';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
+import { closedBillingPeriod } from '../src/modules/billing/domain/pricing.rules';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 
 export async function createTestApp(): Promise<{
@@ -20,12 +22,23 @@ export async function createTestApp(): Promise<{
 
 /** Empties every table (except the migration history) between suites. */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
+  const [db] = await prisma.$queryRaw<{ name: string }[]>`SELECT current_database()::text AS name`;
+  if (!db) throw new Error('Cannot identify test database');
+  assertTestDatabase(new URL(process.env.DATABASE_URL!), db.name);
   const tables = await prisma.$queryRaw<Array<{ tablename: string }>>`
     SELECT tablename::text AS tablename FROM pg_tables
     WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   if (tables.length === 0) return;
   const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+}
+
+/** Invoices cover the last closed month, so a plan bought "now" has nothing to bill yet. */
+export async function subscribedLastMonth(prisma: PrismaService, organizationId?: string) {
+  await prisma.subscription.updateMany({
+    where: { organizationId },
+    data: { createdAt: closedBillingPeriod().start },
+  });
 }
 
 export async function registerAndLogin(

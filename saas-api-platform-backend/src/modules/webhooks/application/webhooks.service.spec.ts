@@ -1,5 +1,6 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -34,8 +35,9 @@ function setup(
         Promise.resolve({ ...stored, ...data }),
       ),
     },
+    webhookOutbox: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
-  const dispatcher = { enqueue: jest.fn().mockResolvedValue(undefined), deliver: jest.fn() };
+  const dispatcher = { deliver: jest.fn() };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const config = { get: (key: string) => ({ NODE_ENV: 'production' })[key] };
   const service = new WebhooksService(
@@ -48,18 +50,23 @@ function setup(
 }
 
 describe('WebhooksService', () => {
-  beforeAll(() => jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined));
-
   describe('publish', () => {
-    it('queues the event only for endpoints subscribed to it or to *', async () => {
-      const { service, dispatcher } = setup([
+    it('stores the event only for endpoints subscribed to it or to *', async () => {
+      const { service, prisma, dispatcher } = setup([
         { id: 'a', events: 'invoice.paid' },
         { id: 'b', events: 'subscription.created' },
         { id: 'c', events: '*' },
       ]);
-      const queued = await service.publish('u-1', 'invoice.paid', { invoiceId: 'inv-1' });
-      expect(queued).toBe(2);
-      expect(dispatcher.enqueue.mock.calls.map(([job]) => job.endpointId)).toEqual(['a', 'c']);
+      const payload = { invoiceId: 'inv-1' };
+      await expect(service.publish('org-1', 'invoice.paid', payload)).resolves.toBe(2);
+      expect(prisma.webhookOutbox.createMany).toHaveBeenCalledWith({
+        data: [
+          { endpointId: 'a', eventType: 'invoice.paid', payload },
+          { endpointId: 'c', eventType: 'invoice.paid', payload },
+        ],
+      });
+      // Sending is the outbox worker's job, never the caller's.
+      expect(dispatcher.deliver).not.toHaveBeenCalled();
     });
 
     it('only looks at active endpoints of that organization', async () => {
@@ -72,10 +79,16 @@ describe('WebhooksService', () => {
       );
     });
 
-    it('never fails the business operation when the queue is down', async () => {
-      const { service, dispatcher } = setup([{ id: 'a', events: '*' }]);
-      dispatcher.enqueue.mockRejectedValueOnce(new Error('redis down'));
-      await expect(service.publish('u-1', 'invoice.paid', {})).resolves.toBe(1);
+    it('writes through the transaction of the business change when given one', async () => {
+      const { service, prisma } = setup();
+      const tx = {
+        webhookEndpoint: { findMany: jest.fn().mockResolvedValue([{ id: 'a', events: '*' }]) },
+        webhookOutbox: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      };
+      await service.publish('org-1', 'invoice.paid', {}, tx as unknown as Prisma.TransactionClient);
+      expect(tx.webhookOutbox.createMany).toHaveBeenCalledTimes(1);
+      expect(prisma.webhookEndpoint.findMany).not.toHaveBeenCalled();
+      expect(prisma.webhookOutbox.createMany).not.toHaveBeenCalled();
     });
   });
 

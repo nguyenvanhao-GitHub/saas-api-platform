@@ -163,6 +163,25 @@ describe('support ticket use cases', () => {
     expect(reopened.resolvedAt).toBeNull();
   });
 
+  it('tells the customer about a reply, never about an internal note or their own comment', async () => {
+    const { create, comment, repo } = setup();
+    const ticket = await create.execute({ userId: 'u-1', title: 'Lỗi 502', description: 'd' });
+    const addComment = jest.spyOn(repo, 'addComment');
+    const staff = { userId: 's-1', email: 'agent@test', role: 'ADMIN', canModerate: true };
+    const customer = { userId: 'u-1', email: 'dev@test', role: 'USER', canModerate: false };
+    const add = (author: typeof staff, isInternal?: boolean) =>
+      comment.execute({ ticketId: ticket.id, author, body: 'text', isInternal });
+
+    await add(staff);
+    await add(staff, true);
+    await add(customer);
+    expect(addComment.mock.calls.map(([, notify]) => notify)).toEqual([
+      { userId: 'u-1', code: ticket.code, title: 'Lỗi 502' },
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('rejects a transition the workflow does not allow', async () => {
     const { create, transition } = setup();
     const ticket = await create.execute({ userId: 'u-1', title: 't', description: 'd' });
@@ -216,6 +235,43 @@ describe('support ticket use cases', () => {
       });
       expect(result.isInternal).toBe(true);
     });
+  });
+
+  it('counts the first public answer of staff as the response, but not an internal note', async () => {
+    const { create, comment, list, repo } = setup();
+    const ticket = await create.execute({ userId: 'u-1', title: 'a', description: 'b' });
+    const staff = { userId: 's-1', email: 'staff@test', role: 'ADMIN', canModerate: true };
+    const say = (author: typeof staff, isInternal = false) =>
+      comment.execute({ ticketId: ticket.id, author, body: 'hi', isInternal });
+
+    await say(staff, true);
+    await say({ ...staff, userId: 'u-1', canModerate: false });
+    expect(repo.tickets.get(ticket.id)!.firstRespondedAt).toBeNull();
+
+    await say(staff);
+    const first = repo.tickets.get(ticket.id)!.firstRespondedAt;
+    expect(first).toBeInstanceOf(Date);
+    expect(repo.tickets.get(ticket.id)!.status).toBe('OPEN');
+    jest.setSystemTime(new Date(Date.now() + 5 * 60 * MINUTE)); // past the 4 h response time
+    await say(staff);
+    expect(repo.tickets.get(ticket.id)!.firstRespondedAt).toEqual(first);
+    expect((await list.execute({})).items[0].slaBreached).toBe(false);
+  });
+
+  it('shows a ticket nobody answered as late once its deadline has passed', async () => {
+    const { create, list } = setup();
+    await create.execute({ userId: 'u-1', title: 'a', description: 'b', priority: 'URGENT' });
+    expect((await list.execute({})).items[0].slaBreached).toBe(false);
+    jest.setSystemTime(new Date(Date.now() + 16 * MINUTE));
+    expect((await list.execute({})).items[0].slaBreached).toBe(true);
+  });
+
+  it('leaves internal notes out of a list unless the caller asks for them', async () => {
+    const { repo, list } = setup();
+    const find = jest.spyOn(repo, 'findPaginated');
+    await list.execute({ userId: 'u-1' });
+    await list.execute({ includeInternalNotes: true });
+    expect(find.mock.calls.map(([filter]) => filter.includeInternalNotes)).toEqual([false, true]);
   });
 
   it('clamps paging parameters and returns the status summary', async () => {

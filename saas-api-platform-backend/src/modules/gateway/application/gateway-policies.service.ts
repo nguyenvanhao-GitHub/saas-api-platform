@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { EndpointPolicy } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -55,6 +56,12 @@ export class GatewayPoliciesService {
       where: { id },
       data: { isActive: !rule.isActive },
     });
+    await this.audit.record(user, {
+      action: updated.isActive ? 'FIREWALL_RULE_RESUMED' : 'FIREWALL_RULE_PAUSED',
+      resourceType: 'FIREWALL_RULE',
+      resourceId: id,
+      description: `${rule.ruleType} ${rule.cidrIp}`,
+    });
     await this.cache.evictFirewall(scope.organizationId);
     return updated;
   }
@@ -98,6 +105,7 @@ export class GatewayPoliciesService {
     const policy = await this.prisma.endpointPolicy.create({
       data: { ...dto, organizationId: user.orgId },
     });
+    await this.auditPolicy(user, 'ENDPOINT_POLICY_CREATED', policy);
     await this.cache.evictPolicies(api.id);
     return policy;
   }
@@ -108,6 +116,11 @@ export class GatewayPoliciesService {
       where: { id },
       data: { isActive: !policy.isActive },
     });
+    await this.auditPolicy(
+      user,
+      updated.isActive ? 'ENDPOINT_POLICY_RESUMED' : 'ENDPOINT_POLICY_PAUSED',
+      policy,
+    );
     await this.cache.evictPolicies(policy.upstreamApiId);
     return updated;
   }
@@ -115,7 +128,19 @@ export class GatewayPoliciesService {
   async deletePolicy(user: AuthUser, id: string): Promise<void> {
     const policy = await this.findPolicy(user, id);
     await this.prisma.endpointPolicy.delete({ where: { id } });
+    await this.auditPolicy(user, 'ENDPOINT_POLICY_DELETED', policy);
     await this.cache.evictPolicies(policy.upstreamApiId);
+  }
+
+  private auditPolicy(user: AuthUser, action: string, policy: EndpointPolicy) {
+    return this.audit.record(user, {
+      action,
+      resourceType: 'ENDPOINT_POLICY',
+      resourceId: policy.id,
+      description:
+        `${policy.httpMethod} ${policy.endpointPath}, PII masking ` +
+        (policy.isPiiMaskingEnabled ? 'on' : 'off'),
+    });
   }
 
   private async findPolicy(user: AuthUser, id: string) {

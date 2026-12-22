@@ -17,10 +17,11 @@ export function signHmacSha256(payload: string, secret: string): string {
 export function maskPiiData(raw: string): string {
   if (!raw) return '';
   let masked = raw;
-  // Mask emails
+  // Bound the local-part match and never expose one- or two-character aliases.
   masked = masked.replace(
-    /([a-zA-Z0-9._%+-]{2})[a-zA-Z0-9._%+-]*@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g,
-    '$1***@$2',
+    /([a-zA-Z0-9._%+-]{1,64})@([a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,63})/g,
+    (_match, local: string, domain: string) =>
+      (local.length > 2 ? local.slice(0, 2) : '') + '***@' + domain,
   );
   // Mask 13-19 digit credit cards
   masked = masked.replace(/\b(?:\d[ -]*?){12,15}(\d{4})\b/g, '****-****-****-$1');

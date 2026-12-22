@@ -42,6 +42,7 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!required?.length) return true;
     const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
+    if (user?.verificationRequired) throw new ForbiddenException(t('auth.verify_first'));
     if (user && required.includes(user.role)) return true;
     throw new ForbiddenException(t('auth.forbidden_feature'));
   }
@@ -59,6 +60,12 @@ export class PermissionsGuard implements CanActivate {
     ]);
     if (!required?.length) return true;
     const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
+    if (
+      user?.verificationRequired &&
+      required.some((p) => !p.endsWith(':read') && p !== 'billing:calculate')
+    ) {
+      throw new ForbiddenException(t('auth.verify_first'));
+    }
     if (user && hasPermissions(user, required)) return true;
     throw new ForbiddenException(t('auth.forbidden_action'));
   }

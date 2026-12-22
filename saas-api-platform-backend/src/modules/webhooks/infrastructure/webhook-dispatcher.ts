@@ -1,13 +1,13 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { WebhookDeliveryLog } from '@prisma/client';
-import * as Bull from 'bull';
 import { createHmac, randomUUID } from 'crypto';
 import { Agent, request } from 'undici';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { createSafeAgent, parseHostList } from '../../../shared/net/safe-http';
 
 export interface WebhookJob {
+  eventId?: string;
   endpointId: string;
   eventType: string;
   payload: Record<string, unknown>;
@@ -29,13 +29,11 @@ export function signWebhook(body: string, secret: string, timestamp: number): st
 }
 
 @Injectable()
-export class WebhookDispatcher implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(WebhookDispatcher.name);
+export class WebhookDispatcher implements OnApplicationShutdown {
   private readonly agent: Agent;
-  private queue: Bull.Queue<WebhookJob> | null = null;
 
   constructor(
-    private readonly config: ConfigService,
+    config: ConfigService,
     private readonly prisma: PrismaService,
   ) {
     this.agent = createSafeAgent({
@@ -44,39 +42,8 @@ export class WebhookDispatcher implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  onModuleInit() {
-    const host = this.config.get<string>('REDIS_HOST');
-    if (!host) return;
-    this.queue = new Bull<WebhookJob>('webhook-dispatch', {
-      redis: { host, port: Number(this.config.get('REDIS_PORT', 6379)) },
-      defaultJobOptions: {
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 2000 },
-        removeOnComplete: 500,
-        removeOnFail: 500,
-      },
-    });
-    this.queue.on('error', (err) => this.logger.warn(`Webhook queue error: ${err.message}`));
-    void this.queue.process(async (job) => {
-      const log = await this.deliver(job.data, job.attemptsMade);
-      // Throwing makes Bull retry with exponential backoff.
-      if (!log.success)
-        throw new Error(`Delivery failed with status ${log.responseStatus ?? 'n/a'}`);
-    });
-  }
-
-  async onModuleDestroy() {
-    await this.queue?.close().catch(() => undefined);
+  async onApplicationShutdown() {
     await this.agent.close().catch(() => undefined);
-  }
-
-  /** Queue an event for background delivery with retries. Falls back to inline delivery. */
-  async enqueue(job: WebhookJob): Promise<void> {
-    if (this.queue) {
-      await this.queue.add(job);
-      return;
-    }
-    await this.deliver(job, 0);
   }
 
   /** One delivery attempt. Always records a log row, success or not. */
@@ -84,7 +51,11 @@ export class WebhookDispatcher implements OnModuleInit, OnModuleDestroy {
     const endpoint = await this.prisma.webhookEndpoint.findUniqueOrThrow({
       where: { id: job.endpointId },
     });
-    const body = JSON.stringify({ id: randomUUID(), type: job.eventType, data: job.payload });
+    const body = JSON.stringify({
+      id: job.eventId ?? randomUUID(),
+      type: job.eventType,
+      data: job.payload,
+    });
     const timestamp = Math.floor(Date.now() / 1000);
     const started = Date.now();
 

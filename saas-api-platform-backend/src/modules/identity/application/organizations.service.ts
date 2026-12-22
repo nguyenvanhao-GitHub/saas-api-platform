@@ -8,6 +8,7 @@ import {
   InviteMemberDto,
   UpdateMemberRoleDto,
 } from '../presentation/http/dto/organization.dto';
+import { EmailActions } from './email-actions.service';
 import { makeOrgSlug } from './auth.service';
 import { t } from '../../../shared/i18n/translate';
 
@@ -23,6 +24,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly actions: EmailActions,
   ) {}
 
   async listMine(user: AuthUser) {
@@ -87,71 +89,99 @@ export class OrganizationsService {
     if (dto.role === MemberRole.OWNER) {
       throw new ForbiddenException(t('org.cannot_invite_owner'));
     }
-    const linkedUser = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    const status = linkedUser ? MemberStatus.ACTIVE : MemberStatus.PENDING;
-    const member = await this.prisma.teamMember.upsert({
-      where: {
-        organizationId_invitedEmail: { organizationId: user.orgId, invitedEmail: dto.email },
+    return this.prisma.$transaction(
+      async (db) => {
+        const email = dto.email.toLowerCase().trim();
+        const existing = await db.teamMember.findUnique({
+          where: {
+            organizationId_invitedEmail: { organizationId: user.orgId, invitedEmail: email },
+          },
+        });
+        if (
+          existing &&
+          (existing.role === 'OWNER' || (!existing.isDeleted && existing.status === 'ACTIVE'))
+        )
+          throw new ForbiddenException(t('org.cannot_change_owner'));
+        const member = await db.teamMember.upsert({
+          where: {
+            organizationId_invitedEmail: { organizationId: user.orgId, invitedEmail: email },
+          },
+          update: { role: dto.role, status: MemberStatus.PENDING, isDeleted: false, userId: null },
+          create: {
+            organizationId: user.orgId,
+            invitedEmail: email,
+            role: dto.role,
+            status: MemberStatus.PENDING,
+          },
+        });
+        await this.actions.send(db, 'INVITE', email, member.id);
+        await this.audit.record(
+          user,
+          {
+            action: 'MEMBER_INVITED',
+            resourceType: 'MEMBER',
+            resourceId: member.id,
+            description: email,
+          },
+          db,
+        );
+        return member;
       },
-      update: { role: dto.role, status, isDeleted: false, userId: linkedUser?.id ?? null },
-      create: {
-        organizationId: user.orgId,
-        userId: linkedUser?.id ?? null,
-        invitedEmail: dto.email,
-        role: dto.role,
-        status,
-      },
-    });
-    await this.audit.record(user, {
-      action: 'MEMBER_INVITED',
-      resourceType: 'MEMBER',
-      resourceId: member.id,
-      description: `${dto.email} as ${dto.role}`,
-    });
-    return member;
+      { isolationLevel: 'Serializable' },
+    );
   }
 
   async updateRole(user: AuthUser, memberId: string, dto: UpdateMemberRoleDto) {
-    const member = await this.findMember(user, memberId);
-    if (member.role === MemberRole.OWNER || dto.role === MemberRole.OWNER) {
-      throw new ForbiddenException(t('org.cannot_change_owner'));
-    }
-    const updated = await this.prisma.teamMember.update({
-      where: { id: member.id },
-      data: { role: dto.role },
-    });
-    await this.audit.record(user, {
-      action: 'MEMBER_ROLE_CHANGED',
-      resourceType: 'MEMBER',
-      resourceId: member.id,
-      description: `${member.invitedEmail}: ${member.role} -> ${dto.role}`,
-    });
-    return updated;
+    if (dto.role === MemberRole.OWNER) throw new ForbiddenException(t('org.cannot_change_owner'));
+    return this.changeMember(user, memberId, dto.role);
   }
 
   async removeMember(user: AuthUser, memberId: string): Promise<void> {
-    const member = await this.findMember(user, memberId);
-    if (member.role === MemberRole.OWNER) {
-      throw new ForbiddenException(t('org.cannot_remove_owner'));
-    }
-    await this.prisma.teamMember.update({
-      where: { id: member.id },
-      data: { isDeleted: true, status: MemberStatus.REVOKED },
-    });
-    await this.audit.record(user, {
-      action: 'MEMBER_REMOVED',
-      resourceType: 'MEMBER',
-      resourceId: member.id,
-      description: member.invitedEmail,
-    });
+    await this.changeMember(user, memberId);
   }
 
-  /** Tenant-scoped lookup: ids from other organizations answer 404, not 403. */
-  private async findMember(user: AuthUser, memberId: string) {
-    const member = await this.prisma.teamMember.findFirst({
-      where: { id: memberId, organizationId: user.orgId, isDeleted: false },
+  private changeMember(user: AuthUser, memberId: string, role?: MemberRole) {
+    return this.prisma.$transaction(async (db) => {
+      const member = await db.teamMember.findFirst({
+        where: { id: memberId, organizationId: user.orgId, isDeleted: false },
+      });
+      if (!member) throw new NotFoundException(t('org.member_not_found'));
+      if (member.role === MemberRole.OWNER)
+        throw new ForbiddenException(
+          t(role ? 'org.cannot_change_owner' : 'org.cannot_remove_owner'),
+        );
+      if (role === member.role) return member;
+      const updated = await db.teamMember.update({
+        where: {
+          id: member.id,
+          organizationId: user.orgId,
+          isDeleted: false,
+          role: member.role,
+          status: member.status,
+        },
+        data: role ? { role } : { isDeleted: true, status: MemberStatus.REVOKED },
+      });
+      // Old JWTs must stay revoked even if an operator later restores the same role.
+      if (member.status === 'ACTIVE' && member.userId) {
+        await db.user.update({
+          where: { id: member.userId },
+          data: { sessionVersion: { increment: 1 } },
+        });
+      }
+      if (!role) await db.emailAction.deleteMany({ where: { memberId, purpose: 'INVITE' } });
+      await this.audit.record(
+        user,
+        {
+          action: role ? 'MEMBER_ROLE_CHANGED' : 'MEMBER_REMOVED',
+          resourceType: 'MEMBER',
+          resourceId: member.id,
+          description: role
+            ? member.invitedEmail + ': ' + member.role + ' -> ' + role
+            : member.invitedEmail,
+        },
+        db,
+      );
+      return updated;
     });
-    if (!member) throw new NotFoundException(t('org.member_not_found'));
-    return member;
   }
 }

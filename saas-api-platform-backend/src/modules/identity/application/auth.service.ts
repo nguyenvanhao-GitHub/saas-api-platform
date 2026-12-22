@@ -1,3 +1,4 @@
+import { requireCurrentFactor, verifyAdminFactor } from '../../../shared/auth/admin-mfa';
 import {
   ConflictException,
   ForbiddenException,
@@ -8,10 +9,11 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { MemberRole, MemberStatus, Organization, User, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AccessTokenClaims } from '../../../shared/auth/jwt.strategy';
 import { Permission, permissionsFor } from '../../../shared/auth/permissions';
+import { RequestContext } from '../../../shared/http/request-context';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
@@ -33,6 +35,7 @@ export interface SessionView {
   role: User['role'];
   organization: { id: string; name: string; slug: string; role: MemberRole };
   permissions: readonly Permission[];
+  verificationRequired: boolean;
 }
 
 export interface IssuedSession {
@@ -67,12 +70,12 @@ export class AuthService {
     private readonly redis: RedisService,
     private readonly refreshTokens: RefreshTokenStore,
     private readonly audit: AuditService,
-    config: ConfigService,
+    private readonly config: ConfigService,
   ) {
     this.accessTtlSeconds = Number(config.get('JWT_ACCESS_TTL_SECONDS', 900));
   }
 
-  /** Creates the user, a personal organization they own, and accepts pending invites. */
+  /** Creates the user, a personal organization they own, without activating invitations. */
   async register(dto: RegisterDto): Promise<IssuedSession> {
     if (await this.prisma.user.findUnique({ where: { email: dto.email } })) {
       throw new ConflictException(t('auth.email_taken'));
@@ -85,6 +88,7 @@ export class AuthService {
           email: dto.email,
           passwordHash,
           fullName: dto.fullName,
+          locale: RequestContext.getLocale(),
           createdBy: 'SELF_REGISTER',
         },
       });
@@ -103,11 +107,6 @@ export class AuthService {
             },
           },
         },
-      });
-      // Invitations sent before the person had an account become active now.
-      await tx.teamMember.updateMany({
-        where: { invitedEmail: user.email, userId: null, isDeleted: false },
-        data: { userId: user.id, status: MemberStatus.ACTIVE },
       });
       await this.audit.record(
         { userId: user.id, email: user.email, orgId: organization.id },
@@ -129,21 +128,27 @@ export class AuthService {
     if (user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException(t('auth.account_locked'));
     }
+    const factor = await verifyAdminFactor(this.config, this.redis, user, dto.otp);
     const membership = await this.defaultMembership(user);
     await this.audit.record(
       { userId: user.id, email: user.email, orgId: membership.organization.id },
       { action: 'LOGIN', resourceType: 'AUTH', resourceId: user.id },
     );
-    return this.startSession(user, membership);
+    await this.rememberLocale(user);
+    return this.startSession(user, membership, factor);
   }
 
   async refresh(refreshToken: string | undefined): Promise<IssuedSession> {
     const { session, token } = await this.rotate(refreshToken);
     const user = await this.activeUser(session.userId);
+    requireCurrentFactor(this.config, user, session.factor);
+    if ((user.sessionVersion ?? 0) !== (session.version ?? 0))
+      throw new UnauthorizedException(t('auth.token_revoked'));
     // The member may have been removed from that organization since the last refresh.
     const membership =
       (await this.membership(user.id, session.orgId)) ?? (await this.defaultMembership(user));
-    return { view: this.buildView(user, membership), refreshToken: token };
+    await this.rememberLocale(user);
+    return { view: this.buildView(user, membership, session.factor), refreshToken: token };
   }
 
   async switchOrganization(
@@ -153,9 +158,12 @@ export class AuthService {
   ): Promise<IssuedSession> {
     const membership = await this.membership(userId, organizationId);
     if (!membership) throw new ForbiddenException(t('auth.not_member'));
-    const { token } = await this.rotate(refreshToken, organizationId);
+    const { session, token } = await this.rotate(refreshToken, organizationId);
     const user = await this.activeUser(userId);
-    return { view: this.buildView(user, membership), refreshToken: token };
+    requireCurrentFactor(this.config, user, session.factor);
+    if (session.userId !== userId || (user.sessionVersion ?? 0) !== (session.version ?? 0))
+      throw new UnauthorizedException(t('auth.token_revoked'));
+    return { view: this.buildView(user, membership, session.factor), refreshToken: token };
   }
 
   async logout(accessToken?: string, refreshToken?: string): Promise<void> {
@@ -169,13 +177,32 @@ export class AuthService {
 
   // ---- internals ------------------------------------------------------------
 
-  private async startSession(user: User, membership: MembershipWithOrg): Promise<IssuedSession> {
-    const refreshToken = await this.refreshTokens.issue(user.id, membership.organization.id);
-    return { view: this.buildView(user, membership), refreshToken };
+  /** Emails about invoices or tickets are written later, without a request to ask. */
+  private async rememberLocale(user: User): Promise<void> {
+    const locale = RequestContext.getLocale();
+    if (user.locale !== locale)
+      await this.prisma.user.update({ where: { id: user.id }, data: { locale } });
   }
 
-  private buildView(user: User, membership: MembershipWithOrg): SessionView {
+  private async startSession(
+    user: User,
+    membership: MembershipWithOrg,
+    factor?: string,
+  ): Promise<IssuedSession> {
+    const refreshToken = await this.refreshTokens.issue(
+      user.id,
+      membership.organization.id,
+      undefined,
+      user.sessionVersion,
+      factor,
+    );
+    return { view: this.buildView(user, membership, factor), refreshToken };
+  }
+
+  private buildView(user: User, membership: MembershipWithOrg, factor?: string): SessionView {
     const claims: AccessTokenClaims = {
+      sessionVersion: user.sessionVersion,
+      factor,
       sub: user.id,
       email: user.email,
       role: user.role,
@@ -184,7 +211,8 @@ export class AuthService {
       type: 'ACCESS',
     };
     return {
-      accessToken: this.jwt.sign(claims, { expiresIn: this.accessTtlSeconds }),
+      verificationRequired: this.config.get('NODE_ENV') === 'production' && !user.verifiedAt,
+      accessToken: this.jwt.sign(claims, { expiresIn: this.accessTtlSeconds, jwtid: randomUUID() }),
       expiresIn: this.accessTtlSeconds,
       userId: user.id,
       email: user.email,

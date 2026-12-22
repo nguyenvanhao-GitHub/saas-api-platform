@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AppException } from './app-exception';
 import { ProblemDetails, ProblemDetailsFilter } from './problem-details.filter';
 
-function respond(exception: unknown, headersSent = false) {
+function respond(exception: unknown, headersSent = false, language = 'vi') {
   const res = {
     headersSent,
     statusCode: 0,
@@ -31,7 +31,12 @@ function respond(exception: unknown, headersSent = false) {
       this.ended = true;
     },
   };
-  const req = { method: 'GET', originalUrl: '/api/v1/things/1', correlationId: 'corr-1' };
+  const req = {
+    method: 'GET',
+    originalUrl: '/api/v1/things/1',
+    correlationId: 'corr-1',
+    headers: { 'accept-language': language },
+  };
   const host = {
     switchToHttp: () => ({ getResponse: () => res, getRequest: () => req }),
   } as unknown as ArgumentsHost;
@@ -88,6 +93,27 @@ describe('ProblemDetailsFilter', () => {
   it('maps unique-constraint and not-found database errors', () => {
     expect(respond(prismaError('P2002')).body).toMatchObject({ status: 409, code: 'DUPLICATE' });
     expect(respond(prismaError('P2025')).body).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
+  it('blames the client, in its language, for a body the parser refused', () => {
+    const parserError = (status: number, message: string) =>
+      Object.assign(new Error(message), { status, expose: true });
+    expect(respond(parserError(413, 'request entity too large'), false, 'en').body).toMatchObject({
+      status: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      detail: 'The request body is too large (1 MB at most)',
+    });
+    expect(respond(parserError(400, 'request aborted')).body).toMatchObject({
+      status: 400,
+      code: 'BAD_REQUEST',
+      detail: 'Không đọc được nội dung gửi lên',
+    });
+    // An upstream or library error that happens to carry a 5xx status stays hidden.
+    expect(respond(parserError(502, 'secret')).body).toMatchObject({ status: 500 });
+  });
+
+  it('answers 400, not 500, when a value does not fit its column', () => {
+    expect(respond(prismaError('P2000')).body).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
   });
 
   it('never leaks the message of an unexpected error', () => {

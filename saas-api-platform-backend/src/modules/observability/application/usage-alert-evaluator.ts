@@ -111,8 +111,8 @@ export class UsageAlertEvaluator {
           product: { planType: { in: ['METERED', 'TIERED'] } },
         },
       }),
-      this.prisma.requestTrace.count({
-        where: { organizationId, timestamp: { gte: periodStart } },
+      this.prisma.usageEvent.count({
+        where: { organizationId, state: 'DELIVERED', occurredAt: { gte: periodStart } },
       }),
     ]);
     return { requests, quota: meteredPlans > 0 ? INCLUDED_MONTHLY_REQUESTS : 0 };

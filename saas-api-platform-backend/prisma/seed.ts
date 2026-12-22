@@ -4,34 +4,32 @@ import { MemberRole, MemberStatus, PrismaClient, User, UserRole } from '@prisma/
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 
+if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding disabled in production');
+
 /**
- * Demo data. Idempotent: safe to run on every deploy of the demo environment,
- * and running it again resets the demo passwords.
+ * Local demo data. Running this again resets the demo passwords.
  *
  *   admin@saas-platform.com  platform admin                    SEED_ADMIN_PASSWORD
  *   dev@saas-platform.com    owner of the "acme" organization  SEED_DEV_PASSWORD
  *   viewer@saas-platform.com read-only member of "acme"        SEED_VIEWER_PASSWORD
  *
  * Locally the passwords default to Admin@123456, Dev@123456 and Viewer@123456.
- * With NODE_ENV=production the admin and dev passwords must be set: a public
- * demo only publishes the read-only viewer account.
+ * Production mode rejects the seed before connecting to the database.
  */
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+  // UTC for the reason given in src/shared/prisma/pg-adapter.ts, which this build cannot import.
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL!,
+    options: '-c timezone=UTC',
+  }),
 });
 const SAMPLE_UPSTREAM_URL = (process.env.SAMPLE_UPSTREAM_URL ?? 'http://localhost:4000').replace(
   /\/$/,
   '',
 );
 
-/** Development default, or a required environment variable in production. */
 function seedPassword(name: string, developmentDefault: string): string {
-  const value = process.env[name];
-  if (value) return value;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(`${name} must be set when seeding a production environment`);
-  }
-  return developmentDefault;
+  return process.env[name] || developmentDefault;
 }
 
 async function upsertUser(
@@ -177,7 +175,7 @@ async function main() {
     {
       code: 'STARTER',
       name: 'Starter',
-      description: 'Up to 10k requests / month',
+      description: '1,000 free requests a month, then $0.005 each',
       basePrice: 0,
       planType: 'METERED',
       rateLimitPerMinute: 60,
@@ -207,10 +205,18 @@ async function main() {
     });
   }
   const growth = await prisma.apiProduct.findUniqueOrThrow({ where: { code: 'GROWTH' } });
+  // Invoices cover the last closed month, so the demo plan has to be older than this month.
+  const now = new Date();
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   await prisma.subscription.upsert({
     where: { organizationId_productId: { organizationId: acme.id, productId: growth.id } },
-    update: { status: 'ACTIVE', isDeleted: false },
-    create: { organizationId: acme.id, userId: dev.id, productId: growth.id },
+    update: { status: 'ACTIVE', isDeleted: false, createdAt: lastMonth },
+    create: {
+      organizationId: acme.id,
+      userId: dev.id,
+      productId: growth.id,
+      createdAt: lastMonth,
+    },
   });
   await prisma.coupon.upsert({
     where: { code: 'WELCOME50' },

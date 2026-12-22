@@ -1,6 +1,9 @@
+import { GmailDelivery } from './infrastructure/gmail-delivery';
+import { NotificationMailer } from './infrastructure/notification-mailer';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import { EmailActions } from './application/email-actions.service';
 import { AuthService } from './application/auth.service';
 import { OrganizationsService } from './application/organizations.service';
 import { UsersService } from './application/users.service';
@@ -20,6 +23,14 @@ import { UsersController } from './presentation/http/users.controller';
     }),
   ],
   controllers: [AuthController, UsersController, OrganizationsController, TeamsController],
-  providers: [AuthService, UsersService, OrganizationsService, RefreshTokenStore],
+  providers: [
+    GmailDelivery,
+    NotificationMailer,
+    EmailActions,
+    AuthService,
+    UsersService,
+    OrganizationsService,
+    RefreshTokenStore,
+  ],
 })
 export class IdentityModule {}

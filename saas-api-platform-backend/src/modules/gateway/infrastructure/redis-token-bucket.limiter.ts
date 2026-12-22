@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RateLimitDecision, RateLimiter } from '../application/ports';
 import { bucketForLimit, BucketState, takeToken } from '../domain/token-bucket.rules';
@@ -76,12 +76,13 @@ export class RedisTokenBucketLimiter implements RateLimiter {
           retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
         };
       } catch (error) {
-        this.logger.warn(
-          `Token bucket script failed, using local bucket: ${(error as Error).message}`,
-        );
+        this.logger.warn(`Token bucket script failed: ${(error as Error).message}`);
       }
     }
 
+    if (process.env.NODE_ENV === 'production') throw new ServiceUnavailableException();
+    if (this.local.size >= 10000 && !this.local.has(key))
+      this.local.delete(this.local.keys().next().value!);
     const decision = takeToken(this.local.get(key) ?? null, Date.now(), params);
     this.local.set(key, decision.state);
     return {

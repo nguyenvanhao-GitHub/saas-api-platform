@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApiKey } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
@@ -36,6 +36,9 @@ export class ApiKeysService {
    * itself cannot show it again: only its hash is stored.
    */
   async create(user: AuthUser, dto: CreateApiKeyDto): Promise<ApiKeyView & { apiKey: string }> {
+    if (dto.expiresAt && ApiKeyRules.isExpired(dto.expiresAt)) {
+      throw new BadRequestException(t('gateway.key_expiry_past'));
+    }
     const secret = ApiKeyRules.generate();
     const created = await this.prisma.$transaction(async (tx) => {
       const key = await tx.apiKey.create({

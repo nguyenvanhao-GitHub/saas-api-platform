@@ -1,3 +1,4 @@
+import { adminKeys } from '../shared/auth/admin-mfa';
 import { z } from 'zod';
 
 const DEV_JWT_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me';
@@ -16,7 +17,31 @@ export const envSchema = z
 
     DATABASE_URL: z.string().url(),
     DATABASE_POOL_SIZE: z.coerce.number().int().positive().default(10),
+    ADMIN_TOTP_SECRETS: z
+      .string()
+      .default('{}')
+      .refine((value) => {
+        try {
+          adminKeys(value);
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'Expected distinct 32-character Base32 keys indexed by administrator UUID'),
+    MAIL_PROVIDER: z.enum(['disabled', 'gmail']).default('disabled'),
+    LOCAL_MAILBOX: z.enum(['true', 'false']).default('false'),
+    GMAIL_USER: z.string().optional(),
+    GMAIL_APP_PASSWORD: z.string().optional(),
+    MAIL_TOKEN_SECRET: z.string().optional(),
+    MAIL_CONSOLE_URL: z.string().optional(),
     MONGODB_URI: z.string().optional(),
+    /**
+     * Days before old rows are deleted every night. Not below 30: the dashboards count
+     * the requests of the last 30 days from these logs.
+     */
+    LOG_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(30),
+    NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(90),
+    REDIS_PASSWORD: z.string().optional(),
     REDIS_HOST: z.string().default('localhost'),
     REDIS_PORT: z.coerce.number().int().positive().default(6379),
 
@@ -32,7 +57,8 @@ export const envSchema = z
     JWT_REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(120).default(20),
 
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
-    PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('true'),
+    PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('false'),
+    PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
     USD_VND_RATE: z.coerce.number().positive().default(25450),
     VIETQR_BANK_ID: z.string().default('vietcombank'),
     VIETQR_BANK_NAME: z.string().default('Vietcombank'),
@@ -43,6 +69,58 @@ export const envSchema = z
     OUTBOUND_ALLOW_PRIVATE_HOSTS: z.string().default(''),
   })
   .superRefine((env, ctx) => {
+    if (
+      env.NODE_ENV === 'production' &&
+      (env.THROTTLE_ENABLED !== 'true' || env.OUTBOUND_ALLOW_PRIVATE_HOSTS.trim())
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Production requires throttling and prohibits private upstream exceptions',
+      });
+    }
+    if (env.MAIL_PROVIDER === 'gmail' && env.NODE_ENV !== 'test') {
+      const origin = env.MAIL_CONSOLE_URL;
+      const allowed =
+        origin &&
+        z.string().url().safeParse(origin).success &&
+        new URL(origin).origin === origin &&
+        (origin.startsWith('https://') ||
+          (env.NODE_ENV === 'development' &&
+            /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)));
+      if (
+        !allowed ||
+        !z.string().email().safeParse(env.GMAIL_USER).success ||
+        !/^[a-z0-9]{16}$/i.test(env.GMAIL_APP_PASSWORD ?? '') ||
+        !/^[a-f0-9]{64}$/i.test(env.MAIL_TOKEN_SECRET ?? '') ||
+        env.MAIL_TOKEN_SECRET === env.JWT_SECRET
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['MAIL_PROVIDER'],
+          message:
+            'Gmail requires a valid sender, app password, independent 32-byte hex secret and console origin',
+        });
+      }
+    }
+    if (env.NODE_ENV === 'production' && env.LOCAL_MAILBOX === 'true') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['LOCAL_MAILBOX'],
+        message: 'Local mail is for development only',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      (env.PAYMENTS_SANDBOX === 'true' ||
+        env.PAYMENTS_ENABLED === 'true' ||
+        env.JWT_SECRET.startsWith('change-me') ||
+        env.PAYMENT_WEBHOOK_SECRET.startsWith('change-me'))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Production requires real secrets and disabled payments until provider approval',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.JWT_SECRET === DEV_JWT_SECRET) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

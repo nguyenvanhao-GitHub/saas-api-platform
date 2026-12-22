@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import mongoose, { Connection, Model } from 'mongoose';
 import { GatewayEventLog, GatewayEventLogSchema } from './schemas/gateway-event-log.schema';
@@ -15,7 +15,7 @@ export interface TelemetryEventInput {
 }
 
 @Injectable()
-export class TelemetryMongoService implements OnModuleInit, OnModuleDestroy {
+export class TelemetryMongoService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(TelemetryMongoService.name);
   private connection: Connection | null = null;
   private model: Model<GatewayEventLog> | null = null;
@@ -48,7 +48,7 @@ export class TelemetryMongoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async onModuleDestroy() {
+  async onApplicationShutdown() {
     if (this.connection) {
       await this.connection.close().catch(() => undefined);
     }

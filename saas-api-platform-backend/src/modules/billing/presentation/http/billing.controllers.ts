@@ -22,7 +22,6 @@ import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Public, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
-import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { CatalogService } from '../../application/catalog.service';
 import { InvoicesService } from '../../application/invoices.service';
@@ -30,11 +29,19 @@ import { PaymentsService } from '../../application/payments.service';
 import {
   CalculateQuoteDto,
   CreateCouponDto,
+  ListInvoicesQuery,
+  ListSubscriptionsQuery,
+  SubscribeDto,
   UpsertProductDto,
   ValidateCouponDto,
   VietQrCallbackDto,
 } from './dto/billing.dto';
 import {
+  AdminInvoiceResponse,
+  AdminSubscriptionResponse,
+  DailyUsageResponse,
+  SandboxResponse,
+  SettlementResponse,
   InvoiceResponse,
   ProductResponse,
   QuoteResponse,
@@ -85,23 +92,27 @@ export class ProductsController {
   @Post()
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN)
-  async create(@Body() dto: UpsertProductDto) {
-    return ok(await this.catalog.createProduct(dto), t('billing.product_created'));
+  async create(@CurrentUser() user: AuthUser, @Body() dto: UpsertProductDto) {
+    return ok(await this.catalog.createProduct(user, dto), t('billing.product_created'));
   }
 
   @Put(':id')
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN)
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpsertProductDto) {
-    return ok(await this.catalog.updateProduct(id, dto), t('billing.product_updated'));
+  async update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpsertProductDto,
+  ) {
+    return ok(await this.catalog.updateProduct(user, id, dto), t('billing.product_updated'));
   }
 
   @Delete(':id')
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.catalog.deleteProduct(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.catalog.deleteProduct(user, id);
   }
 }
 
@@ -121,23 +132,29 @@ export class SubscriptionsController {
 
   @Get('admin')
   @Roles(UserRole.ADMIN)
-  async all(@Query() query: PaginationQueryDto) {
+  @ApiOperation({ summary: 'Admin: plans of every organization, newest first' })
+  @ApiOkEnvelope(AdminSubscriptionResponse, { isPage: true })
+  async all(@Query() query: ListSubscriptionsQuery) {
     return ok(await this.catalog.allSubscriptions(query));
   }
 
   @Post(':productId')
   @RequirePermission('billing:manage')
+  @ApiOperation({ summary: 'Subscribe the organization to a plan, optionally with a coupon' })
   @ApiOkEnvelope(SubscriptionResponse, { status: 201 })
   async subscribe(
     @CurrentUser() user: AuthUser,
     @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() dto: SubscribeDto,
   ) {
-    return ok(await this.catalog.subscribe(user, productId), t('billing.subscribed'));
+    const subscription = await this.catalog.subscribe(user, productId, dto.couponCode);
+    return ok(subscription, t('billing.subscribed'));
   }
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('billing:manage')
+  @ApiOperation({ summary: 'Cancel a plan now; months that already ended are still invoiced' })
   async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.catalog.cancelSubscription(user, id);
     return ok(null, t('billing.subscription_cancelled'));
@@ -165,15 +182,15 @@ export class CouponsController {
 
   @Post()
   @Roles(UserRole.ADMIN)
-  async create(@Body() dto: CreateCouponDto) {
-    return ok(await this.catalog.createCoupon(dto), t('billing.coupon_created'));
+  async create(@CurrentUser() user: AuthUser, @Body() dto: CreateCouponDto) {
+    return ok(await this.catalog.createCoupon(user, dto), t('billing.coupon_created'));
   }
 
   @Delete(':id')
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.catalog.deleteCoupon(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.catalog.deleteCoupon(user, id);
   }
 }
 
@@ -183,9 +200,18 @@ export class CouponsController {
 export class InvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
 
+  @Get('usage/daily')
+  @RequirePermission('billing:read')
+  @ApiOkEnvelope(DailyUsageResponse, { isArray: true })
+  async daily(@CurrentUser() user: AuthUser) {
+    return ok(await this.invoices.dailyUsage(user));
+  }
+
   @Post('generate')
   @RequirePermission('billing:manage')
-  @ApiOperation({ summary: "Invoice the organization's plans and this month's gateway usage" })
+  @ApiOperation({
+    summary: "Invoice the organization's plans and gateway usage for the last closed month",
+  })
   @ApiOkEnvelope(InvoiceResponse, { status: 201 })
   async generate(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.generateFromUsage(user), t('billing.invoice_issued'));
@@ -201,7 +227,9 @@ export class InvoicesController {
 
   @Get('admin')
   @Roles(UserRole.ADMIN)
-  async all(@Query() query: PaginationQueryDto) {
+  @ApiOperation({ summary: 'Admin: invoices of every organization, newest first' })
+  @ApiOkEnvelope(AdminInvoiceResponse, { isPage: true })
+  async all(@Query() query: ListInvoicesQuery) {
     return ok(await this.invoices.all(query));
   }
 
@@ -236,6 +264,14 @@ export class InvoicesController {
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
+  @Get('sandbox')
+  @ApiBearerAuth()
+  @RequirePermission('billing:read')
+  @ApiOkEnvelope(SandboxResponse)
+  sandbox() {
+    return ok({ enabled: this.payments.sandboxEnabled });
+  }
+
   @Get('vietqr/:invoiceId')
   @ApiBearerAuth()
   @RequirePermission('billing:read')
@@ -253,6 +289,7 @@ export class PaymentsController {
   @ApiHeader({ name: 'X-Signature', description: 'hex HMAC-SHA256 of the raw body' })
   @ApiOperation({ summary: 'Bank transfer webhook (HMAC-signed, idempotent)' })
   @UseGuards(PaymentSignatureGuard)
+  @ApiOkEnvelope(SettlementResponse)
   async callback(@Body() dto: VietQrCallbackDto) {
     return ok(await this.payments.settleVerifiedCallback(dto));
   }
@@ -262,6 +299,7 @@ export class PaymentsController {
   @ApiBearerAuth()
   @RequirePermission('billing:manage')
   @ApiOperation({ summary: 'Sandbox only: simulate the customer completing the transfer' })
+  @ApiOkEnvelope(SettlementResponse)
   async simulate(
     @CurrentUser() user: AuthUser,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,

@@ -32,10 +32,14 @@ export function buildUpstreamUrl(baseUrl: string, path: string, search: string):
   return url;
 }
 
-/** Glob match on path segments: `*` = exactly one segment, `**` = the rest. */
+/**
+ * Glob match on path segments: `*` = exactly one segment, `**` = the rest.
+ * Letter case is ignored: many servers answer /Customers/1 like /customers/1, and
+ * changing the case must not be a way around masking.
+ */
 export function matchesPathPattern(pattern: string, path: string): boolean {
-  const p = pattern.split('/').filter(Boolean);
-  const s = path.split('/').filter(Boolean);
+  const p = pattern.toLowerCase().split('/').filter(Boolean);
+  const s = path.toLowerCase().split('/').filter(Boolean);
   for (let i = 0; i < p.length; i++) {
     if (p[i] === '**') return true;
     if (i >= s.length) return false;
@@ -48,9 +52,29 @@ export interface PolicyLike {
   endpointPath: string;
   httpMethod: string;
   isActive: boolean;
+  isPiiMaskingEnabled?: boolean;
 }
 
-/** Most specific active policy wins: exact method beats `*`, longer pattern beats shorter. */
+/**
+ * Compares segment by segment: a fixed name is narrower than `*`, and `*` than `**`.
+ * A pattern that ends where the other goes on with `**` is the narrower one.
+ */
+function comparePatterns(a: string, b: string): number {
+  const rank = (segment?: string) => (segment === '**' ? 0 : segment === '*' ? 1 : 2);
+  const x = a.split('/').filter(Boolean);
+  const y = b.split('/').filter(Boolean);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const difference = rank(y[i]) - rank(x[i]);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+/**
+ * The policy written for the narrowest path wins, then the one naming the method.
+ * The path comes first so that a rule for everything ("GET /**") cannot switch off
+ * masking on the endpoints it was turned on for. Between equals, masking stays on.
+ */
 export function pickPolicy<T extends PolicyLike>(
   policies: T[],
   method: string,
@@ -62,9 +86,11 @@ export function pickPolicy<T extends PolicyLike>(
       (policy.httpMethod === '*' || policy.httpMethod === method) &&
       matchesPathPattern(policy.endpointPath, path),
   );
-  candidates.sort((a, b) => {
-    const methodScore = Number(b.httpMethod !== '*') - Number(a.httpMethod !== '*');
-    return methodScore || b.endpointPath.length - a.endpointPath.length;
-  });
+  candidates.sort(
+    (a, b) =>
+      comparePatterns(a.endpointPath, b.endpointPath) ||
+      Number(b.httpMethod !== '*') - Number(a.httpMethod !== '*') ||
+      Number(b.isPiiMaskingEnabled ?? false) - Number(a.isPiiMaskingEnabled ?? false),
+  );
   return candidates[0] ?? null;
 }

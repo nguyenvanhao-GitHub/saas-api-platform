@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Agent, errors, request } from 'undici';
 import {
@@ -21,7 +21,7 @@ import {
  * 127.0.0.1 or the cloud metadata endpoint is refused at connect time.
  */
 @Injectable()
-export class UndiciUpstreamClient implements UpstreamClient, OnModuleDestroy {
+export class UndiciUpstreamClient implements UpstreamClient, OnApplicationShutdown {
   private readonly agent: Agent;
 
   constructor(config: ConfigService) {
@@ -35,8 +35,14 @@ export class UndiciUpstreamClient implements UpstreamClient, OnModuleDestroy {
   }
 
   async send(req: UpstreamRequest): Promise<UpstreamResponse> {
+    // Enforce the per-route deadline even when the pool or DNS delays dispatch.
+    // Once headers arrive, the stream keeps undici's idle body timeout.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), req.timeoutMs);
+    timer.unref();
     try {
       const res = await request(req.url, {
+        signal: abort.signal,
         method: req.method as 'GET',
         headers: req.headers,
         body: req.body,
@@ -45,17 +51,25 @@ export class UndiciUpstreamClient implements UpstreamClient, OnModuleDestroy {
         bodyTimeout: req.timeoutMs,
         maxRedirections: 0,
       });
+      // The body can fail or be thrown away before anyone reads it: the client leaves
+      // early, the upstream hangs up. Unheard, that error would end the whole process.
+      // Whoever does read the body still gets it.
+      res.body.on('error', () => undefined);
       return {
         status: res.statusCode,
         headers: res.headers as HeaderMap,
         body: res.body,
       };
     } catch (error) {
+      if (abort.signal.aborted)
+        throw new UpstreamError('timeout', 'Upstream did not respond in time');
       throw this.translate(error);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  async onModuleDestroy() {
+  async onApplicationShutdown() {
     await this.agent.close().catch(() => undefined);
   }
 

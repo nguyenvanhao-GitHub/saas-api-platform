@@ -5,6 +5,7 @@ import { GatewayPoliciesService } from './application/gateway-policies.service';
 import { RATE_LIMITER, UPSTREAM_CLIENT } from './application/ports';
 import { CIRCUIT_BREAKERS, ProxyService } from './application/proxy.service';
 import { UpstreamApisService } from './application/upstream-apis.service';
+import { UsageReconciler } from './application/usage-reconciler.service';
 import { UsageRecorder } from './application/usage-recorder.service';
 import { UsageService } from './application/usage.service';
 import { CircuitBreakerRegistry } from './domain/circuit-breaker';
@@ -35,6 +36,7 @@ import { GatewayProxyController } from './presentation/http/gateway-proxy.contro
   providers: [
     ProxyService,
     UsageRecorder,
+    UsageReconciler,
     UpstreamApisService,
     ApiKeysService,
     GatewayPoliciesService,

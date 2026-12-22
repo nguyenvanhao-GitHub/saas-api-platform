@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { Client } from 'pg';
 import './test-env';
+import { assertTestDatabase } from './database-safety';
 
 const MIGRATIONS_DIR = join(__dirname, '..', 'prisma', 'migrations');
 
@@ -29,15 +30,20 @@ async function withClient<T>(
  */
 export default async function globalSetup(): Promise<void> {
   const url = new URL(process.env.DATABASE_URL!);
+  assertTestDatabase(url);
   const database = url.pathname.slice(1).replace(/"/g, '');
   const adminUrl = new URL(url.toString());
   adminUrl.pathname = '/postgres';
   adminUrl.search = '';
 
+  // Not UTC on purpose: the application must store correct times on any server.
+  const setTimeZone = `ALTER DATABASE "${database}" SET timezone TO 'Asia/Ho_Chi_Minh'`;
+
   if (process.env.E2E_APPLY_SQL === 'true') {
     await withClient(adminUrl.toString(), async (client) => {
       await client.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
       await client.query(`CREATE DATABASE "${database}"`);
+      await client.query(setTimeZone);
     });
     const dbUrl = new URL(url.toString());
     dbUrl.search = '';
@@ -56,6 +62,7 @@ export default async function globalSetup(): Promise<void> {
   await withClient(adminUrl.toString(), async (client) => {
     const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [database]);
     if (exists.rowCount === 0) await client.query(`CREATE DATABASE "${database}"`);
+    await client.query(setTimeZone);
   });
   execSync('npx prisma migrate deploy', { stdio: 'inherit', env: process.env });
 }

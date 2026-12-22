@@ -5,7 +5,7 @@ import addFormats from 'ajv-formats';
 import * as request from 'supertest';
 import { buildOpenApiDocument } from '../src/shared/http/openapi';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
-import { createAdminAndLogin, createTestApp, resetDatabase } from './helpers';
+import { createAdminAndLogin, createTestApp, resetDatabase, subscribedLastMonth } from './helpers';
 
 type Method = 'get' | 'post' | 'patch';
 
@@ -85,6 +85,12 @@ describe('OpenAPI contract (e2e)', () => {
       .expect(201);
     const productId = product.body.data.id as string;
 
+    for (const path of [
+      '/api/v1/organizations',
+      '/api/v1/payments/sandbox',
+      '/api/v1/invoices/usage/daily',
+    ])
+      await call('get', path, path, token);
     await call('get', '/api/v1/products', '/api/v1/products', token);
     await call(
       'post',
@@ -93,6 +99,7 @@ describe('OpenAPI contract (e2e)', () => {
       token,
     );
     await call('get', '/api/v1/subscriptions/me', '/api/v1/subscriptions/me', token);
+    await subscribedLastMonth(prisma);
     const invoice = await call(
       'post',
       '/api/v1/invoices/generate',
@@ -100,13 +107,22 @@ describe('OpenAPI contract (e2e)', () => {
       token,
     );
     await call('get', '/api/v1/invoices/me', '/api/v1/invoices/me', token);
-    await call(
+    const preview = await call(
       'get',
       '/api/v1/payments/vietqr/{invoiceId}',
       `/api/v1/payments/vietqr/${invoice.body.data.id}`,
       token,
     );
 
+    expect(preview.body.data.sandbox).toBe(true);
+    expect(preview.body.data).not.toHaveProperty('accountNumber');
+    expect(preview.body.data).not.toHaveProperty('qrImageUrl');
+    await call(
+      'post',
+      '/api/v1/payments/sandbox/vietqr/{invoiceId}/simulate',
+      '/api/v1/payments/sandbox/vietqr/' + invoice.body.data.id + '/simulate',
+      token,
+    );
     const key = await call('post', '/api/v1/api-keys', '/api/v1/api-keys', token, {
       keyName: 'contract',
     });

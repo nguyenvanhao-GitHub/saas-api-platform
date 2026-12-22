@@ -1,3 +1,4 @@
+import { Locale } from './locales';
 import { MessageParams, t } from './translate';
 
 /** In-app notifications that can be shown in the reader's language. */
@@ -7,11 +8,22 @@ export type NotificationKey =
   | 'payment_received'
   | 'duplicate_payment'
   | 'usage_alert'
-  | 'alert_test';
+  | 'alert_test'
+  | 'ticket_reply';
+
+/** The notifications that are also emailed, with the console page the email opens. */
+export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
+  invoice_issued: '/invoices',
+  payment_received: '/invoices',
+  duplicate_payment: '/invoices',
+  usage_alert: '/alerts',
+  ticket_reply: '/support-tickets',
+};
 
 /**
  * Fields for `prisma.notification.create`: the key and parameters, plus a
  * title and text in the current language for clients that ignore the key.
+ * An email is due at once for the keys in EMAIL_PAGES.
  */
 export function notificationContent(key: NotificationKey, params: MessageParams) {
   return {
@@ -19,6 +31,7 @@ export function notificationContent(key: NotificationKey, params: MessageParams)
     params,
     title: t(`notification.${key}.title`, params),
     content: t(`notification.${key}.content`, params),
+    emailNextAt: key in EMAIL_PAGES ? new Date() : null,
   };
 }
 
@@ -29,14 +42,14 @@ interface StoredNotification {
   content: string;
 }
 
-/** Re-renders a stored notification in the language of the current request. */
-export function localizeNotification<T extends StoredNotification>(item: T): T {
+/** Re-renders a stored notification in `locale`, by default that of the current request. */
+export function localizeNotification<T extends StoredNotification>(item: T, locale?: Locale): T {
   if (!item.messageKey) return item;
   const key = item.messageKey as NotificationKey;
   const params = (item.params ?? {}) as MessageParams;
   return {
     ...item,
-    title: t(`notification.${key}.title`, params),
-    content: t(`notification.${key}.content`, params),
+    title: t(`notification.${key}.title`, params, locale),
+    content: t(`notification.${key}.content`, params, locale),
   };
 }

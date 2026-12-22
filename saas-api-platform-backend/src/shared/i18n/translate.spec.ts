@@ -61,6 +61,18 @@ describe('notifications', () => {
     expect(inKorean.content).toContain('$96.80');
   });
 
+  it('queues an email only for what people should not miss', () => {
+    expect(notificationContent('ticket_reply', { code: 'T-1', title: 'x' }).emailNextAt).toEqual(
+      expect.any(Date),
+    );
+    expect(notificationContent('alert_test', { threshold: 80 }).emailNextAt).toBeNull();
+  });
+
+  it('renders in the language asked for when there is no request', () => {
+    const stored = notificationContent('ticket_reply', { code: 'T-1', title: 'x' });
+    expect(localizeNotification(stored, 'en').title).toBe('New reply on ticket T-1');
+  });
+
   it('keeps the stored text of notifications created before keys existed', () => {
     const legacy = { messageKey: null, params: null, title: 'Cũ', content: 'Nội dung cũ' };
     expect(inRequest('en', () => localizeNotification(legacy))).toBe(legacy);

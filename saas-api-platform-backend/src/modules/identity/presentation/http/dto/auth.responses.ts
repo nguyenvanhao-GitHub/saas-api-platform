@@ -18,6 +18,7 @@ export class OrganizationSummaryResponse {
 
 /** Returned by register, login, refresh and switch-organization. The refresh token is a cookie. */
 export class AuthSessionResponse {
+  @ApiProperty() verificationRequired!: boolean;
   @ApiProperty()
   accessToken!: string;
 

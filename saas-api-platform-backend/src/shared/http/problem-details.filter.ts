@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
 import { AppException } from './app-exception';
+import { resolveLocale } from '../i18n/locales';
 import { t } from '../i18n/translate';
 
 /**
@@ -35,6 +36,7 @@ const DEFAULT_CODES: Record<number, string> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
   422: 'UNPROCESSABLE_ENTITY',
   429: 'RATE_LIMITED',
   502: 'BAD_GATEWAY',
@@ -58,7 +60,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const res = ctx.getResponse<Response>();
     const req = ctx.getRequest<Request & { correlationId?: string }>();
 
-    const mapped = this.map(exception);
+    const mapped = this.map(exception, req);
     if (mapped.status >= 500) {
       this.logger.error(
         `${req.method} ${req.originalUrl} -> ${mapped.status}`,
@@ -89,7 +91,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     res.status(mapped.status).type('application/problem+json').json(body);
   }
 
-  private map(exception: unknown): MappedError {
+  private map(exception: unknown, req: Request): MappedError {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const response = exception.getResponse();
@@ -113,6 +115,21 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (exception.code === 'P2025') {
         return { status: HttpStatus.NOT_FOUND, detail: t('error.not_found') };
       }
+      if (exception.code === 'P2000') {
+        return { status: HttpStatus.BAD_REQUEST, detail: t('error.value_too_long') };
+      }
+    }
+
+    // The body parser runs before Nest, so it throws plain errors with a 4xx status
+    // and the language of the request is not known to t() yet.
+    const status = (exception as { status?: unknown } | null)?.status;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      const locale = resolveLocale(req.headers?.['accept-language']);
+      const tooLarge = status === HttpStatus.PAYLOAD_TOO_LARGE;
+      return {
+        status,
+        detail: t(tooLarge ? 'error.body_too_large' : 'error.unreadable_body', undefined, locale),
+      };
     }
 
     // Never leak internal error messages to clients; the stack is logged above.

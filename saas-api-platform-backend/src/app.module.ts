@@ -17,7 +17,14 @@ import { SharedModule } from './shared/shared.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      envFilePath:
+        process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test'
+          ? ['.env']
+          : ['.env.gmail.local', '.env'],
+    }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

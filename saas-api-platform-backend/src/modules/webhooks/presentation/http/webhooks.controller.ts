@@ -17,6 +17,7 @@ import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { WebhooksService } from '../../application/webhooks.service';
 import { CreateWebhookDto } from './dto/webhook.dto';
 import {
+  FailedDeliveryResponse,
   WebhookDeliveryLogResponse,
   WebhookEndpointResponse,
   WebhookWithSecretResponse,
@@ -73,6 +74,23 @@ export class WebhooksController {
     return ok(await this.webhooks.sendTest(user, id), t('webhook.test_sent'));
   }
 
+  @Get(':id/failed')
+  @RequirePermission('webhook:read')
+  @ApiOkEnvelope(FailedDeliveryResponse, { isArray: true })
+  async failed(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.webhooks.failed(user, id));
+  }
+
+  @Post(':id/replay/:eventId')
+  @HttpCode(204)
+  @RequirePermission('webhook:write')
+  async replay(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    await this.webhooks.replay(user, id, eventId);
+  }
   @Get(':id/logs')
   @RequirePermission('webhook:read')
   @ApiOkEnvelope(WebhookDeliveryLogResponse, { isArray: true })

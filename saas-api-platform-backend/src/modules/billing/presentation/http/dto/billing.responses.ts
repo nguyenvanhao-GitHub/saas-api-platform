@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PlanType } from '../../../domain/pricing.rules';
-import { PLAN_TYPES } from './billing.dto';
+import { INVOICE_STATUSES, PLAN_TYPES, SUBSCRIPTION_STATUSES } from './billing.dto';
 
 /** Response shapes of the public billing endpoints, documented for generated clients. */
 export class ProductResponse {
@@ -106,8 +106,26 @@ export class SubscriptionResponse {
   @ApiProperty({ format: 'uuid' })
   productId!: string;
 
-  @ApiProperty({ enum: ['ACTIVE', 'CANCELLED'] })
-  status!: 'ACTIVE' | 'CANCELLED';
+  @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
+  status!: (typeof SUBSCRIPTION_STATUSES)[number];
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  cancelledAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'WELCOME50',
+    description:
+      'Coupon redeemed for this plan; it applies every month until the plan is cancelled',
+  })
+  couponCode!: string | null;
+
+  @ApiProperty({ enum: ['PERCENTAGE', 'FIXED_AMOUNT', null], nullable: true, type: String })
+  couponDiscountType!: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 50 })
+  couponDiscountValue!: number | null;
 
   @ApiProperty({ example: 0 })
   totalRequestsUsed!: number;
@@ -122,10 +140,15 @@ export class SubscriptionResponse {
   user!: PublicUserResponse;
 }
 
-export const INVOICE_STATUSES = ['PENDING', 'PAID', 'FAILED'] as const;
-
 /** An invoice of the organization; `amount` includes VAT. */
 export class InvoiceResponse {
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) periodStart!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) periodEnd!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) amountVnd!: number | null;
+  @ApiProperty({ type: 'object', nullable: true, additionalProperties: true }) breakdown!: Record<
+    string,
+    unknown
+  > | null;
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -154,6 +177,28 @@ export class InvoiceResponse {
   user!: PublicUserResponse;
 }
 
+/** The customer behind a plan or an invoice, for the administrator's lists. */
+export class CustomerOrganizationResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'Acme' })
+  name!: string;
+
+  @ApiProperty({ example: 'acme-1a2b3c' })
+  slug!: string;
+}
+
+export class AdminSubscriptionResponse extends SubscriptionResponse {
+  @ApiProperty({ type: CustomerOrganizationResponse })
+  organization!: CustomerOrganizationResponse;
+}
+
+export class AdminInvoiceResponse extends InvoiceResponse {
+  @ApiProperty({ type: CustomerOrganizationResponse })
+  organization!: CustomerOrganizationResponse;
+}
+
 /** Bank transfer details and QR image for one invoice. */
 export class VietQrResponse {
   @ApiProperty()
@@ -165,24 +210,44 @@ export class VietQrResponse {
   @ApiProperty({ example: 2468400 })
   amountVnd!: number;
 
-  @ApiProperty({ example: '970422' })
-  bankId!: string;
+  @ApiPropertyOptional({ example: '970422' })
+  bankId?: string;
 
-  @ApiProperty({ example: 'MB Bank' })
-  bankName!: string;
+  @ApiPropertyOptional({ example: 'MB Bank' })
+  bankName?: string;
 
-  @ApiProperty()
-  accountNumber!: string;
+  @ApiPropertyOptional()
+  accountNumber?: string;
 
-  @ApiProperty()
-  accountHolderName!: string;
+  @ApiPropertyOptional()
+  accountHolderName?: string;
 
   @ApiProperty({ description: 'Transfer content to match the payment to the invoice' })
   transferMemo!: string;
 
-  @ApiProperty({ format: 'uri' })
-  qrImageUrl!: string;
+  @ApiPropertyOptional({ format: 'uri' })
+  qrImageUrl?: string;
 
   @ApiProperty({ description: 'True when payments run in sandbox mode (demo)' })
   sandbox!: boolean;
+}
+
+export class SandboxResponse {
+  @ApiProperty() enabled!: boolean;
+}
+export class DailyUsageResponse {
+  @ApiProperty() day!: string;
+  @ApiProperty() delivered!: number;
+  @ApiProperty() cached!: number;
+  @ApiProperty() pending!: number;
+  @ApiProperty() aborted!: number;
+}
+export class SettlementResponse {
+  @ApiProperty() transactionId!: string;
+  @ApiProperty() transactionReference!: string;
+  @ApiProperty() invoiceId!: string;
+  @ApiProperty() amount!: number;
+  @ApiProperty() currency!: string;
+  @ApiProperty() status!: string;
+  @ApiProperty() duplicate!: boolean;
 }

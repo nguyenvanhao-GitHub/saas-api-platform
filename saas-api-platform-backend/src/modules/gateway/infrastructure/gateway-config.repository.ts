@@ -7,6 +7,7 @@ import { RedisService } from '../../../shared/redis/redis.service';
 export interface CachedRoute {
   organizationId: string;
   organizationSlug: string;
+  planRpm?: number;
   api: {
     id: string;
     slug: string;
@@ -69,12 +70,26 @@ export class GatewayConfigRepository {
           isDeleted: false,
           organization: { slug: orgSlug, isDeleted: false },
         },
-        include: { organization: { select: { id: true, slug: true } } },
+        include: {
+          organization: {
+            select: {
+              id: true,
+              slug: true,
+              subscriptions: {
+                where: { status: 'ACTIVE', isDeleted: false },
+                select: { product: { select: { rateLimitPerMinute: true } } },
+              },
+            },
+          },
+        },
       });
       if (!api) return null;
       return {
         organizationId: api.organization.id,
         organizationSlug: api.organization.slug,
+        planRpm: api.organization.subscriptions.length
+          ? Math.max(...api.organization.subscriptions.map((s) => s.product.rateLimitPerMinute))
+          : undefined,
         api: {
           id: api.id,
           slug: api.slug,

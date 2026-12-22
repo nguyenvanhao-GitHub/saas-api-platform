@@ -1,10 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { BackgroundTasks } from '../../../shared/background/background-tasks.service';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { TelemetryMongoService } from '../../observability/telemetry/telemetry-mongo.service';
 import { ProxyTrace } from './proxy.service';
+
+/** Size of request_traces.endpoint. */
+const MAX_ENDPOINT = 255;
 
 export interface CompletedRequest {
   trace: ProxyTrace;
@@ -17,21 +21,45 @@ export interface CompletedRequest {
 }
 
 /**
- * Records what happened to each proxied request: a trace row in PostgreSQL
- * (analytics, billing later), a raw event in MongoDB, and a live event for the
- * dashboard. Runs after the response is sent and never throws, so a slow or
- * failing store cannot affect gateway latency or availability.
+ * Successful gateway responses require a durable usage intent before delivery.
+ * Analytics, telemetry and live dashboard events remain best-effort after finish.
  */
 @Injectable()
 export class UsageRecorder {
-  private readonly logger = new Logger(UsageRecorder.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly telemetry: TelemetryMongoService,
     private readonly realtime: RealtimeGateway,
+    private readonly background: BackgroundTasks,
   ) {}
+
+  // Persist an intent before sending a successful response. If its outcome is never
+  // written, UsageReconciler closes it as not billed.
+  async prepare(requestId: string, trace: ProxyTrace, status: number, cached: boolean) {
+    if (!trace.organizationId || !trace.upstreamApiId || status < 200 || status >= 300)
+      return false;
+    await this.prisma.usageEvent.create({
+      data: {
+        requestId,
+        organizationId: trace.organizationId,
+        upstreamApiId: trace.upstreamApiId,
+        occurredAt: new Date(trace.startedAt),
+        httpStatus: status,
+        cached,
+      },
+    });
+    return true;
+  }
+  complete(requestId: string, completed: boolean) {
+    this.background.run(
+      `Unresolved usage event ${requestId}`,
+      this.prisma.usageEvent.updateMany({
+        where: { requestId, state: 'PENDING' },
+        data: { state: completed ? 'DELIVERED' : 'ABORTED' },
+      }),
+    );
+  }
 
   record(done: CompletedRequest): void {
     const { trace } = done;
@@ -44,10 +72,12 @@ export class UsageRecorder {
     const authMs = trace.authMs ?? preUpstream;
     const gatewayMs = Math.max(0, preUpstream - authMs);
     const upstreamMs = trace.preUpstreamMs === undefined ? 0 : Math.max(0, totalMs - preUpstream);
-    const endpoint = `/${done.apiSlug}${trace.path ?? ''}`;
+    const full = `/${done.apiSlug}${trace.path ?? ''}`;
+    const endpoint = full.length > MAX_ENDPOINT ? `${full.slice(0, MAX_ENDPOINT - 1)}…` : full;
 
-    this.prisma.requestTrace
-      .create({
+    this.background.run(
+      'Trace not stored',
+      this.prisma.requestTrace.create({
         data: {
           traceId: done.requestId,
           spanId: randomUUID().slice(0, 16),
@@ -64,11 +94,12 @@ export class UsageRecorder {
           authLatencyMs: BigInt(authMs),
           upstreamLatencyMs: BigInt(upstreamMs),
         },
-      })
-      .catch((error: Error) => this.logger.warn(`Trace not stored: ${error.message}`));
+      }),
+    );
 
-    this.telemetry
-      .recordEvent({
+    this.background.run(
+      'Telemetry not stored',
+      this.telemetry.recordEvent({
         organizationId: trace.organizationId,
         upstreamApiId: trace.upstreamApiId,
         apiKeyId: trace.apiKeyId,
@@ -77,8 +108,8 @@ export class UsageRecorder {
         statusCode: done.status,
         latencyMs: totalMs,
         clientIp: done.clientIp,
-      })
-      .catch((error: Error) => this.logger.warn(`Telemetry not stored: ${error.message}`));
+      }),
+    );
 
     this.realtime.emitGatewayLog(trace.organizationId, {
       id: done.requestId,
@@ -92,11 +123,17 @@ export class UsageRecorder {
       api: done.apiSlug,
     });
 
-    if (trace.apiKeyId) void this.touchApiKey(trace.apiKeyId);
+    if (trace.apiKeyId) {
+      this.background.run('lastUsedAt not updated', this.touchApiKey(trace.apiKeyId));
+    }
     if (trace.firewallRuleId) {
-      this.prisma.ipFirewallRule
-        .update({ where: { id: trace.firewallRuleId }, data: { blockedHits: { increment: 1 } } })
-        .catch((error: Error) => this.logger.warn(`Firewall hit not counted: ${error.message}`));
+      this.background.run(
+        'Firewall hit not counted',
+        this.prisma.ipFirewallRule.update({
+          where: { id: trace.firewallRuleId },
+          data: { blockedHits: { increment: 1 } },
+        }),
+      );
     }
   }
 
@@ -105,8 +142,9 @@ export class UsageRecorder {
     const marker = `gw:lastused:${apiKeyId}`;
     if (await this.redis.get(marker)) return;
     await this.redis.set(marker, '1', 60);
-    await this.prisma.apiKey
-      .update({ where: { id: apiKeyId }, data: { lastUsedAt: new Date() } })
-      .catch((error: Error) => this.logger.warn(`lastUsedAt not updated: ${error.message}`));
+    await this.prisma.apiKey.update({
+      where: { id: apiKeyId },
+      data: { lastUsedAt: new Date() },
+    });
   }
 }

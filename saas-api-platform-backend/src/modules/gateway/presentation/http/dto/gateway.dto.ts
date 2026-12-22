@@ -28,7 +28,8 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 
 // ---- Upstream APIs -----------------------------------------------------------
 
-export class CreateUpstreamApiDto {
+// PartialType copies property initializers, so defaults belong only to POST.
+class UpstreamApiFields {
   @ApiProperty({ example: 'fx-rates', description: 'URL segment: /gw/{org}/{slug}/...' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @Matches(SLUG, { message: () => t('gateway.slug_format') })
@@ -58,7 +59,7 @@ export class CreateUpstreamApiDto {
   @IsInt()
   @Min(100)
   @Max(30_000)
-  timeoutMs: number = 5000;
+  timeoutMs!: number;
 
   @ApiPropertyOptional({
     default: 0,
@@ -69,7 +70,7 @@ export class CreateUpstreamApiDto {
   @IsInt()
   @Min(0)
   @Max(86_400)
-  cacheTtlSeconds: number = 0;
+  cacheTtlSeconds!: number;
 
   @ApiPropertyOptional({ default: 600 })
   @IsOptional()
@@ -77,10 +78,16 @@ export class CreateUpstreamApiDto {
   @IsInt()
   @Min(1)
   @Max(100_000)
-  rateLimitPerMinute: number = 600;
+  rateLimitPerMinute!: number;
 }
 
-export class UpdateUpstreamApiDto extends PartialType(CreateUpstreamApiDto) {
+export class CreateUpstreamApiDto extends UpstreamApiFields {
+  timeoutMs = 5000;
+  cacheTtlSeconds = 0;
+  rateLimitPerMinute = 600;
+}
+
+export class UpdateUpstreamApiDto extends PartialType(UpstreamApiFields) {
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

@@ -55,6 +55,19 @@ describe('CircuitBreaker', () => {
     expect(breaker.tryAcquire().allowed).toBe(true);
   });
 
+  it('ignores abandoned calls and hands their probe slot to the next one', () => {
+    const breaker = make();
+    for (let i = 0; i < 5; i++) breaker.onAbandoned();
+    expect(breaker.currentState).toBe('CLOSED');
+
+    for (let i = 0; i < 3; i++) breaker.onFailure();
+    now += 10_000;
+    breaker.tryAcquire();
+    breaker.onAbandoned();
+    expect(breaker.currentState).toBe('HALF_OPEN');
+    expect(breaker.tryAcquire().allowed).toBe(true);
+  });
+
   it('re-opens straight away when the probe fails', () => {
     const breaker = make();
     for (let i = 0; i < 3; i++) breaker.onFailure();

@@ -7,6 +7,8 @@ interface StoredSession {
   userId: string;
   orgId: string;
   familyId: string;
+  version?: number;
+  factor?: string;
   /** Written by versions before the atomic claim; still honoured. */
   usedAt?: number;
 }
@@ -15,6 +17,8 @@ export interface RefreshSession {
   userId: string;
   orgId: string;
   familyId: string;
+  version?: number;
+  factor?: string;
 }
 
 export class RefreshTokenError extends Error {
@@ -57,10 +61,16 @@ export class RefreshTokenStore {
     return this.ttlSeconds * 1000;
   }
 
-  async issue(userId: string, orgId: string, familyId: string = randomUUID()): Promise<string> {
+  async issue(
+    userId: string,
+    orgId: string,
+    familyId: string = randomUUID(),
+    version?: number,
+    factor?: string,
+  ): Promise<string> {
     const token = randomBytes(48).toString('base64url');
     const tokenHash = hash(token);
-    const session: StoredSession = { userId, orgId, familyId };
+    const session: StoredSession = { userId, orgId, familyId, version, factor };
     await this.redis.setJson(`rt:${tokenHash}`, session, this.ttlSeconds);
     await this.redis.set(`rtfam:${familyId}`, tokenHash, this.ttlSeconds);
     return token;
@@ -90,9 +100,15 @@ export class RefreshTokenStore {
     if (claimed) {
       if (familyHead !== tokenHash || session.usedAt) return this.reuseDetected(session);
       const orgId = nextOrgId ?? session.orgId;
-      const next = await this.issue(session.userId, orgId, session.familyId);
+      const next = await this.issue(
+        session.userId,
+        orgId,
+        session.familyId,
+        session.version,
+        session.factor,
+      );
       return {
-        session: { userId: session.userId, orgId, familyId: session.familyId },
+        session: { ...session, orgId },
         token: next,
       };
     }
@@ -102,7 +118,10 @@ export class RefreshTokenStore {
       // Another tab refreshed with the same cookie a moment ago.
       if (nextOrgId) throw new RefreshTokenError('invalid'); // retried after a fresh refresh
       const { userId, orgId, familyId } = session;
-      return { session: { userId, orgId, familyId }, token: null };
+      return {
+        session: { userId, orgId, familyId, version: session.version, factor: session.factor },
+        token: null,
+      };
     }
     return this.reuseDetected(session);
   }

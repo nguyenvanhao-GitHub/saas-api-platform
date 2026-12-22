@@ -8,8 +8,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { UserRole } from '@prisma/client';
-import { Server, Socket } from 'socket.io';
-import { AccessTokenClaims } from '../auth/jwt.strategy';
+import { Namespace, Socket } from 'socket.io';
+import { JwtStrategy, AccessTokenClaims } from '../auth/jwt.strategy';
 
 export interface LiveGatewayLog {
   id: string;
@@ -42,22 +42,35 @@ const PLATFORM_ROOM = 'platform';
 })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
-  server?: Server;
+  server?: Namespace;
 
   private readonly logger = new Logger(RealtimeGateway.name);
   private readonly jwt: JwtService;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly sessions: JwtStrategy,
+  ) {
     this.jwt = new JwtService({ secret: config.getOrThrow<string>('JWT_SECRET') });
   }
 
-  handleConnection(client: Socket) {
+  async handleConnection(client: Socket) {
     const token = (client.handshake.auth as { token?: string } | undefined)?.token;
     try {
-      const claims = this.jwt.verify<AccessTokenClaims>(token ?? '');
-      if (claims.type !== 'ACCESS') throw new Error('not an access token');
-      void client.join([userRoom(claims.sub), orgRoom(claims.orgId)]);
-      if (claims.role === UserRole.ADMIN) void client.join(PLATFORM_ROOM);
+      const check = async () => {
+        const claims = this.jwt.verify<AccessTokenClaims>(token ?? '');
+        await this.sessions.authorize(token ?? null, claims);
+        return claims;
+      };
+      const claims = await check();
+      if (!client.connected) return;
+      const timer = setInterval(() => {
+        void check().catch(() => client.disconnect(true));
+      }, 4000);
+      client.once('disconnect', () => clearInterval(timer));
+      await client.join([userRoom(claims.sub), orgRoom(claims.orgId)]);
+      if (claims.role === UserRole.ADMIN) await client.join(PLATFORM_ROOM);
+      client.emit('auth:ready');
     } catch {
       client.emit('error', { message: 'Unauthorized' });
       client.disconnect(true);
@@ -68,11 +81,53 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     this.logger.debug(`Realtime client disconnected: ${client.id}`);
   }
 
+  private readonly queues = new WeakMap<Socket, Array<{ event: string; data: unknown }>>();
+
+  // Rooms are routing hints. Authorization is checked again after the events in
+  // each batch were queued. Never let a slow client accumulate unlimited work.
+  private send(rooms: string[], event: string, data: unknown) {
+    const server = this.server;
+    if (!server) return;
+    const targets = new Set<string>();
+    for (const room of rooms) {
+      for (const id of server.adapter.rooms.get(room) ?? []) targets.add(id);
+    }
+    for (const id of targets) {
+      const socket = server.sockets.get(id);
+      if (!socket?.connected) continue;
+      const batch = this.queues.get(socket);
+      if (batch) {
+        if (batch.length >= 128) socket.disconnect(true);
+        else batch.push({ event, data });
+        continue;
+      }
+      const queue = [{ event, data }];
+      this.queues.set(socket, queue);
+      void this.flush(socket, queue);
+    }
+  }
+
+  private async flush(socket: Socket, queue: Array<{ event: string; data: unknown }>) {
+    try {
+      while (queue.length && socket.connected) {
+        const events = queue.splice(0);
+        const token = socket.handshake.auth?.token;
+        const claims = this.jwt.verify<AccessTokenClaims>(token);
+        await this.sessions.authorize(token, claims);
+        if (socket.connected) for (const item of events) socket.emit(item.event, item.data);
+      }
+    } catch {
+      socket.disconnect(true);
+    } finally {
+      this.queues.delete(socket);
+    }
+  }
+
   emitGatewayLog(organizationId: string, log: LiveGatewayLog) {
-    this.server?.to([orgRoom(organizationId), PLATFORM_ROOM]).emit('gateway:log', log);
+    this.send([orgRoom(organizationId), PLATFORM_ROOM], 'gateway:log', log);
   }
 
   emitNotification(userId: string, payload: unknown) {
-    this.server?.to(userRoom(userId)).emit('notification:new', { userId, payload });
+    this.send([userRoom(userId)], 'notification:new', { userId, payload });
   }
 }

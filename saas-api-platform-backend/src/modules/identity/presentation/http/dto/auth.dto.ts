@@ -1,6 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsNotEmpty,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { t } from '../../../../../shared/i18n/translate';
 
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
@@ -9,6 +17,24 @@ export const PASSWORD_MESSAGE = () => t('auth.password_rule');
 
 const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+export class ActionTokenDto {
+  @ApiProperty()
+  @Matches(/^[a-f0-9]{64}$/)
+  token!: string;
+}
+export class ResetDto extends ActionTokenDto {
+  @ApiProperty()
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
+  password!: string;
+}
+export class RecoveryDto {
+  @ApiProperty()
+  @Transform(normalizeEmail)
+  @IsEmail()
+  @MaxLength(64)
+  email!: string;
+}
 
 export class RegisterDto {
   @ApiProperty({ example: 'dev@example.com' })
@@ -30,6 +56,15 @@ export class RegisterDto {
 }
 
 export class LoginDto {
+  @ApiPropertyOptional({
+    description: 'Authenticator code for platform administrators',
+    pattern: '^[0-9]{6}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  otp?: string;
+
   @ApiProperty({ example: 'dev@saas-platform.com' })
   @Transform(normalizeEmail)
   @IsEmail()

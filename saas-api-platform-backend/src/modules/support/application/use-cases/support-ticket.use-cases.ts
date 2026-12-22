@@ -133,6 +133,7 @@ export class ListSupportTicketsUseCase {
     userId?: string;
     status?: TicketStatus;
     priority?: TicketPriority;
+    includeInternalNotes?: boolean;
     page?: number;
     size?: number;
   }) {
@@ -143,13 +144,22 @@ export class ListSupportTicketsUseCase {
         userId: params.userId,
         status: params.status,
         priority: params.priority,
+        // Hidden unless the caller says otherwise, so a new caller cannot leak them.
+        includeInternalNotes: params.includeInternalNotes ?? false,
         page,
         size,
       }),
       this.repo.getSummaryByStatus(params.userId),
     ]);
 
-    return { ...result, page, size, summary };
+    // The stored flag only moves with a transition. A ticket nobody touched is late
+    // from the moment its deadline passes, so that is worked out when it is read.
+    const now = new Date();
+    const items = result.items.map((ticket) => ({
+      ...ticket,
+      slaBreached: ticket.slaBreached || TicketSlaRules.evaluateSlaBreach(ticket, now).breached,
+    }));
+    return { items, total: result.total, page, size, summary };
   }
 }
 
@@ -174,12 +184,28 @@ export class AddTicketCommentUseCase {
     if (!ticket || (!cmd.author.canModerate && ticket.userId !== cmd.author.userId)) {
       throw new NotFoundException(t('ticket.not_found'));
     }
-    return this.repo.addComment({
-      ticketId: ticket.id,
-      authorEmail: cmd.author.email,
-      authorRole: cmd.author.role,
-      body: cmd.body.trim(),
-      isInternal: cmd.author.canModerate && Boolean(cmd.isInternal),
-    });
+    const isInternal = cmd.author.canModerate && Boolean(cmd.isInternal);
+    const answers = cmd.author.canModerate && !isInternal && ticket.userId !== cmd.author.userId;
+    const comment = await this.repo.addComment(
+      {
+        ticketId: ticket.id,
+        authorEmail: cmd.author.email,
+        authorRole: cmd.author.role,
+        body: cmd.body.trim(),
+        isInternal,
+      },
+      answers ? { userId: ticket.userId, code: ticket.code, title: ticket.title } : undefined,
+    );
+    // The first answer the customer can read is the response the SLA promises.
+    if (answers && !ticket.firstRespondedAt) {
+      const firstRespondedAt = comment.createdAt;
+      const sla = TicketSlaRules.evaluateSlaBreach({ ...ticket, firstRespondedAt });
+      await this.repo.updateTransition(ticket.id, {
+        status: ticket.status,
+        firstRespondedAt,
+        slaBreached: ticket.slaBreached || sla.breached,
+      });
+    }
+    return comment;
   }
 }

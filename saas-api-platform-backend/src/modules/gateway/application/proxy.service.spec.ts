@@ -19,7 +19,7 @@ import {
   UpstreamRequest,
   UpstreamResponse,
 } from './ports';
-import { ProxyInput, ProxyService, ProxyTrace } from './proxy.service';
+import { ClientUpload, ProxyInput, ProxyService, ProxyTrace } from './proxy.service';
 
 const KEY = `sk_live_${'a'.repeat(32)}`;
 
@@ -60,7 +60,7 @@ function jsonResponse(body: unknown, status = 200): UpstreamResponse {
     headers: {
       'content-type': 'application/json',
       'content-length': String(Buffer.byteLength(text)),
-      'set-cookie': 'upstream=1',
+      'x-sample': 'ok',
       connection: 'keep-alive',
     },
     body: Readable.from([Buffer.from(text)]),
@@ -294,6 +294,39 @@ describe('ProxyService pipeline', () => {
       });
       expect(upstream.send).toHaveBeenCalledTimes(2);
     });
+
+    // The breaker of these tests opens after 2 failures.
+    const failTwice = async (kind: 'timeout' | 'unreachable', upload: ClientUpload) => {
+      const { service, breakers } = setup({
+        send: () => Promise.reject(new UpstreamError(kind, 'failed')),
+      });
+      for (let i = 0; i < 2; i++) {
+        await rejection(
+          service.handle(input({ method: 'POST', upload: () => upload }), newTrace()),
+        );
+      }
+      return breakers.get('api-1').currentState;
+    };
+
+    it.each<['timeout' | 'unreachable', ClientUpload]>([
+      ['unreachable', 'aborted'],
+      ['timeout', 'aborted'],
+      ['timeout', 'waiting'],
+    ])(
+      'keeps the circuit closed when the client causes it (%s, upload %s)',
+      async (kind, upload) => {
+        expect(await failTwice(kind, upload)).toBe('CLOSED');
+      },
+    );
+
+    it.each<['timeout' | 'unreachable', ClientUpload]>([
+      ['timeout', 'complete'],
+      ['timeout', 'sending'],
+      ['unreachable', 'complete'],
+      ['unreachable', 'waiting'],
+    ])('still blames the upstream otherwise (%s, upload %s)', async (kind, upload) => {
+      expect(await failTwice(kind, upload)).toBe('OPEN');
+    });
   });
 
   describe('upstream (third stage)', () => {
@@ -337,6 +370,114 @@ describe('ProxyService pipeline', () => {
       expect(await bodyOf(result.body)).toBe('{"ok":true}');
     });
 
+    it('shares the plan allowance across an organization and rejects when exhausted', async () => {
+      const { service, limiter } = setup({ route: { ...route, planRpm: 100 } });
+      (limiter.consume as jest.Mock)
+        .mockResolvedValueOnce(allowed)
+        .mockResolvedValueOnce({ ...allowed, allowed: false, remaining: 0, retryAfterSeconds: 1 });
+      expect(await rejection(service.handle(input(), newTrace()))).toMatchObject({ status: 429 });
+      expect(limiter.consume).toHaveBeenCalledWith('org:org-1', 100);
+    });
+
+    it('separates language variants and skips authenticated requests', async () => {
+      const { service } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+      });
+      for (const language of ['vi', 'en']) {
+        const req = input({ headers: { 'x-api-key': KEY, 'accept-language': language } });
+        expect((await service.handle(req, newTrace())).cache).toBe('MISS');
+        expect((await service.handle(req, newTrace())).cache).toBe('HIT');
+      }
+      expect(
+        (
+          await service.handle(
+            input({ headers: { 'x-api-key': KEY, authorization: 'Bearer example' } }),
+            newTrace(),
+          )
+        ).cache,
+      ).toBe('BYPASS');
+    });
+    it('keeps custom upstream identity headers in separate cache entries', async () => {
+      const { service } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+      });
+      for (const id of ['one', 'two']) {
+        const headers = { 'x-api-key': KEY, 'x-workspace': id };
+        expect((await service.handle(input({ headers }), newTrace())).cache).toBe('MISS');
+        expect(
+          (await service.handle(input({ headers, requestId: 'another' }), newTrace())).cache,
+        ).toBe('HIT');
+      }
+    });
+    it('shares an entry between callers whose requests differ only in who is asking', async () => {
+      const { service, config, upstream } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+      });
+      expect((await service.handle(input(), newTrace())).cache).toBe('MISS');
+      config.apiKey.mockResolvedValue({ ...apiKey, id: 'key-2' });
+      const other = input({
+        clientIp: '198.51.100.9',
+        requestId: 'req-2',
+        headers: {
+          'x-api-key': KEY,
+          'user-agent': 'PostmanRuntime/7.43',
+          'x-real-ip': '198.51.100.9',
+          referer: 'https://app.example.test/',
+          traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+          'sec-ch-ua-platform': '"Windows"',
+        },
+      });
+      expect((await service.handle(other, newTrace())).cache).toBe('HIT');
+      expect(upstream.send).toHaveBeenCalledTimes(1);
+    });
+    it('does not share a response whose upstream varies on the caller', async () => {
+      const { service } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+        send: async () => {
+          const result = jsonResponse({});
+          result.headers.vary = 'User-Agent';
+          return result;
+        },
+      });
+      for (let i = 0; i < 2; i++)
+        expect((await service.handle(input(), newTrace())).cache).toBe('BYPASS');
+    });
+    it.each(['cache-control', 'vary', 'set-cookie'])(
+      'rejects unsafe shared caching for %s',
+      async (name) => {
+        const { service } = setup({
+          route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+          send: async () => {
+            const result = jsonResponse({});
+            result.headers[name] = 'private';
+            return result;
+          },
+        });
+        expect((await service.handle(input(), newTrace())).cache).toBe('BYPASS');
+      },
+    );
+    it('blocks uninspectable content under mandatory masking', async () => {
+      const { service } = setup({
+        policies: [
+          {
+            id: '1',
+            endpointPath: '/rates',
+            httpMethod: 'GET',
+            isPiiMaskingEnabled: true,
+            isActive: true,
+          },
+        ],
+        send: async () => {
+          const result = jsonResponse({});
+          result.headers['content-encoding'] = 'gzip';
+          return result;
+        },
+      });
+      expect(await rejection(service.handle(input(), newTrace()))).toMatchObject({
+        code: 'PII_INSPECTION_REQUIRED',
+      });
+    });
+
     it('masks PII when the endpoint policy asks for it', async () => {
       const { service } = setup({
         policies: [
@@ -355,6 +496,59 @@ describe('ProxyService pipeline', () => {
       expect(text).not.toContain('jane.doe@example.com');
       expect(result.headers).not.toHaveProperty('content-length');
     });
+
+    it('passes an answer without a body through masking, but not a body of unknown type', async () => {
+      const respond = (text: string) => ({
+        policies: [
+          {
+            id: 'p-1',
+            endpointPath: '/**',
+            httpMethod: '*',
+            isPiiMaskingEnabled: true,
+            isActive: true,
+          },
+        ],
+        send: () =>
+          Promise.resolve({
+            status: 201,
+            headers: { location: '/rates/9' },
+            body: Readable.from(text ? [Buffer.from(text)] : []),
+          }),
+      });
+      const created = await setup(respond('')).service.handle(input(), newTrace());
+      expect(created).toMatchObject({ status: 201, headers: { location: '/rates/9' } });
+      expect(await bodyOf(created.body)).toBe('');
+      expect(
+        await rejection(setup(respond('jane@example.com')).service.handle(input(), newTrace())),
+      ).toEqual({ status: HttpStatus.BAD_GATEWAY, code: 'PII_INSPECTION_REQUIRED' });
+    });
+
+    it.each([
+      ['other side closed', 'UND_ERR_SOCKET', HttpStatus.BAD_GATEWAY, 'UPSTREAM_UNAVAILABLE'],
+      ['body timeout', 'UND_ERR_BODY_TIMEOUT', HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT'],
+    ])(
+      'reports a body that breaks off while it is inspected (%s)',
+      async (message, code, status, expected) => {
+        const { service } = setup({
+          route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+          send: () =>
+            Promise.resolve({
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+              body: Readable.from(
+                (async function* () {
+                  yield Buffer.from('{"rates":');
+                  throw Object.assign(new Error(message), { code });
+                })(),
+              ),
+            }),
+        });
+        expect(await rejection(service.handle(input(), newTrace()))).toEqual({
+          status,
+          code: expected,
+        });
+      },
+    );
 
     it.each([
       ['timeout', HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT'],

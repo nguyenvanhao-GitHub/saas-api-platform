@@ -4,7 +4,7 @@ import { IncomingHttpHeaders } from 'http';
 import { Readable } from 'stream';
 import { AppException } from '../../../shared/http/app-exception';
 import { RedisService } from '../../../shared/redis/redis.service';
-import { maskPiiData } from '../../../shared/utils/crypto.util';
+import { maskResponse } from '../domain/mask-response';
 import { ApiKeyRules } from '../domain/api-key.rules';
 import { CidrMatcherRules } from '../domain/cidr-matcher.rules';
 import { CircuitBreakerRegistry } from '../domain/circuit-breaker';
@@ -51,6 +51,24 @@ const STRIPPED_REQUEST = new Set([
   'x-forwarded-host',
 ]);
 const STRIPPED_RESPONSE = new Set(['set-cookie']);
+/**
+ * Headers that describe the caller, its browser or one trace, not the content it
+ * asks for. They differ between callers, so a cache key holding them would keep one
+ * copy per client. An upstream whose answer does depend on one of them says so in
+ * `Vary`, and such a response is never stored. Any header not listed here still
+ * separates entries.
+ */
+const CACHE_NEUTRAL_HEADERS =
+  /^(x-forwarded-for|x-real-ip|forwarded|via|user-agent|referer|dnt|priority|upgrade-insecure-requests|sec-(ch|fetch|gpc).*|x-(request|correlation|amzn-trace|cloud-trace)-(id|context)|traceparent|tracestate|baggage|b3|x-b3-.*)$/;
+
+/**
+ * How far the client got with its request body:
+ * - `complete`: all of it arrived;
+ * - `aborted`: the client disconnected halfway;
+ * - `waiting`: everything received was forwarded and the client owes the rest;
+ * - `sending`: received bytes are still waiting for the upstream to take them.
+ */
+export type ClientUpload = 'complete' | 'aborted' | 'waiting' | 'sending';
 
 export interface ProxyInput {
   orgSlug: string;
@@ -61,6 +79,8 @@ export interface ProxyInput {
   method: string;
   headers: IncomingHttpHeaders;
   body: Readable;
+  /** Asked only when forwarding failed, to tell the client's fault from the upstream's. */
+  upload?: () => ClientUpload;
   clientIp: string;
   requestId: string;
   protocol: string;
@@ -162,10 +182,14 @@ export class ProxyService {
     trace.authMs = Date.now() - trace.startedAt;
 
     // 4. Rate limit: the stricter of the key's and the API's limit ---------
-    const rate = await this.limiter.consume(
+    let rate = await this.limiter.consume(
       `${key.id}:${route.api.id}`,
       Math.min(key.rateLimitPerMinute, route.api.rateLimitPerMinute),
     );
+    if (rate.allowed && route.planRpm) {
+      const plan = await this.limiter.consume('org:' + route.organizationId, route.planRpm);
+      if (!plan.allowed || plan.remaining < rate.remaining) rate = plan;
+    }
     const rateHeaders = {
       'X-RateLimit-Limit': String(rate.limit),
       'X-RateLimit-Remaining': String(rate.remaining),
@@ -204,9 +228,39 @@ export class ProxyService {
 
     const policy = pickPolicy(await this.config.policies(route.api.id), input.method, path);
     const maskPii = policy?.isPiiMaskingEnabled ?? false;
-    const cacheable = input.method === 'GET' && route.api.cacheTtlSeconds > 0;
+    // Cache only safe GET variants. No credentials or raw request values in Redis keys.
+    // Every caller of the organization shares an entry: access is checked above and the
+    // upstream sees neither the key nor its scope, so its answer cannot depend on them.
+    const cacheable =
+      input.method === 'GET' &&
+      route.api.cacheTtlSeconds > 0 &&
+      !input.headers.authorization &&
+      !input.headers.cookie &&
+      !input.headers.range &&
+      !input.headers['cache-control'] &&
+      !input.headers.pragma &&
+      !Object.keys(input.headers).some((h) => h.startsWith('if-'));
     const cacheKey = cacheable
-      ? `gwc:${route.api.id}:${createHash('sha1').update(`${path}?${input.search}`).digest('hex')}`
+      ? 'gwc:v5:' +
+        route.api.id +
+        ':' +
+        createHash('sha256')
+          .update(
+            JSON.stringify([
+              route.api.baseUrl,
+              path,
+              input.search,
+              policy?.id,
+              maskPii,
+              // Partition by the headers that can change the content, including
+              // custom tenant or locale headers.
+              Object.entries(this.requestHeaders(input, route.organizationSlug, true))
+                .filter(([name]) => !CACHE_NEUTRAL_HEADERS.test(name))
+                .sort(([a], [b]) => a.localeCompare(b)),
+              route.api.cacheTtlSeconds,
+            ]),
+          )
+          .digest('hex')
       : null;
 
     // 6. Response cache -------------------------------------------------------
@@ -250,47 +304,87 @@ export class ProxyService {
         timeoutMs: route.api.timeoutMs,
       });
     } catch (error) {
-      breaker.onFailure();
+      if (causedByClient(error, input.upload?.())) breaker.onAbandoned();
+      else breaker.onFailure();
       throw this.toGatewayError(error);
     }
     if (response.status >= 500) breaker.onFailure();
     else breaker.onSuccess();
 
-    const headers: Record<string, string | string[]> = {
-      ...this.responseHeaders(response.headers),
-      ...rateHeaders,
-    };
+    const upstreamHeaders = this.responseHeaders(response.headers);
+    if (maskPii)
+      for (const name of ['etag', 'content-md5', 'digest', 'content-digest', 'last-modified'])
+        delete upstreamHeaders[name];
+    const headers: Record<string, string | string[]> = { ...upstreamHeaders, ...rateHeaders };
 
     // 9. Inspect (mask / cache) or stream straight through ----------------------
+    const hasBody = ![204, 205, 304].includes(response.status) && input.method !== 'HEAD';
     const contentType = String(response.headers['content-type'] ?? '');
     const declaredLength = Number(response.headers['content-length'] ?? 0);
+    // A body without a type is read when masking is on: it is fine only if empty.
     const inspectable =
-      /json|text|xml/.test(contentType) &&
+      (/json|text|xml/i.test(contentType) || (maskPii && !contentType)) &&
       !response.headers['content-encoding'] &&
       declaredLength <= MAX_BUFFERED_BYTES;
 
+    if (maskPii && !inspectable && hasBody) {
+      response.body.destroy();
+      throw new AppException(
+        HttpStatus.BAD_GATEWAY,
+        'PII_INSPECTION_REQUIRED',
+        t('proxy.mask_required'),
+      );
+    }
     if (!mustInspect || !inspectable) {
       return { status: response.status, headers, body: response.body, cache: 'BYPASS' };
     }
 
-    let body = await readUpTo(response.body, MAX_BUFFERED_BYTES);
-    if (maskPii) {
-      body = Buffer.from(maskPiiData(body.toString('utf8')), 'utf8');
+    let body: Buffer;
+    try {
+      body = await readUpTo(response.body, MAX_BUFFERED_BYTES);
+    } catch (error) {
+      // Nothing was sent to the client yet, so a body cut halfway is a clean 502.
+      throw error instanceof AppException ? error : this.toGatewayError(error);
+    }
+    if (maskPii && hasBody) {
+      try {
+        body = maskResponse(body, contentType);
+      } catch {
+        throw new AppException(
+          HttpStatus.BAD_GATEWAY,
+          'PII_INSPECTION_REQUIRED',
+          t('proxy.mask_required'),
+        );
+      }
     }
     delete headers['content-length'];
 
-    if (cacheKey && response.status === 200) {
+    const vary = String(response.headers.vary ?? '')
+      .toLowerCase()
+      .split(',')
+      .map((h) => h.trim());
+    // Delegate all explicit freshness directives to the upstream instead of overriding them.
+    const store =
+      cacheKey &&
+      response.status === 200 &&
+      !response.headers['set-cookie'] &&
+      !response.headers['cache-control'] &&
+      !response.headers.expires &&
+      vary.every((h) => ['', 'accept', 'accept-language', 'accept-encoding'].includes(h));
+    if (store && cacheKey) {
       await this.redis.setJson(
         cacheKey,
         {
           status: response.status,
-          headers: this.responseHeaders(response.headers),
+          headers: Object.fromEntries(
+            Object.entries(upstreamHeaders).filter(([name]) => name !== 'content-length'),
+          ),
           body: body.toString('base64'),
         } satisfies CachedResponse,
         route.api.cacheTtlSeconds,
       );
     }
-    return { status: response.status, headers, body, cache: cacheKey ? 'MISS' : 'BYPASS' };
+    return { status: response.status, headers, body, cache: store ? 'MISS' : 'BYPASS' };
   }
 
   private requestHeaders(input: ProxyInput, orgSlug: string, identityEncoding: boolean): HeaderMap {
@@ -320,20 +414,30 @@ export class ProxyService {
   }
 
   private toGatewayError(error: unknown): AppException {
-    if (error instanceof UpstreamError) {
-      if (error.kind === 'timeout') {
-        return new AppException(HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT', t('proxy.timeout'));
-      }
-      if (error.kind === 'blocked') {
-        return new AppException(
-          HttpStatus.BAD_GATEWAY,
-          'UPSTREAM_BLOCKED',
-          t('proxy.unsafe_upstream'),
-        );
-      }
+    const kind = error instanceof UpstreamError ? error.kind : undefined;
+    // The second one comes from the response stream itself: the body stalled.
+    if (kind === 'timeout' || (error as { code?: string })?.code === 'UND_ERR_BODY_TIMEOUT') {
+      return new AppException(HttpStatus.GATEWAY_TIMEOUT, 'UPSTREAM_TIMEOUT', t('proxy.timeout'));
+    }
+    if (kind === 'blocked') {
+      return new AppException(
+        HttpStatus.BAD_GATEWAY,
+        'UPSTREAM_BLOCKED',
+        t('proxy.unsafe_upstream'),
+      );
     }
     return new AppException(HttpStatus.BAD_GATEWAY, 'UPSTREAM_UNAVAILABLE', t('proxy.unreachable'));
   }
+}
+
+/**
+ * One client must not be able to open the circuit for everybody, so a call that
+ * failed because its body never arrived is not held against the upstream. A client
+ * that leaves after sending everything proves nothing: a hanging upstream still counts.
+ */
+function causedByClient(error: unknown, upload?: ClientUpload): boolean {
+  if (upload === 'aborted') return true;
+  return upload === 'waiting' && error instanceof UpstreamError && error.kind === 'timeout';
 }
 
 function safePath(rawPath: string): string | undefined {

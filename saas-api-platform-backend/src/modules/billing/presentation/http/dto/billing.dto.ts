@@ -14,11 +14,28 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
 import { PlanType } from '../../../domain/pricing.rules';
 
 export const PLAN_TYPES: PlanType[] = ['FIXED', 'METERED', 'TIERED'];
+export const SUBSCRIPTION_STATUSES = ['ACTIVE', 'CANCELLED'] as const;
+export const INVOICE_STATUSES = ['PENDING', 'PAID', 'FAILED'] as const;
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
+
+export class ListSubscriptionsQuery extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: SUBSCRIPTION_STATUSES })
+  @IsOptional()
+  @IsIn(SUBSCRIPTION_STATUSES)
+  status?: (typeof SUBSCRIPTION_STATUSES)[number];
+}
+
+export class ListInvoicesQuery extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: INVOICE_STATUSES })
+  @IsOptional()
+  @IsIn(INVOICE_STATUSES)
+  status?: (typeof INVOICE_STATUSES)[number];
+}
 
 export class CalculateQuoteDto {
   @ApiProperty({ enum: PLAN_TYPES, default: 'TIERED' })
@@ -38,6 +55,18 @@ export class CalculateQuoteDto {
   requestsUsed!: number;
 
   @ApiPropertyOptional({ example: 'WELCOME50' })
+  @IsOptional()
+  @Transform(upper)
+  @IsString()
+  @MaxLength(32)
+  couponCode?: string;
+}
+
+export class SubscribeDto {
+  @ApiPropertyOptional({
+    example: 'WELCOME50',
+    description: 'Discounts the plan every month until it is cancelled',
+  })
   @IsOptional()
   @Transform(upper)
   @IsString()

@@ -14,8 +14,18 @@ type ComponentCheck = ServiceStatusResponse;
 
 async function timed(check: () => Promise<boolean>): Promise<{ healthy: boolean; ms: number }> {
   const started = Date.now();
-  const healthy = await check().catch(() => false);
-  return { healthy, ms: Date.now() - started };
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), 1500);
+  });
+  try {
+    const healthy = await Promise.race([check(), deadline]);
+    return { healthy, ms: Date.now() - started };
+  } catch {
+    return { healthy: false, ms: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Real dependency checks; nothing on the public status page is hard-coded. */
@@ -44,7 +54,7 @@ export class HealthController {
         latencyMs: db.ms,
       },
       {
-        name: 'Redis (rate limit, cache, queues)',
+        name: 'Redis (rate limit, cache, sessions)',
         category: 'CACHE',
         status: cache.healthy ? 'OPERATIONAL' : 'DEGRADED',
         latencyMs: cache.ms,
@@ -64,13 +74,21 @@ export class HealthController {
     ];
   }
 
-  /** Liveness/readiness probe for Docker and load balancers: 503 when the DB is down. */
+  @Public()
+  @Get('live')
+  live() {
+    return ok({ status: 'UP' });
+  }
+
+  /** Readiness for Docker and load balancers. Requires PostgreSQL and Redis. */
   @Public()
   @Get('health')
   @ApiOperation({ summary: 'Readiness probe' })
   async health(@Res({ passthrough: true }) res: Response) {
     const components = await this.checks();
-    const down = components.some((c) => c.status === 'DOWN');
+    const down = components.some(
+      (c) => c.status === 'DOWN' || (c.category === 'CACHE' && c.status === 'DEGRADED'),
+    );
     res.status(down ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.OK);
     return ok({
       status: down ? 'DOWN' : 'UP',

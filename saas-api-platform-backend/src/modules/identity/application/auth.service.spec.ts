@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../../shared/audit/audit.service';
+import { RequestContext } from '../../../shared/http/request-context';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
@@ -22,6 +23,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
     fullName: 'Dev',
     role: 'USER',
     status: 'ACTIVE',
+    locale: 'vi',
     isDeleted: false,
     passwordHash,
     ...overrides,
@@ -115,7 +117,13 @@ describe('AuthService', () => {
       });
       expect(view.expiresIn).toBe(900);
       expect(refreshToken).toBe('refresh-1');
-      expect(refreshTokens.issue).toHaveBeenCalledWith('u-1', 'org-own');
+      expect(refreshTokens.issue).toHaveBeenCalledWith(
+        'u-1',
+        'org-own',
+        undefined,
+        undefined,
+        undefined,
+      );
     });
 
     it('gives the same answer for an unknown email and a wrong password', async () => {
@@ -158,7 +166,7 @@ describe('AuthService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('creates the user, an owned workspace, and activates pending invitations', async () => {
+    it('creates the user, an owned workspace, without accepting pending invitations', async () => {
       const { service, tx, audit } = setup({ user: null });
       const { view } = await service.register({
         email: 'new@test.local',
@@ -168,11 +176,7 @@ describe('AuthService', () => {
       const created = tx.user.create.mock.calls[0][0].data;
       expect(created.passwordHash).not.toBe(PASSWORD);
       expect(await bcrypt.compare(PASSWORD, created.passwordHash)).toBe(true);
-      expect(tx.teamMember.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ invitedEmail: 'new@test.local' }),
-        }),
-      );
+      expect(tx.teamMember.updateMany).not.toHaveBeenCalled();
       expect(audit.record).toHaveBeenCalled();
       expect(view.organization.role).toBe('OWNER');
     });
@@ -190,6 +194,22 @@ describe('AuthService', () => {
       const { view, refreshToken } = await service.refresh('refresh-1');
       expect(refreshToken).toBe('refresh-2');
       expect(view.organization).toMatchObject({ id: 'org-acme', role: 'DEVELOPER' });
+    });
+
+    it('remembers the language of the session for emails, writing only when it changes', async () => {
+      const { service, prisma } = setup({
+        memberships: [{ role: 'OWNER', organization: personal }],
+      });
+      const update = jest.fn().mockResolvedValue({});
+      Object.assign(prisma.user, { update });
+      const using = (locale: 'vi' | 'ko') =>
+        RequestContext.run({ correlationId: 'c', clientIp: '127.0.0.1', locale }, () =>
+          service.refresh('refresh-1'),
+        );
+      await using('vi');
+      expect(update).not.toHaveBeenCalled();
+      await using('ko');
+      expect(update).toHaveBeenCalledWith({ where: { id: 'u-1' }, data: { locale: 'ko' } });
     });
 
     it('passes on a missing refresh token when another tab already rotated the cookie', async () => {

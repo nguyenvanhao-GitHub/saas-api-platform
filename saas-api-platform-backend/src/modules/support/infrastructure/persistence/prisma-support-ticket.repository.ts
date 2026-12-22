@@ -1,5 +1,6 @@
 import { Prisma, SupportTicket, SupportTicketComment } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
+import { notificationContent } from '../../../../shared/i18n/notifications';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import {
   SupportTicketCommentEntity,
@@ -64,7 +65,12 @@ export class PrismaSupportTicketRepository implements SupportTicketRepositoryPor
     const [rows, total] = await Promise.all([
       this.prisma.supportTicket.findMany({
         where,
-        include: { comments: { orderBy: { createdAt: 'asc' } } },
+        include: {
+          comments: {
+            where: filter.includeInternalNotes ? {} : { isInternal: false },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         skip: filter.page * filter.size,
         take: filter.size,
@@ -101,14 +107,26 @@ export class PrismaSupportTicketRepository implements SupportTicketRepositoryPor
     return this.toEntity(updated);
   }
 
-  async addComment(data: {
-    ticketId: string;
-    authorEmail: string;
-    authorRole: string;
-    body: string;
-    isInternal: boolean;
-  }): Promise<SupportTicketCommentEntity> {
-    return this.prisma.supportTicketComment.create({ data });
+  async addComment(
+    data: {
+      ticketId: string;
+      authorEmail: string;
+      authorRole: string;
+      body: string;
+      isInternal: boolean;
+    },
+    notify?: { userId: string; code: string; title: string },
+  ): Promise<SupportTicketCommentEntity> {
+    return this.prisma.$transaction(async (db) => {
+      const comment = await db.supportTicketComment.create({ data });
+      if (notify) {
+        const { userId, code, title } = notify;
+        await db.notification.create({
+          data: { userId, ...notificationContent('ticket_reply', { code, title }), type: 'INFO' },
+        });
+      }
+      return comment;
+    });
   }
 
   async getSummaryByStatus(userId?: string): Promise<Record<string, number>> {

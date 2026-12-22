@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { WebhookEndpoint } from '@prisma/client';
+import { Interval } from '@nestjs/schedule';
+import { Prisma, WebhookEndpoint } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -26,7 +27,7 @@ export type WebhookEndpointView = Omit<WebhookEndpoint, 'secretKey' | 'userId' |
  */
 export function toWebhookView(endpoint: WebhookEndpoint): WebhookEndpointView {
   const { secretKey, userId: _userId, isDeleted: _isDeleted, ...rest } = endpoint;
-  return { ...rest, secretPreview: `${secretKey.slice(0, 10)}••••` };
+  return { ...rest, secretPreview: `${secretKey.length <= 10 ? '' : secretKey.slice(0, 10)}••••` };
 }
 
 @Injectable()
@@ -113,28 +114,118 @@ export class WebhooksService {
   }
 
   /**
-   * Queues `eventType` for every active endpoint of the organization subscribed to it
-   * (or to `*`). Delivery is signed and retried in the background, so a slow
-   * or failing receiver never blocks the business operation.
+   * Stores `eventType` in the outbox for every active endpoint of the organization
+   * subscribed to it (or to `*`). Pass the transaction of the business change, so the
+   * event exists if and only if the change was committed. `flushOutbox` signs, sends
+   * and retries it, so a slow or failing receiver never blocks the operation.
    */
-  async publish(organizationId: string, eventType: WebhookEvent, payload: Record<string, unknown>) {
-    const endpoints = await this.prisma.webhookEndpoint.findMany({
+  async publish(
+    organizationId: string,
+    eventType: WebhookEvent,
+    payload: Record<string, unknown>,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
+    const endpoints = await db.webhookEndpoint.findMany({
       where: { organizationId, status: 'ACTIVE', isDeleted: false },
       select: { id: true, events: true },
     });
     const subscribed = endpoints.filter((endpoint) => subscribesTo(endpoint.events, eventType));
-    await Promise.all(
-      subscribed.map((endpoint) =>
-        this.dispatcher
-          .enqueue({ endpointId: endpoint.id, eventType, payload })
-          .catch((error: Error) =>
-            this.logger.warn(
-              `Webhook ${eventType} not queued for ${endpoint.id}: ${error.message}`,
-            ),
-          ),
-      ),
-    );
+    if (subscribed.length)
+      await db.webhookOutbox.createMany({
+        data: subscribed.map((endpoint) => ({
+          endpointId: endpoint.id,
+          eventType,
+          payload: payload as Prisma.InputJsonObject,
+        })),
+      });
     return subscribed.length;
+  }
+
+  // A lease survives worker crashes. Replayed attempts retain the event ID.
+  @Interval(1000)
+  async flushOutbox() {
+    const now = new Date();
+    const due = await this.prisma.webhookOutbox.findMany({
+      where: { sentAt: null, nextAttempt: { lte: now }, attempts: { lt: 5 } },
+      orderBy: { nextAttempt: 'asc' },
+      take: 10,
+    });
+    await Promise.all(
+      due.map(async (event) => {
+        const lease = await this.prisma.webhookOutbox.updateMany({
+          where: {
+            id: event.id,
+            sentAt: null,
+            nextAttempt: { lte: now },
+            attempts: event.attempts,
+          },
+          data: { nextAttempt: new Date(Date.now() + 60000) },
+        });
+        if (!lease.count) return;
+        const endpoint = await this.prisma.webhookEndpoint.findFirst({
+          where: { id: event.endpointId, isDeleted: false, status: 'ACTIVE' },
+        });
+        let sent = false;
+        if (endpoint && subscribesTo(endpoint.events, event.eventType as WebhookEvent)) {
+          try {
+            const result = await this.dispatcher.deliver(
+              {
+                eventId: event.id,
+                endpointId: event.endpointId,
+                eventType: event.eventType,
+                payload: event.payload as Record<string, unknown>,
+              },
+              event.attempts,
+            );
+            sent = result.success;
+          } catch {
+            this.logger.warn('Webhook delivery failed: ' + event.id);
+          }
+        }
+        const attempts = endpoint ? event.attempts + 1 : 5;
+        await this.prisma.webhookOutbox.updateMany({
+          where: { id: event.id, attempts: event.attempts, sentAt: null },
+          data: {
+            attempts,
+            sentAt: sent ? new Date() : null,
+            nextAttempt: new Date(Date.now() + 1000 * 2 ** attempts),
+          },
+        });
+        if (!sent && attempts >= 5) this.logger.error('Webhook needs review: ' + event.id);
+      }),
+    );
+  }
+
+  async failed(user: AuthUser, endpointId: string) {
+    await this.findOwned(user, endpointId);
+    return this.prisma.webhookOutbox.findMany({
+      where: { endpointId, sentAt: null, attempts: { gte: 5 } },
+      select: { id: true, eventType: true, attempts: true },
+      take: 100,
+      orderBy: { nextAttempt: 'desc' },
+    });
+  }
+
+  async replay(user: AuthUser, endpointId: string, eventId: string) {
+    const endpoint = await this.findOwned(user, endpointId);
+    if (endpoint.status !== 'ACTIVE') throw new BadRequestException();
+    await this.prisma.$transaction(async (db) => {
+      const changed = await db.webhookOutbox.updateMany({
+        where: { id: eventId, endpointId, sentAt: null, attempts: { gte: 5 } },
+        data: { attempts: 0, nextAttempt: new Date() },
+      });
+      if (!changed.count) throw new NotFoundException();
+      await this.audit.record(
+        user,
+        {
+          action: 'WEBHOOK_REPLAY',
+          resourceType: 'WEBHOOK',
+          resourceId: endpointId,
+          description: eventId,
+        },
+        db,
+      );
+    });
   }
 
   /** Sends a real, signed ping right now so the user sees the actual response. */

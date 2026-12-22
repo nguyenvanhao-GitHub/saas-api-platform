@@ -1,11 +1,20 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { User } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, User, UserRole, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
-import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { ChangePasswordDto, UpdateProfileDto } from '../presentation/http/dto/user.dto';
+import {
+  ChangePasswordDto,
+  ListUsersQuery,
+  UpdateProfileDto,
+} from '../presentation/http/dto/user.dto';
 import { BCRYPT_COST } from './auth.service';
 import { t } from '../../../shared/i18n/translate';
 
@@ -19,7 +28,10 @@ export function toPublicUser(user: User): PublicUser {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async getProfile(current: AuthUser): Promise<PublicUser> {
     return toPublicUser(await this.findActive(current.userId));
@@ -38,14 +50,56 @@ export class UsersService {
     if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
       throw new BadRequestException(t('user.wrong_password'));
     }
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(dto.newPassword, BCRYPT_COST) },
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { sessionVersion: { increment: 1 }, passwordHash },
+      });
+      await this.audit.record(
+        current,
+        { action: 'PASSWORD_CHANGED', resourceType: 'USER', resourceId: user.id },
+        tx,
+      );
     });
   }
 
-  async list(query: PaginationQueryDto) {
-    const where = { isDeleted: false };
+  /**
+   * Locks an account out, or lets it back in. Its sessions end at once and unlocking
+   * does not revive them. API keys belong to the organization and keep working.
+   */
+  async setStatus(actor: AuthUser, id: string, status: UserStatus): Promise<PublicUser> {
+    const user = await this.findActive(id);
+    // This also covers the caller: administrators cannot lock each other or themselves out.
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(t('user.cannot_lock_admin'));
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id, status: { not: status } },
+        data: { status, sessionVersion: { increment: 1 }, updatedBy: actor.email },
+      });
+      if (count === 0) return;
+      await this.audit.record(
+        actor,
+        {
+          action: status === UserStatus.LOCKED ? 'USER_LOCKED' : 'USER_UNLOCKED',
+          resourceType: 'USER',
+          resourceId: id,
+          description: user.email,
+        },
+        tx,
+      );
+    });
+    return toPublicUser(await this.findActive(id));
+  }
+
+  async list(query: ListUsersQuery) {
+    const contains = { contains: query.search, mode: 'insensitive' as const };
+    const where: Prisma.UserWhereInput = {
+      isDeleted: false,
+      ...(query.search ? { OR: [{ email: contains }, { fullName: contains }] } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.user.findMany({
         where,

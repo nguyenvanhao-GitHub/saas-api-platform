@@ -89,6 +89,40 @@ describe('path rules', () => {
     expect(pickPolicy(policies, 'GET', '/customers/42')?.id).toBe('get-customer');
     expect(pickPolicy(policies, 'POST', '/customers/42')?.id).toBe('any');
   });
+
+  it('never lets a broader rule switch off masking on a narrower path', () => {
+    const rule = (id: string, httpMethod: string, endpointPath: string, masked: boolean) => ({
+      id,
+      httpMethod,
+      endpointPath,
+      isPiiMaskingEnabled: masked,
+      isActive: true,
+    });
+    const pick = (path: string, ...policies: ReturnType<typeof rule>[]) =>
+      pickPolicy(policies, 'GET', path)?.id;
+
+    const customers = rule('customers', '*', '/customers/*', true);
+    // A method on a rule for everything, or a longer text, does not make it narrower.
+    expect(pick('/customers/1', rule('all', 'GET', '/**', false), customers)).toBe('customers');
+    expect(pick('/customers/1', rule('stars', '*', '/*/**', false), customers)).toBe('customers');
+    // An exception for one path still works, on that path only.
+    const open = rule('open', '*', '/customers/public', false);
+    expect(pick('/customers/public', customers, open)).toBe('open');
+    expect(pick('/customers/2', customers, open)).toBe('customers');
+    expect(
+      pick(
+        '/customers',
+        rule('tree', '*', '/customers/**', false),
+        rule('list', '*', '/customers', true),
+      ),
+    ).toBe('list');
+    // Two rules for the same path: the one that protects wins, in any order.
+    const off = rule('off', '*', '/customers/*', false);
+    expect(pick('/customers/1', off, customers)).toBe('customers');
+    expect(pick('/customers/1', customers, off)).toBe('customers');
+    // Changing the case of the URL is not a way around it.
+    expect(pick('/Customers/1', customers)).toBe('customers');
+  });
 });
 
 describe('CircuitBreaker', () => {

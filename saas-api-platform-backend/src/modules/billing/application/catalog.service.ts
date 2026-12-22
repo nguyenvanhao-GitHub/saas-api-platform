@@ -1,16 +1,18 @@
+import { ConfigService } from '@nestjs/config';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ApiProduct, Coupon } from '@prisma/client';
+import { ApiProduct, Coupon, Prisma } from '@prisma/client';
+import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
-import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
-import { PricingRules } from '../domain/pricing.rules';
+import { closedBillingPeriod, PricingRules } from '../domain/pricing.rules';
 import {
   CalculateQuoteDto,
   CreateCouponDto,
   UpsertProductDto,
+  ListSubscriptionsQuery,
   ValidateCouponDto,
 } from '../presentation/http/dto/billing.dto';
 import { t } from '../../../shared/i18n/translate';
@@ -19,6 +21,7 @@ import { notificationContent } from '../../../shared/i18n/notifications';
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
+const NO_COUPON = { couponCode: null, couponDiscountType: null, couponDiscountValue: null };
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
 export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
@@ -28,12 +31,17 @@ const toProductView = (product: ApiProduct): ProductView => ({
   basePrice: Number(product.basePrice),
 });
 
+const describeProduct = ({ code, planType, basePrice, rateLimitPerMinute }: ApiProduct) =>
+  `${code} ${planType} $${Number(basePrice)} ${rateLimitPerMinute}/min`;
+
 @Injectable()
 export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly webhooks: WebhooksService,
+    private readonly audit: AuditService,
+    private readonly config?: ConfigService,
   ) {}
 
   // ---- Products -----------------------------------------------------------
@@ -60,7 +68,7 @@ export class CatalogService {
     return product;
   }
 
-  async createProduct(dto: UpsertProductDto): Promise<ApiProduct> {
+  async createProduct(user: AuthUser, dto: UpsertProductDto): Promise<ApiProduct> {
     const created = await this.prisma.apiProduct.create({
       data: {
         code: dto.code ?? `API_${Date.now()}`,
@@ -71,12 +79,18 @@ export class CatalogService {
         rateLimitPerMinute: dto.rateLimitPerMinute,
       },
     });
+    await this.audit.record(user, {
+      action: 'PRODUCT_CREATED',
+      resourceType: 'PRODUCT',
+      resourceId: created.id,
+      description: describeProduct(created),
+    });
     await this.redis.delByPrefix('cache:products:');
     return created;
   }
 
-  async updateProduct(id: string, dto: UpsertProductDto): Promise<ApiProduct> {
-    await this.getProduct(id);
+  async updateProduct(user: AuthUser, id: string, dto: UpsertProductDto): Promise<ApiProduct> {
+    const before = await this.getProduct(id);
     const updated = await this.prisma.apiProduct.update({
       where: { id },
       data: {
@@ -87,47 +101,117 @@ export class CatalogService {
         rateLimitPerMinute: dto.rateLimitPerMinute,
       },
     });
+    await this.audit.record(user, {
+      action: 'PRODUCT_UPDATED',
+      resourceType: 'PRODUCT',
+      resourceId: id,
+      description: `${describeProduct(before)} -> ${describeProduct(updated)}`,
+    });
     await this.redis.delByPrefix('cache:products:');
+    await this.redis.delByPrefix('gw:route:');
     return updated;
   }
 
-  async deleteProduct(id: string): Promise<void> {
-    await this.prisma.apiProduct.update({ where: { id }, data: { isDeleted: true } });
+  async deleteProduct(user: AuthUser, id: string): Promise<void> {
+    const deleted = await this.prisma.apiProduct.update({
+      where: { id },
+      data: { isDeleted: true },
+    });
+    await this.audit.record(user, {
+      action: 'PRODUCT_DELETED',
+      resourceType: 'PRODUCT',
+      resourceId: id,
+      description: describeProduct(deleted),
+    });
     await this.redis.delByPrefix('cache:products:');
   }
 
   // ---- Subscriptions ------------------------------------------------------
 
-  async subscribe(user: AuthUser, productId: string) {
+  /**
+   * There is one row per organization and plan, and three ways to reach it:
+   * - the plan is active: nothing changes, so a double click is harmless;
+   * - it was cancelled after the last closed month: it resumes on its old terms,
+   *   because that month is still owed and must be invoiced as it was sold;
+   * - otherwise it is a new purchase. It starts today, so the months without it are
+   *   not invoiced, and a coupon can be redeemed for as long as the plan is kept.
+   */
+  async subscribe(user: AuthUser, productId: string, couponCode?: string) {
     const product = await this.getProduct(productId);
+    const include = { product: true, user: PUBLIC_USER } as const;
     // A plan belongs to the organization; the member who subscribed is recorded.
-    const subscription = await this.prisma.subscription.upsert({
-      where: { organizationId_productId: { organizationId: user.orgId, productId } },
-      update: { status: 'ACTIVE', isDeleted: false, updatedBy: user.email },
-      create: {
-        organizationId: user.orgId,
-        userId: user.userId,
-        productId,
-        createdBy: user.email,
-      },
-      include: { product: true, user: PUBLIC_USER },
-    });
-    await this.prisma.notification.create({
-      data: {
-        userId: user.userId,
-        ...notificationContent('subscribed', {
-          product: product.name,
+    const saved = await this.prisma.$transaction(async (db) => {
+      // One plan change at a time per organization, or two clicks could use two coupons.
+      await db.$queryRaw`SELECT id FROM organizations WHERE id = ${user.orgId}::uuid FOR NO KEY UPDATE`;
+      const where = { organizationId_productId: { organizationId: user.orgId, productId } };
+      const row = await db.subscription.findUnique({ where, include });
+      const current = row && !row.isDeleted ? row : null;
+      const { end } = closedBillingPeriod();
+      const owed = !!current?.cancelledAt && current.cancelledAt >= end && current.createdAt < end;
+      const keepsTerms = current && (current.status === 'ACTIVE' || owed);
+      if (keepsTerms && couponCode && couponCode !== current.couponCode) {
+        throw new BadRequestException(t('billing.coupon_new_plan_only'));
+      }
+      if (current?.status === 'ACTIVE') return current;
+
+      const terms = keepsTerms
+        ? {}
+        : {
+            createdAt: new Date(),
+            ...(couponCode ? await this.redeemCoupon(db, couponCode) : NO_COUPON),
+          };
+      const subscription = await db.subscription.upsert({
+        where,
+        update: {
+          ...terms,
+          status: 'ACTIVE',
+          cancelledAt: null,
+          isDeleted: false,
+          updatedBy: user.email,
+        },
+        create: {
+          ...terms,
+          organizationId: user.orgId,
+          userId: user.userId,
+          productId,
+          createdBy: user.email,
+        },
+        include,
+      });
+      await db.notification.create({
+        data: {
+          userId: user.userId,
+          ...notificationContent('subscribed', {
+            product: product.name,
+            planType: product.planType,
+          }),
+          type: 'SUCCESS',
+        },
+      });
+      await this.webhooks.publish(
+        user.orgId,
+        'subscription.created',
+        {
+          subscriptionId: subscription.id,
+          productCode: product.code,
           planType: product.planType,
-        }),
-        type: 'SUCCESS',
-      },
+        },
+        db,
+      );
+      await this.audit.record(
+        user,
+        {
+          action: 'SUBSCRIPTION_CREATED',
+          resourceType: 'SUBSCRIPTION',
+          resourceId: subscription.id,
+          description: [product.code, subscription.couponCode].filter(Boolean).join(', coupon '),
+        },
+        db,
+      );
+      return subscription;
     });
-    await this.webhooks.publish(user.orgId, 'subscription.created', {
-      subscriptionId: subscription.id,
-      productCode: product.code,
-      planType: product.planType,
-    });
-    return subscription;
+    await this.redis.delByPrefix('gw:route:');
+    return saved;
   }
 
   mySubscriptions(user: AuthUser) {
@@ -141,16 +225,33 @@ export class CatalogService {
   async cancelSubscription(user: AuthUser, id: string): Promise<void> {
     const sub = await this.prisma.subscription.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
+      include: { product: { select: { code: true } } },
     });
     if (!sub) throw new NotFoundException(t('billing.subscription_not_found'));
-    await this.prisma.subscription.update({
-      where: { id },
-      data: { status: 'CANCELLED', updatedBy: user.email },
+    // Only an active plan can be cancelled: cancelling again must not move the date
+    // the invoices rely on.
+    await this.prisma.$transaction(async (db) => {
+      const { count } = await db.subscription.updateMany({
+        where: { id, organizationId: user.orgId, status: 'ACTIVE' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), updatedBy: user.email },
+      });
+      if (count === 0) return;
+      await this.audit.record(
+        user,
+        {
+          action: 'SUBSCRIPTION_CANCELLED',
+          resourceType: 'SUBSCRIPTION',
+          resourceId: id,
+          description: sub.product.code,
+        },
+        db,
+      );
     });
+    await this.redis.delByPrefix('gw:route:');
   }
 
-  async allSubscriptions(query: PaginationQueryDto) {
-    const where = { isDeleted: false };
+  async allSubscriptions(query: ListSubscriptionsQuery) {
+    const where = { isDeleted: false, status: query.status };
     const [items, total] = await Promise.all([
       this.prisma.subscription.findMany({
         where,
@@ -173,34 +274,53 @@ export class CatalogService {
     });
   }
 
-  createCoupon(dto: CreateCouponDto) {
-    return this.prisma.coupon.create({
+  async createCoupon(user: AuthUser, dto: CreateCouponDto) {
+    if (dto.discountType === 'PERCENTAGE' && dto.discountValue > 100) {
+      throw new BadRequestException(t('billing.coupon_percent_max'));
+    }
+    const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    if (expiresAt && expiresAt <= new Date()) {
+      throw new BadRequestException(t('billing.coupon_expiry_past'));
+    }
+    const coupon = await this.prisma.coupon.create({
       data: {
         code: dto.code,
         discountType: dto.discountType,
         discountValue: dto.discountValue,
         maxUses: dto.maxUses,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+        expiresAt,
       },
     });
+    await this.auditCoupon(user, 'COUPON_CREATED', coupon);
+    return coupon;
   }
 
-  async deleteCoupon(id: string): Promise<void> {
-    await this.prisma.coupon.update({ where: { id }, data: { isDeleted: true } });
+  async deleteCoupon(user: AuthUser, id: string): Promise<void> {
+    const coupon = await this.prisma.coupon.update({ where: { id }, data: { isDeleted: true } });
+    await this.auditCoupon(user, 'COUPON_DELETED', coupon);
+  }
+
+  private auditCoupon(user: AuthUser, action: string, coupon: Coupon) {
+    const unit = coupon.discountType === 'PERCENTAGE' ? '%' : ' USD';
+    return this.audit.record(user, {
+      action,
+      resourceType: 'COUPON',
+      resourceId: coupon.id,
+      description: `${coupon.code}: -${Number(coupon.discountValue)}${unit}, ${coupon.maxUses} uses`,
+    });
   }
 
   async validateCoupon(dto: ValidateCouponDto) {
     const coupon = await this.findUsableCoupon(dto.code);
-    const value = Number(coupon.discountValue);
-    const discountedAmount =
-      coupon.discountType === 'PERCENTAGE'
-        ? Number(((dto.originalPrice * value) / 100).toFixed(2))
-        : Math.min(dto.originalPrice, value);
-    return {
-      ...coupon,
-      discountedAmount,
-      finalPrice: Math.max(0, Number((dto.originalPrice - discountedAmount).toFixed(2))),
-    };
+    const result = PricingRules.calculate({
+      planType: 'FIXED',
+      basePriceUsd: dto.originalPrice,
+      requestsUsed: 0,
+      vatRate: 0,
+      couponDiscountType: coupon.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT',
+      couponDiscountValue: Number(coupon.discountValue),
+    });
+    return { ...coupon, discountedAmount: result.discountUsd, finalPrice: result.totalUsd };
   }
 
   async quote(dto: CalculateQuoteDto) {
@@ -211,6 +331,7 @@ export class CatalogService {
       planType: dto.planType,
       basePriceUsd: dto.basePriceUsd,
       requestsUsed: dto.requestsUsed,
+      vndExchangeRate: Number(this.config?.get('USD_VND_RATE', 25450) ?? 25450),
       couponDiscountType: coupon?.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT' | undefined,
       couponDiscountValue: coupon ? Number(coupon.discountValue) : undefined,
     });
@@ -218,8 +339,27 @@ export class CatalogService {
     return { ...quote, appliedCouponCode: coupon?.code ?? null };
   }
 
-  private async findUsableCoupon(code: string): Promise<Coupon> {
-    const coupon = await this.prisma.coupon.findFirst({
+  /** Uses the coupon once and returns the terms to save on the subscription. */
+  private async redeemCoupon(db: Prisma.TransactionClient, code: string) {
+    const coupon = await this.findUsableCoupon(code, db);
+    // Checked again while counting, so two buyers cannot both take the last use.
+    const { count } = await db.coupon.updateMany({
+      where: { id: coupon.id, timesUsed: { lt: coupon.maxUses } },
+      data: { timesUsed: { increment: 1 } },
+    });
+    if (count === 0) throw new BadRequestException(t('billing.coupon_used_up'));
+    return {
+      couponCode: coupon.code,
+      couponDiscountType: coupon.discountType,
+      couponDiscountValue: coupon.discountValue,
+    };
+  }
+
+  private async findUsableCoupon(
+    code: string,
+    db: Pick<Prisma.TransactionClient, 'coupon'> = this.prisma,
+  ): Promise<Coupon> {
+    const coupon = await db.coupon.findFirst({
       where: { code, status: 'ACTIVE', isDeleted: false },
     });
     if (!coupon) throw new NotFoundException(t('billing.coupon_invalid'));

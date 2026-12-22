@@ -9,7 +9,8 @@ import { CurrentUser, Public } from '../../../../shared/auth/decorators';
 import { permissionsFor } from '../../../../shared/auth/permissions';
 import { ok } from '../../../../shared/http/api-response';
 import { AuthService, IssuedSession } from '../../application/auth.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { EmailActions } from '../../application/email-actions.service';
+import { RecoveryDto, ResetDto, ActionTokenDto, LoginDto, RegisterDto } from './dto/auth.dto';
 import { SwitchOrganizationDto } from './dto/organization.dto';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
 import { AuthSessionResponse } from './dto/auth.responses';
@@ -29,6 +30,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly actions: EmailActions,
     config: ConfigService,
   ) {
     this.cookieOptions = {
@@ -37,6 +39,37 @@ export class AuthController {
       sameSite: 'strict',
       path: '/api/v1/auth',
     };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async forgot(@Body() dto: RecoveryDto) {
+    await this.actions.request(dto.email, 'RESET');
+  }
+  @Public()
+  @Post('reset-password')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async reset(@Body() dto: ResetDto) {
+    await this.actions.consume(dto.token, 'RESET', undefined, dto.password);
+  }
+  @Post('request-verification')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async requestVerification(@CurrentUser() user: AuthUser) {
+    await this.actions.request(user.email, 'VERIFY');
+  }
+  @Post('verify-email')
+  @HttpCode(204)
+  async verify(@CurrentUser() user: AuthUser, @Body() dto: ActionTokenDto) {
+    await this.actions.consume(dto.token, 'VERIFY', user.userId);
+  }
+  @Post('accept-invitation')
+  @HttpCode(204)
+  async accept(@CurrentUser() user: AuthUser, @Body() dto: ActionTokenDto) {
+    await this.actions.consume(dto.token, 'INVITE', user.userId);
   }
 
   @Public()

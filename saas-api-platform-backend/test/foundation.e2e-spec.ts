@@ -1,3 +1,9 @@
+import { ConfigService } from '@nestjs/config';
+import { TOTP, Secret } from 'otpauth';
+import { randomUUID } from 'crypto';
+import { closedBillingPeriod } from '../src/modules/billing/domain/pricing.rules';
+import { UsageReconciler } from '../src/modules/gateway/application/usage-reconciler.service';
+import { LogRetention } from '../src/modules/observability/application/log-retention.service';
 import { createServer, IncomingHttpHeaders } from 'http';
 import { AddressInfo } from 'net';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -5,7 +11,13 @@ import * as request from 'supertest';
 import { VietQrRules } from '../src/modules/billing/domain/vietqr.rules';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { signWebhook } from '../src/modules/webhooks/infrastructure/webhook-dispatcher';
-import { createAdminAndLogin, createTestApp, registerAndLogin, resetDatabase } from './helpers';
+import {
+  createAdminAndLogin,
+  createTestApp,
+  registerAndLogin,
+  resetDatabase,
+  subscribedLastMonth,
+} from './helpers';
 
 describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
   let app: NestExpressApplication;
@@ -26,6 +38,45 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
   });
 
   describe('platform', () => {
+    it('binds administrator sessions to TOTP enrollment and rejects code replay', async () => {
+      const config = app.get(ConfigService);
+      const email = 'mfa@test.local';
+      const oldToken = await createAdminAndLogin(app, prisma, email);
+      const admin = await prisma.user.findUniqueOrThrow({ where: { email } });
+      const secret = new Secret({ size: 20 });
+      const otp = new TOTP({ secret });
+      // Nest gives the validated startup environment priority over config.set().
+      // Change only the seed map to simulate restarting the server with a rotated key.
+      let keys = JSON.stringify({ [admin.id]: secret.base32 });
+      const get = config.get.bind(config);
+      const source = jest
+        .spyOn(config, 'get')
+        .mockImplementation((key, fallback) =>
+          key === 'ADMIN_TOTP_SECRETS' ? keys : get(key, fallback),
+        );
+      try {
+        const login = (token?: string) =>
+          http.post('/api/v1/auth/login').send({ email, password: 'Admin1234', otp: token });
+        const me = (token: string) =>
+          http.get('/api/v1/auth/me').set('Authorization', 'Bearer ' + token);
+        await me(oldToken).expect(401);
+        expect((await login().expect(401)).body.code).toBe('MFA_REQUIRED');
+        const code = otp.generate();
+        const ok = await login(code).expect(200);
+        await me(ok.body.data.accessToken).expect(200);
+        expect((await login(code).expect(401)).body.code).toBe('MFA_INVALID');
+        const refresh = (cookie: unknown) =>
+          http.post('/api/v1/auth/refresh-token').set('Cookie', String(cookie).split(';')[0]);
+        const rotated = await refresh(ok.headers['set-cookie']).expect(200);
+        await me(rotated.body.data.accessToken).expect(200);
+        keys = JSON.stringify({ [admin.id]: new Secret({ size: 20 }).base32 });
+        await me(rotated.body.data.accessToken).expect(401);
+        await refresh(rotated.headers['set-cookie']).expect(401);
+      } finally {
+        source.mockRestore();
+      }
+    });
+
     it('reports real dependency health', async () => {
       const res = await http.get('/api/v1/health').expect(200);
       const db = res.body.data.components.find(
@@ -65,6 +116,21 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
   });
 
   describe('identity', () => {
+    it('answers 413 for a body over 1 MB and 400 for one it cannot read', async () => {
+      const send = (body: string) =>
+        http
+          .post('/api/v1/auth/login')
+          .set('Content-Type', 'application/json')
+          .set('Accept-Language', 'en')
+          .send(body);
+      const large = await send(JSON.stringify({ email: 'a'.repeat(1024 * 1024) })).expect(413);
+      expect(large.body).toMatchObject({
+        code: 'PAYLOAD_TOO_LARGE',
+        detail: 'The request body is too large (1 MB at most)',
+      });
+      await send('{"email":').expect(400);
+    });
+
     it('never exposes password hashes; refresh token only travels in an httpOnly cookie', async () => {
       const reg = await http
         .post('/api/v1/auth/register')
@@ -157,6 +223,187 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
     });
   });
 
+  describe('administration', () => {
+    it('locks an account out of every session, and lets it back in with a new login', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      const session = await http
+        .post('/api/v1/auth/register')
+        .send({ email: 'abuse@test.local', password: 'Secret123', fullName: 'Abuse' })
+        .expect(201);
+      const cookie = String(session.headers['set-cookie']).split(';')[0];
+      const { accessToken, userId } = session.body.data;
+      const setStatus = (id: string, status: string, token = admin) =>
+        http
+          .patch(`/api/v1/users/${id}/status`)
+          .set('Authorization', `Bearer ${token}`)
+          .set('Accept-Language', 'en')
+          .send({ status });
+      const login = () =>
+        http
+          .post('/api/v1/auth/login')
+          .set('Accept-Language', 'en')
+          .send({ email: 'abuse@test.local', password: 'Secret123' });
+
+      await setStatus(userId, 'LOCKED', accessToken).expect(403);
+      await setStatus(userId, 'BANNED').expect(400);
+      const locked = await setStatus(userId, 'LOCKED').expect(200);
+      expect(locked.body.message).toBe('Account abuse@test.local locked');
+      expect(locked.body.data).toMatchObject({ status: 'LOCKED' });
+      expect(locked.body.data.passwordHash).toBeUndefined();
+      // Locking twice changes nothing and is recorded once.
+      await setStatus(userId, 'LOCKED').expect(200);
+
+      const me = () => http.get('/api/v1/users/me').set('Authorization', `Bearer ${accessToken}`);
+      const refresh = () => http.post('/api/v1/auth/refresh-token').set('Cookie', cookie);
+      await me().expect(401);
+      await refresh().expect(401);
+      expect((await login().expect(401)).body.detail).toBe('This account is locked');
+
+      await setStatus(userId, 'ACTIVE').expect(200);
+      await me().expect(401);
+      await login().expect(200);
+
+      const audit = await prisma.auditLog.findMany({
+        where: { resourceId: userId, action: { startsWith: 'USER_' } },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(audit.map((entry) => [entry.action, entry.userEmail])).toEqual([
+        ['USER_LOCKED', 'admin@test.local'],
+        ['USER_UNLOCKED', 'admin@test.local'],
+      ]);
+      const self = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@test.local' } });
+      await setStatus(self.id, 'LOCKED').expect(403);
+    });
+
+    it('finds customers, their plans and their invoices, for administrators only', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      const token = await registerAndLogin(app, 'buyer@acme.test');
+      await registerAndLogin(app, 'other@test.local');
+      const get = (path: string, as = admin) =>
+        http.get(`/api/v1/${path}`).set('Authorization', `Bearer ${as}`);
+      const product = await http
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ name: 'Pro', basePrice: 10, planType: 'FIXED', rateLimitPerMinute: 60 })
+        .expect(201);
+      await http
+        .post(`/api/v1/subscriptions/${product.body.data.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(201);
+      await subscribedLastMonth(prisma);
+      await http
+        .post('/api/v1/invoices/generate')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(201);
+
+      const found = await get('users?search=ACME').expect(200);
+      expect(found.body.data.content.map((user: { email: string }) => user.email)).toEqual([
+        'buyer@acme.test',
+      ]);
+      for (const [path, open, closed] of [
+        ['subscriptions/admin', 'ACTIVE', 'CANCELLED'],
+        ['invoices/admin', 'PENDING', 'PAID'],
+      ]) {
+        const all = await get(`${path}?status=${open}`).expect(200);
+        expect(all.body.data).toMatchObject({
+          totalElements: 1,
+          content: [
+            {
+              status: open,
+              user: { email: 'buyer@acme.test' },
+              organization: { name: "Test User's workspace" },
+            },
+          ],
+        });
+        expect((await get(`${path}?status=${closed}`)).body.data.totalElements).toBe(0);
+        await get(`${path}?status=ANY`).expect(400);
+        await get(path, token).expect(403);
+      }
+    });
+
+    it('deletes old logs and keeps what proves a bill', async () => {
+      await registerAndLogin(app, 'logs@test.local');
+      const { id: userId } = await prisma.user.findFirstOrThrow();
+      const { id: organizationId } = await prisma.organization.findFirstOrThrow();
+      const endpoint = await prisma.webhookEndpoint.create({
+        data: { organizationId, userId, targetUrl: 'https://hooks.test', secretKey: 's' },
+      });
+      const now = new Date();
+      const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 3600_000);
+      for (const [name, age] of [
+        ['old', 31],
+        ['new', 29],
+      ] as const) {
+        const at = daysAgo(age);
+        await prisma.requestTrace.create({
+          data: {
+            traceId: name,
+            spanId: 's',
+            serviceName: 'gateway',
+            endpoint: '/x',
+            httpMethod: 'GET',
+            httpStatus: 200,
+            durationMs: 1,
+            timestamp: at,
+          },
+        });
+        await prisma.webhookDeliveryLog.create({
+          data: { endpointId: endpoint.id, eventType: name, payload: '{}', createdAt: at },
+        });
+        const event = { endpointId: endpoint.id, payload: {} };
+        await prisma.webhookOutbox.createMany({
+          data: [
+            { ...event, eventType: `${name} sent`, sentAt: at, nextAttempt: at },
+            { ...event, eventType: `${name} failed`, attempts: 5, nextAttempt: at },
+            { ...event, eventType: `${name} waiting`, attempts: 4, nextAttempt: at },
+          ],
+        });
+        await prisma.usageEvent.create({
+          data: {
+            requestId: name,
+            organizationId,
+            upstreamApiId: randomUUID(),
+            occurredAt: daysAgo(400),
+            httpStatus: 200,
+            cached: false,
+            state: 'DELIVERED',
+          },
+        });
+      }
+      await prisma.notification.createMany({
+        data: [89, 91].map((age) => ({
+          userId,
+          title: `${age} days`,
+          content: '',
+          createdAt: daysAgo(age),
+        })),
+      });
+      const audits = await prisma.auditLog.count();
+
+      await expect(app.get(LogRetention).run(now)).resolves.toEqual({
+        request_traces: 1,
+        webhook_delivery_logs: 1,
+        webhook_outbox: 2,
+        notifications: 1,
+      });
+
+      expect((await prisma.requestTrace.findMany()).map((row) => row.traceId)).toEqual(['new']);
+      expect((await prisma.webhookDeliveryLog.findMany()).map((row) => row.eventType)).toEqual([
+        'new',
+      ]);
+      const waiting = await prisma.webhookOutbox.findMany({ orderBy: { eventType: 'asc' } });
+      expect(waiting.map((row) => row.eventType)).toEqual([
+        'new failed',
+        'new sent',
+        'new waiting',
+        'old waiting',
+      ]);
+      expect((await prisma.notification.findMany()).map((row) => row.title)).toEqual(['89 days']);
+      expect(await prisma.usageEvent.count()).toBe(2);
+      expect(await prisma.auditLog.count()).toBe(audits);
+    });
+  });
+
   describe('support tickets', () => {
     it('enforces workflow permissions, ownership and valid transitions', async () => {
       const customer = await registerAndLogin(app, 'customer@test.local');
@@ -205,6 +452,64 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .set('Authorization', `Bearer ${stranger}`)
         .expect(200);
       expect(list.body.data.totalElements).toBe(0);
+    });
+
+    it('shows internal notes to staff and never to the customer', async () => {
+      const customer = await registerAndLogin(app, 'customer@test.local');
+      const admin = await createAdminAndLogin(app, prisma);
+      const ticket = await http
+        .post('/api/v1/support-tickets')
+        .set('Authorization', `Bearer ${customer}`)
+        .send({ title: 'Gateway returns 429', description: 'Burst limit too low' })
+        .expect(201);
+      for (const body of [{ body: 'We are looking into it' }, { body: 'VIP', isInternal: true }]) {
+        await http
+          .post(`/api/v1/support-tickets/${ticket.body.data.id}/comments`)
+          .set('Authorization', `Bearer ${admin}`)
+          .send(body)
+          .expect(201);
+      }
+      const comments = async (token: string) => {
+        const list = await http
+          .get('/api/v1/support-tickets')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        return list.body.data.content[0].comments.map((c: { body: string }) => c.body);
+      };
+      expect(await comments(customer)).toEqual(['We are looking into it']);
+      expect(await comments(admin)).toEqual(['We are looking into it', 'VIP']);
+
+      // One reply, so one notification: the note must not even show that it exists.
+      const bell = await http
+        .get('/api/v1/notifications/me')
+        .set('Authorization', `Bearer ${customer}`)
+        .set('Accept-Language', 'en')
+        .expect(200);
+      expect(bell.body.data.content).toHaveLength(1);
+      expect(bell.body.data.content[0].content).toContain('"Gateway returns 429"');
+      expect(bell.body.data.content[0]).not.toHaveProperty('emailNextAt');
+    });
+
+    it('shows late tickets as late, and answers a title that is too long with 400', async () => {
+      const customer = await registerAndLogin(app, 'customer@test.local');
+      const open = (title: string) =>
+        http
+          .post('/api/v1/support-tickets')
+          .set('Authorization', `Bearer ${customer}`)
+          .send({ title, description: 'Burst limit too low' });
+      await open('x'.repeat(201)).expect(400);
+      await open('   ').expect(400);
+      await open('x'.repeat(200)).expect(201);
+      const late = async () => {
+        const list = await http
+          .get('/api/v1/support-tickets')
+          .set('Authorization', `Bearer ${customer}`)
+          .expect(200);
+        return list.body.data.content[0].slaBreached;
+      };
+      expect(await late()).toBe(false);
+      await prisma.supportTicket.updateMany({ data: { slaResponseDueAt: new Date(0) } });
+      expect(await late()).toBe(true);
     });
   });
 
@@ -259,6 +564,173 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
   });
 
   describe('payments', () => {
+    it('settles lost deliveries and issues one closed UTC month under concurrent requests', async () => {
+      const reg = await http
+        .post('/api/v1/auth/register')
+        .send({
+          email: 'period@test.local',
+          password: 'Secret123',
+          fullName: 'Period Test',
+        })
+        .expect(201);
+      const auth = 'Bearer ' + reg.body.data.accessToken;
+      const organizationId = reg.body.data.organization.id;
+      const product = await prisma.apiProduct.create({
+        data: { code: 'PERIOD', name: 'Period', planType: 'METERED', basePrice: 10 },
+      });
+      await http
+        .post('/api/v1/subscriptions/' + product.id)
+        .set('Authorization', auth)
+        .expect(201);
+      await subscribedLastMonth(prisma, organizationId);
+      const { start, end } = closedBillingPeriod();
+      const event = {
+        organizationId,
+        upstreamApiId: randomUUID(),
+        httpStatus: 200,
+        cached: false,
+        occurredAt: start,
+      };
+      await prisma.usageEvent.createMany({
+        data: [
+          { ...event, requestId: 'lost' },
+          { ...event, requestId: 'in-flight', occurredAt: new Date() },
+          { ...event, requestId: 'delivered', state: 'DELIVERED' },
+          { ...event, requestId: 'running-month', occurredAt: end, state: 'DELIVERED' },
+          {
+            ...event,
+            requestId: 'previous',
+            occurredAt: new Date(start.getTime() - 1),
+            state: 'DELIVERED',
+          },
+          { ...event, requestId: 'foreign', organizationId: randomUUID(), state: 'DELIVERED' },
+          { ...event, requestId: 'cached', cached: true, state: 'DELIVERED' },
+          { ...event, requestId: 'cancelled', state: 'ABORTED' },
+        ],
+      });
+      const issue = () => http.post('/api/v1/invoices/generate').set('Authorization', auth);
+      await issue().expect(400);
+      expect(await prisma.invoice.count()).toBe(0);
+      await expect(app.get(UsageReconciler).run()).resolves.toBe(1);
+      const state = async (requestId: string) =>
+        (await prisma.usageEvent.findUniqueOrThrow({ where: { requestId } })).state;
+      expect(await state('lost')).toBe('ABORTED');
+      expect(await state('in-flight')).toBe('PENDING');
+      const results = await Promise.all(Array.from({ length: 4 }, () => issue().expect(201)));
+      expect(new Set(results.map((res) => res.body.data.id)).size).toBe(1);
+      const saved = await prisma.invoice.findMany({ where: { organizationId } });
+      expect(saved).toHaveLength(1);
+      expect(saved[0].periodStart).toEqual(start);
+      expect(saved[0].periodEnd).toEqual(end);
+      expect(saved[0].breakdown).toMatchObject({ requests: 2 });
+      expect(Number(saved[0].amountVnd)).toBe(279950);
+    });
+
+    it('bills a closed month after a cancellation, but not the gap before buying again', async () => {
+      const product = await prisma.apiProduct.create({
+        data: { code: 'PLAN', name: 'Plan', planType: 'FIXED', basePrice: 10 },
+      });
+      const { start, end } = closedBillingPeriod();
+      const post = (token: string, path: string) =>
+        http.post('/api/v1/' + path).set('Authorization', 'Bearer ' + token);
+
+      // Cancelled this month: last month was still used, so it is still owed.
+      const left = await registerAndLogin(app, 'left@test.local');
+      const sub = await post(left, 'subscriptions/' + product.id).expect(201);
+      await subscribedLastMonth(prisma);
+      await post(left, 'subscriptions/' + sub.body.data.id + '/cancel').expect(200);
+      const invoice = await post(left, 'invoices/generate').expect(201);
+      expect(Number(invoice.body.data.amount)).toBe(11);
+
+      // Cancelled before that month and bought again after it: nothing is owed for it.
+      const back = await registerAndLogin(app, 'back@test.local');
+      const old = await post(back, 'subscriptions/' + product.id).expect(201);
+      const before = new Date(start.getTime() - 1);
+      await prisma.subscription.update({
+        where: { id: old.body.data.id },
+        data: { status: 'CANCELLED', createdAt: before, cancelledAt: before },
+      });
+      await post(back, 'invoices/generate').expect(400);
+      // Cancelling once more used to look like a cancellation made today.
+      await post(back, 'subscriptions/' + old.body.data.id + '/cancel').expect(200);
+      await post(back, 'invoices/generate').expect(400);
+      const again = await post(back, 'subscriptions/' + product.id).expect(201);
+      expect(again.body.data.id).toBe(old.body.data.id);
+      const row = await prisma.subscription.findUniqueOrThrow({ where: { id: old.body.data.id } });
+      expect(row.status).toBe('ACTIVE');
+      expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(end.getTime());
+      await post(back, 'invoices/generate').expect(400);
+    });
+
+    it('still bills the last month when a plan is cancelled and bought back this month', async () => {
+      const product = await prisma.apiProduct.create({
+        data: { code: 'BACK', name: 'Back', planType: 'FIXED', basePrice: 10 },
+      });
+      const token = await registerAndLogin(app, 'undo@test.local');
+      const post = (path: string) =>
+        http.post('/api/v1/' + path).set('Authorization', 'Bearer ' + token);
+      const sub = await post('subscriptions/' + product.id).expect(201);
+      await subscribedLastMonth(prisma);
+      await post('subscriptions/' + sub.body.data.id + '/cancel').expect(200);
+      await post('subscriptions/' + product.id).expect(201);
+      const invoice = await post('invoices/generate').expect(201);
+      expect(invoice.body.data.amount).toBe(11);
+    });
+
+    it('charges the price a coupon promised, and uses it once per plan bought', async () => {
+      const admin = await createAdminAndLogin(app, prisma);
+      await http
+        .post('/api/v1/coupons')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ code: 'HALF', discountType: 'PERCENTAGE', discountValue: 50, maxUses: 1 })
+        .expect(201);
+      const product = await prisma.apiProduct.create({
+        data: { code: 'GROWTH', name: 'Growth', planType: 'TIERED', basePrice: 49 },
+      });
+      const buy = (token: string, couponCode?: string) =>
+        http
+          .post('/api/v1/subscriptions/' + product.id)
+          .set('Authorization', 'Bearer ' + token)
+          .send({ couponCode });
+      const uses = async () =>
+        (await prisma.coupon.findFirstOrThrow({ where: { code: 'HALF' } })).timesUsed;
+
+      const first = await registerAndLogin(app, 'first@test.local');
+      const second = await registerAndLogin(app, 'second@test.local');
+      // Four clicks at once are one purchase and one use of the coupon.
+      const clicks = await Promise.all([1, 2, 3, 4].map(() => buy(first, 'half').expect(201)));
+      expect(new Set(clicks.map((res) => res.body.data.id)).size).toBe(1);
+      expect(clicks[0].body.data).toMatchObject({ couponCode: 'HALF', couponDiscountValue: 50 });
+      expect(await uses()).toBe(1);
+      expect(await prisma.notification.count({ where: { type: 'SUCCESS' } })).toBe(1);
+
+      // No use left: the purchase is refused rather than made at full price.
+      await buy(second, 'HALF').expect(400);
+      expect(await prisma.subscription.count()).toBe(1);
+      const trail = await prisma.auditLog.findMany({
+        where: { resourceType: { in: ['COUPON', 'SUBSCRIPTION'] } },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(trail.map((entry) => [entry.action, entry.description])).toEqual([
+        ['COUPON_CREATED', 'HALF: -50%, 1 uses'],
+        ['SUBSCRIPTION_CREATED', 'GROWTH, coupon HALF'],
+      ]);
+
+      // Deleting the coupon does not change a price that was already agreed.
+      await prisma.coupon.updateMany({ data: { isDeleted: true } });
+      await subscribedLastMonth(prisma);
+      const invoice = await http
+        .post('/api/v1/invoices/generate')
+        .set('Authorization', 'Bearer ' + first)
+        .expect(201);
+      expect(invoice.body.data.amount).toBe(26.95); // 49 - 50% + 10% VAT
+      expect(invoice.body.data.breakdown.items[0]).toMatchObject({
+        subtotal: 49,
+        discount: 24.5,
+        couponCode: 'HALF',
+      });
+    });
+
     it('only settles signed bank callbacks, exactly once', async () => {
       const token = await registerAndLogin(app, 'payer@test.local');
       const product = await prisma.apiProduct.create({
@@ -268,6 +740,7 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         .post(`/api/v1/subscriptions/${product.id}`)
         .set('Authorization', `Bearer ${token}`)
         .expect(201);
+      await subscribedLastMonth(prisma);
       const invoice = await http
         .post('/api/v1/invoices/generate')
         .set('Authorization', `Bearer ${token}`)
@@ -438,7 +911,7 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
             .set('Authorization', `Bearer ${token}`)
             .expect(201);
         const waitFor = async (count: number) => {
-          for (let attempt = 0; attempt < 40 && received.length < count; attempt++) {
+          for (let attempt = 0; attempt < 120 && received.length < count; attempt++) {
             await new Promise((resolve) => setTimeout(resolve, 50));
           }
           expect(received).toHaveLength(count);
@@ -449,7 +922,7 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
           return header === signWebhook(delivery.body, key, timestamp);
         };
 
-        await subscribe();
+        const subscription = await subscribe();
         await waitFor(1);
         expect(JSON.parse(received[0].body)).toMatchObject({
           type: 'subscription.created',
@@ -464,10 +937,35 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
           .expect(200);
         const next = rotated.body.data.secret as string;
         expect(next).not.toBe(secret);
+        // Subscribing to a plan that is already active announces nothing.
+        await http
+          .post(`/api/v1/subscriptions/${subscription.body.data.id}/cancel`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
         await subscribe();
         await waitFor(2);
         expect(signedWith(received[1], next)).toBe(true);
         expect(signedWith(received[1], secret)).toBe(false);
+        const dead = await prisma.webhookOutbox.create({
+          data: {
+            endpointId: id,
+            eventType: 'subscription.created',
+            payload: { example: true },
+            attempts: 5,
+          },
+        });
+        const auth = 'Bearer ' + token;
+        const failed = await http
+          .get('/api/v1/webhooks/' + id + '/failed')
+          .set('Authorization', auth)
+          .expect(200);
+        expect(failed.body.data[0].id).toBe(dead.id);
+        const replay = () =>
+          http.post('/api/v1/webhooks/' + id + '/replay/' + dead.id).set('Authorization', auth);
+        await replay().expect(204);
+        await replay().expect(404);
+        await waitFor(3);
+        expect(JSON.parse(received[2].body).id).toBe(dead.id);
       } finally {
         receiver.closeAllConnections();
         await new Promise((resolve) => receiver.close(resolve));

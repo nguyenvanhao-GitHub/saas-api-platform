@@ -66,9 +66,12 @@ function setup(
       }),
     },
     invoice: {
+      findFirst: jest.fn(() =>
+        Promise.resolve(state.invoiceStatus === 'PAID' ? { id: 'inv-1' } : null),
+      ),
       updateMany: jest.fn((args: { where: { id: string } }) => {
         invoiceUpdates.push(args);
-        if (state.invoiceStatus === 'PAID') return Promise.resolve({ count: 0 });
+        if (state.invoiceStatus !== 'PENDING') return Promise.resolve({ count: 0 });
         state.invoiceStatus = 'PAID';
         return Promise.resolve({ count: 1 });
       }),
@@ -104,8 +107,11 @@ function setup(
   const webhooks = { publish: jest.fn().mockResolvedValue(undefined) };
   const config = {
     get: (key: string, fallback?: unknown) =>
-      ({ USD_VND_RATE: RATE, PAYMENTS_SANDBOX: options.sandbox ? 'true' : 'false' })[key] ??
-      fallback,
+      ({
+        PAYMENTS_ENABLED: 'true',
+        USD_VND_RATE: RATE,
+        PAYMENTS_SANDBOX: options.sandbox ? 'true' : 'false',
+      })[key] ?? fallback,
   };
   const service = new PaymentsService(
     prisma as unknown as PrismaService,
@@ -140,7 +146,7 @@ describe('PaymentsService', () => {
         duplicate: false,
       });
       expect(invoiceUpdates).toEqual([
-        { where: { id: 'inv-1', status: { not: 'PAID' } }, data: { status: 'PAID' } },
+        { where: { id: 'inv-1', status: 'PENDING', isDeleted: false }, data: { status: 'PAID' } },
       ]);
       expect(realtime.emitNotification).toHaveBeenCalledWith('user-1', {
         event: 'invoice:paid',
@@ -150,6 +156,7 @@ describe('PaymentsService', () => {
         'org-1',
         'invoice.paid',
         expect.objectContaining({ invoiceNumber: 'INV-2026-0007', paidVnd: 499_750 }),
+        expect.any(Object),
       );
     });
 
@@ -200,6 +207,22 @@ describe('PaymentsService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it.each([
+      ['PENDING', 499751],
+      ['CANCELLED', 499750],
+    ] as const)(
+      'preserves an unmatched transfer for review on %s invoices',
+      async (invoiceStatus, amount) => {
+        const { service, webhooks, realtime, transactions, state } = setup({ invoiceStatus });
+        const result = await service.settleVerifiedCallback(callback({ amount }));
+        expect(result.status).toBe('REVIEW_REQUIRED');
+        expect((await service.settleVerifiedCallback(callback({ amount }))).duplicate).toBe(true);
+        expect(transactions.size).toBe(1);
+        expect(state.invoiceStatus).toBe(invoiceStatus);
+        expect(webhooks.publish).not.toHaveBeenCalled();
+        expect(realtime.emitNotification).not.toHaveBeenCalled();
+      },
+    );
     it('rejects an underpayment and leaves the invoice unpaid', async () => {
       const { service, invoiceUpdates } = setup();
       await expect(

@@ -38,19 +38,15 @@ export class AlertsService {
 
   async sendTest(user: AuthUser, id: string): Promise<void> {
     const alert = await this.findOwned(user, id);
-    await this.prisma.$transaction([
-      this.prisma.usageAlert.update({
-        where: { id },
-        data: { isTriggered: true, lastTriggeredAt: new Date() },
-      }),
-      this.prisma.notification.create({
-        data: {
-          userId: user.userId,
-          ...notificationContent('alert_test', { threshold: alert.thresholdPercentage }),
-          type: 'WARNING',
-        },
-      }),
-    ]);
+    // The rule itself is left alone: marking it as fired would keep the real alert
+    // silent for the rest of the month.
+    await this.prisma.notification.create({
+      data: {
+        userId: user.userId,
+        ...notificationContent('alert_test', { threshold: alert.thresholdPercentage }),
+        type: 'WARNING',
+      },
+    });
   }
 
   private async findOwned(user: AuthUser, id: string) {
@@ -62,6 +58,9 @@ export class AlertsService {
   }
 }
 
+/** Bookkeeping of the email copy, of no use to the reader. */
+const NOT_SHOWN = { emailNextAt: true, emailAttempts: true, emailedAt: true } as const;
+
 @Injectable()
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -71,13 +70,15 @@ export class NotificationsService {
     const [items, total] = await Promise.all([
       this.prisma.notification.findMany({
         where,
+        omit: NOT_SHOWN,
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
       }),
       this.prisma.notification.count({ where }),
     ]);
-    return toPageResponse(items.map(localizeNotification), total, query.page, query.size);
+    const content = items.map((item) => localizeNotification(item));
+    return toPageResponse(content, total, query.page, query.size);
   }
 
   unreadCount(user: AuthUser) {
@@ -94,6 +95,7 @@ export class NotificationsService {
     const updated = await this.prisma.notification.update({
       where: { id },
       data: { isRead: true, readAt: new Date() },
+      omit: NOT_SHOWN,
     });
     return localizeNotification(updated);
   }

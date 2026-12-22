@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -70,6 +70,15 @@ describe('ApiKeysService', () => {
     expect(data).toMatchObject({ organizationId: 'org-1', ipWhitelist: null });
     expect(created).not.toHaveProperty('keyHash');
     expect(created.maskedKey).toMatch(/^sk_live_.{4}•+$/);
+  });
+
+  it('refuses a key that would already be expired', async () => {
+    const { service, tx } = setup();
+    const create = (expiresAt: string) =>
+      service.create(user, { keyName: 'ci', allowedApis: [], rateLimitPerMinute: 60, expiresAt });
+    await expect(create('2020-01-01T00:00:00.000Z')).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.apiKey.create).not.toHaveBeenCalled();
+    await expect(create(new Date(Date.now() + 60_000).toISOString())).resolves.toBeDefined();
   });
 
   it('never exposes the hash in lists, and only lists the current organization', async () => {

@@ -58,7 +58,7 @@ function setup(options: {
       }),
     },
     subscription: { count: jest.fn().mockResolvedValue(options.meteredPlans ?? 1) },
-    requestTrace: { count: jest.fn().mockResolvedValue(options.requests) },
+    usageEvent: { count: jest.fn().mockResolvedValue(options.requests) },
     $transaction: jest.fn((ops: Array<Promise<unknown>>) => Promise.all(ops)),
   };
   let held = options.locked ?? false;
@@ -139,7 +139,7 @@ describe('UsageAlertEvaluator', () => {
       requests: 900,
     });
     await expect(evaluator.run(NOW)).resolves.toBe(2);
-    expect(prisma.requestTrace.count).toHaveBeenCalledTimes(1);
+    expect(prisma.usageEvent.count).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when another instance holds the lock', async () => {

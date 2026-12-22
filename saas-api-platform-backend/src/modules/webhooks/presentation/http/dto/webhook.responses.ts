@@ -70,3 +70,9 @@ export class WebhookDeliveryLogResponse {
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
 }
+
+export class FailedDeliveryResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() eventType!: string;
+  @ApiProperty() attempts!: number;
+}

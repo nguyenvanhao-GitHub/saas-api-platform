@@ -55,6 +55,11 @@ export class CircuitBreaker {
     this.probeInFlight = false;
   }
 
+  /** The call ended without saying anything about the upstream. A probe slot is given back. */
+  onAbandoned(): void {
+    this.probeInFlight = false;
+  }
+
   onFailure(): void {
     this.probeInFlight = false;
     this.failures += 1;

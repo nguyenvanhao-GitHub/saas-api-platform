@@ -30,6 +30,7 @@ export interface PaymentResult {
 @Injectable()
 export class PaymentsService {
   private readonly usdVndRate: number;
+  private readonly enabled: boolean;
   private readonly sandbox: boolean;
   private readonly bank: { id: string; name: string; account: string; holder: string };
 
@@ -41,6 +42,7 @@ export class PaymentsService {
   ) {
     this.usdVndRate = Number(config.get('USD_VND_RATE', 25450));
     this.sandbox = String(config.get('PAYMENTS_SANDBOX', 'false')) === 'true';
+    this.enabled = this.sandbox || config.get('PAYMENTS_ENABLED') === 'true';
     this.bank = {
       id: config.get<string>('VIETQR_BANK_ID', 'vietcombank'),
       name: config.get<string>('VIETQR_BANK_NAME', 'Vietcombank'),
@@ -49,33 +51,46 @@ export class PaymentsService {
     };
   }
 
+  get sandboxEnabled() {
+    return this.sandbox;
+  }
+
   async vietQrInfo(user: AuthUser, invoiceId: string) {
+    if (!this.enabled) throw new ForbiddenException(t('billing.sandbox_off'));
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, organizationId: user.orgId, isDeleted: false },
     });
     if (!invoice) throw new NotFoundException(t('billing.invoice_not_found'));
 
-    const amountVnd = VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
+    const amountVnd =
+      invoice.amountVnd != null
+        ? Number(invoice.amountVnd)
+        : VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
     const memo = invoice.invoiceNumber;
     const { id, name, account, holder } = this.bank;
     return {
       invoiceNumber: invoice.invoiceNumber,
       amountUsd: Number(invoice.amount),
       amountVnd,
-      bankId: id,
-      bankName: name,
-      accountNumber: account,
-      accountHolderName: holder,
       transferMemo: memo,
-      qrImageUrl:
-        `https://img.vietqr.io/image/${id}-${account}-compact2.png` +
-        `?amount=${amountVnd}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(holder)}`,
       sandbox: this.sandbox,
+      ...(this.sandbox
+        ? {}
+        : {
+            bankId: id,
+            bankName: name,
+            accountNumber: account,
+            accountHolderName: holder,
+            qrImageUrl:
+              `https://img.vietqr.io/image/${id}-${account}-compact2.png` +
+              `?amount=${amountVnd}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(holder)}`,
+          }),
     };
   }
 
   /** Bank/aggregator webhook. The signature was already checked by PaymentSignatureGuard. */
   settleVerifiedCallback(dto: VietQrCallbackDto) {
+    if (!this.enabled) throw new ForbiddenException(t('billing.sandbox_off'));
     return this.settle(dto);
   }
 
@@ -92,7 +107,10 @@ export class PaymentsService {
     if (invoice.status === 'PAID') throw new ConflictException(t('billing.invoice_already_paid'));
     return this.settle({
       transactionReference: `SANDBOX-${randomUUID().slice(0, 12).toUpperCase()}`,
-      amount: VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate),
+      amount:
+        invoice.amountVnd != null
+          ? Number(invoice.amountVnd)
+          : VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate),
       content: `Thanh toan ${invoice.invoiceNumber}`,
       bankName: 'Sandbox Bank',
     });
@@ -115,7 +133,10 @@ export class PaymentsService {
     if (!invoice)
       throw new NotFoundException(t('billing.invoice_number_not_found', { invoiceNumber }));
 
-    const expectedVnd = VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
+    const expectedVnd =
+      invoice.amountVnd != null
+        ? Number(invoice.amountVnd)
+        : VietQrRules.usdToVnd(Number(invoice.amount), this.usdVndRate);
     if (dto.amount < expectedVnd) {
       throw new BadRequestException(
         t('billing.underpaid', { amount: dto.amount, expected: expectedVnd }),
@@ -126,11 +147,23 @@ export class PaymentsService {
       const { tx, firstPayment } = await this.prisma.$transaction(async (db) => {
         // Conditional update: of two different transfers for the same invoice,
         // only one can move it to PAID, even when they arrive at the same time.
-        const marked = await db.invoice.updateMany({
-          where: { id: invoice.id, status: { not: 'PAID' } },
-          data: { status: 'PAID' },
-        });
-        const firstPayment = marked.count === 1;
+        const exact = dto.amount === expectedVnd;
+        const marked =
+          exact &&
+          (await db.invoice.updateMany({
+            where: { id: invoice.id, status: 'PENDING', isDeleted: false },
+            data: { status: 'PAID' },
+          }));
+        const firstPayment = !!marked && marked.count === 1;
+        // Preserve transfers with mismatched amounts or a closed invoice for review.
+        const paid =
+          firstPayment ||
+          (exact &&
+            (await db.invoice.findFirst({
+              where: { id: invoice.id, status: 'PAID', isDeleted: false },
+              select: { id: true },
+            })) !== null);
+        const status = !paid ? 'REVIEW_REQUIRED' : firstPayment ? 'SUCCESS' : 'DUPLICATE_PAYMENT';
         const created = await db.paymentTransaction.create({
           data: {
             organizationId: invoice.organizationId,
@@ -140,11 +173,11 @@ export class PaymentsService {
             amount: dto.amount,
             currency: 'VND',
             transactionReference: dto.transactionReference,
-            // The money arrived either way; a second transfer must be refunded.
-            status: firstPayment ? 'SUCCESS' : 'DUPLICATE_PAYMENT',
+            status,
             paymentGatewayResponse: JSON.stringify(dto),
           },
         });
+        if (!paid) return { tx: created, firstPayment: false };
         await db.notification.create({
           data: firstPayment
             ? {
@@ -164,19 +197,25 @@ export class PaymentsService {
                 type: 'WARNING',
               },
         });
+        if (firstPayment)
+          await this.webhooks.publish(
+            invoice.organizationId,
+            'invoice.paid',
+            {
+              invoiceId: invoice.id,
+              invoiceNumber: invoice.invoiceNumber,
+              amountUsd: Number(invoice.amount),
+              paidVnd: dto.amount,
+              transactionReference: dto.transactionReference,
+            },
+            db,
+          );
         return { tx: created, firstPayment };
       });
       if (firstPayment) {
         this.realtime.emitNotification(invoice.userId, {
           event: 'invoice:paid',
           invoiceId: invoice.id,
-        });
-        await this.webhooks.publish(invoice.organizationId, 'invoice.paid', {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoiceNumber,
-          amountUsd: Number(invoice.amount),
-          paidVnd: dto.amount,
-          transactionReference: dto.transactionReference,
         });
       }
       return this.toResult(tx, false);

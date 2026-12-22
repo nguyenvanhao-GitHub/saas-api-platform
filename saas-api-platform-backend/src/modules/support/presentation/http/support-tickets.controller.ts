@@ -51,13 +51,16 @@ export class SupportTicketsController {
 
   @Get()
   @RequirePermission('ticket:read')
-  @ApiOperation({ summary: 'List tickets with an SLA summary (staff see every ticket)' })
+  @ApiOperation({
+    summary: 'List tickets with an SLA summary (staff see every ticket and internal notes)',
+  })
   async list(@CurrentUser() user: AuthUser, @Query() query: ListSupportTicketsQuery) {
     const isStaff = hasPermissions(user, ['ticket:transition']);
     const result = await this.listTickets.execute({
       userId: isStaff ? undefined : user.userId,
       status: query.status,
       priority: query.priority,
+      includeInternalNotes: isStaff,
       page: query.page,
       size: query.size,
     });

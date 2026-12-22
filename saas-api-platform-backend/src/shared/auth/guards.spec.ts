@@ -37,6 +37,17 @@ describe('PermissionsGuard', () => {
 
   it('allows routes that require no permission', () => {
     expect(new PermissionsGuard(reflector({})).canActivate(context(viewer))).toBe(true);
+    const unverified = { ...viewer, orgRole: 'OWNER' as const, verificationRequired: true };
+    expect(() =>
+      new PermissionsGuard(reflector({ [PERMISSIONS_KEY]: ['apikey:write'] })).canActivate(
+        context(unverified),
+      ),
+    ).toThrow(ForbiddenException);
+    expect(
+      new PermissionsGuard(reflector({ [PERMISSIONS_KEY]: ['apikey:read'] })).canActivate(
+        context(unverified),
+      ),
+    ).toBe(true);
   });
 
   it('allows a member whose organization role grants every required permission', () => {

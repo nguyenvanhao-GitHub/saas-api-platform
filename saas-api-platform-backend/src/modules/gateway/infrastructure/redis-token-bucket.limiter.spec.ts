@@ -22,7 +22,7 @@ describe('RedisTokenBucketLimiter (real Redis)', () => {
   });
 
   afterAll(async () => {
-    await redis.onModuleDestroy();
+    await redis.close();
   });
 
   it('admits exactly `limit` requests out of 100 concurrent ones', async () => {
