@@ -36,8 +36,8 @@ for usage. Each team works inside its own **organization**, with roles for its m
    isolation tested against IDOR; SSRF checks at save time and again at connect time
    (DNS rebinding); constant-time signature checks on payment callbacks; idempotent
    settlement under concurrent deliveries ([ADR 0003](docs/adr/0003-security-baseline.md)).
-3. **Tested at three levels, all in CI.** 374 backend unit tests (72.1% line coverage, CI
-   threshold 65%), 60 integration tests against real PostgreSQL and Redis, including one that
+3. **Tested at three levels, all in CI.** 379 backend unit tests (73.9% line coverage, CI
+   threshold 65%), 61 integration tests against real PostgreSQL and Redis, including one that
    validates real responses against the OpenAPI document, and a Playwright suite that signs
    up, puts an API behind the gateway, calls it and finds that request in the traces, on
    the full Docker Compose stack and on a phone-sized screen. The console and the portal
@@ -238,10 +238,10 @@ docker compose -f docker-compose.test.yml up -d --wait
 cd saas-api-platform-backend
 export REDIS_PORT=16379
 npm run lint && npm run format:check && npm run typecheck
-npm run test:cov    # 374 unit tests, CI fails under 65% line coverage
-npm run test:e2e    # 60 integration tests against real PostgreSQL + Redis and a stub upstream
+npm run test:cov    # 379 unit tests, CI fails under 65% line coverage
+npm run test:e2e    # 61 integration tests against real PostgreSQL + Redis and a stub upstream
 
-cd saas-api-platform-frontend && npm run lint && npm test   # console: 81 Jest tests
+cd saas-api-platform-frontend && npm run lint && npm test   # console: 144 Jest tests
 cd saas-api-platform-portal && npm run lint && npm test     # portal: 48 Vitest tests
 cd services/sample-upstream && npm test                     # Express: 13 Supertest tests
 
@@ -253,7 +253,7 @@ npm ci && npx playwright install chromium && npx playwright test
 |---|---|
 | Unit (Jest) | every stage and error code of the proxy pipeline, circuit breaker states, trace timing split, payment settlement (idempotency, races, underpayment), pricing and coupons, login and refresh rotation, SLA rules, permission guards, RFC 7807 errors, SSRF guard, language negotiation and catalogs with the same keys and placeholders |
 | HTTP (Jest + Supertest) | registration and refresh rotation, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), organization billing and roles, usage alerts, payment callbacks, webhook delivery and secret rotation, responses against the OpenAPI document (ajv), errors and notifications in the request's language |
-| Console (Jest) | one shared token refresh, sessions kept on network or server errors, the token never sent to the gateway, route guards, plan prices and cancellation, reloading a page for another organization, the status page and badge while the API is down, translations complete in all five languages, `Accept-Language` on API calls, menu by permission, phone drawer |
+| Console (Jest) | one shared token refresh, sessions kept on network or server errors, the token never sent to the gateway, route guards, plan prices and cancellation, reloading a page for another organization, the status page and badge while the API is down, every page while its data is loading or could not be loaded, one request for a double click, dialogs with the keyboard, the live connection after the server closed it, translations complete in all five languages, `Accept-Language` on API calls, menu by permission, phone drawer |
 | Portal (Vitest) | language negotiation and redirect, dictionary and docs parity, the quote estimator, validation and status board in several languages |
 | Browser (Playwright) | password recovery and link cleanup, administrator OTP prompt, mobile auth layout, sign up, add an upstream API, create a key shown once, call the gateway, find that request in the traces; access control on the console; an administrator locking an account and reading customers' invoices; buying a plan with a coupon and cancelling it; switching organization; the status page while the API is down; the drawer and page width on a phone; switching the console to Japanese and reading an API error in it |
 | Load (k6) | cache hits, calls through the upstream, rate-limit accuracy under concurrency ([results](loadtest/README.md)) |

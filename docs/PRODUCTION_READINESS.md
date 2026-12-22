@@ -42,7 +42,7 @@ Các Phase dưới đây tương ứng với sáu hàng của lịch ở mục 5
 
 ### Cập nhật 22/12/2026 · Sửa lỗi sau đợt rà soát
 
-Các số liệu bên trên là của lần nghiệm thu trước. Đợt này chạy trên PostgreSQL 16 và Redis 7.4 riêng, **không có MongoDB, Docker và email thật**: 374/374 unit backend, 81/81 console, 48/48 Portal, 20/20 trình duyệt, 6/6 kiểm tra phát hành và thư viện. Tích hợp đạt 59/60 ở lần chạy cuối vì máy không còn Redis: ca `/health` cần Redis thật, trước đó đã đạt khi có Redis. Diễn tập ngắt Redis và PostgreSQL đạt ở lần chạy trước. Cần chạy lại trên staging đủ dịch vụ trước khi phát hành.
+Các số liệu bên trên là của lần nghiệm thu trước. Đợt này chạy trên PostgreSQL 16 và Redis 7.4 riêng, **không có MongoDB, Docker và email thật**: 379/379 unit backend, 144/144 console, 48/48 Portal, 26/26 trình duyệt, 6/6 kiểm tra phát hành và thư viện. Tích hợp đạt 60/61 ở lần chạy cuối vì máy không còn Redis: ca `/health` cần Redis thật, trước đó đã đạt khi có Redis. Diễn tập ngắt Redis và PostgreSQL đạt ở lần chạy trước. Cần chạy lại trên staging đủ dịch vụ trước khi phát hành.
 
 - Khách ngắt kết nối trước khi upstream trả lời từng làm dừng cả tiến trình backend. Đã xử lý lỗi của luồng phản hồi upstream và thêm kiểm thử.
 - Lỗi do phía khách (ngắt giữa chừng, gửi thân yêu cầu quá chậm) không còn mở circuit breaker của API.
@@ -64,6 +64,12 @@ Các số liệu bên trên là của lần nghiệm thu trước. Đợt này c
 - Quản trị viên tìm, khóa và mở khóa tài khoản, xem gói và hóa đơn của mọi khách hàng. Khóa tài khoản làm mất mọi phiên ngay lập tức nhưng **không** dừng API key của tổ chức.
 - Hóa đơn, thanh toán, cảnh báo hạn mức và phản hồi ticket được gửi thêm qua email khi bật Gmail. Chưa thử với hộp thư thật. Migration thứ 9 `20261222100000_account_language_and_notification_email` phải chạy trước khi cập nhật backend.
 - Vai trò, trạng thái và mức ưu tiên trên console hiện theo năm ngôn ngữ thay vì mã thô.
+- Mọi trang có dữ liệu phân biệt đang tải, không tải được và không có gì, kèm nút thử lại ([bài kiểm thử chung cho 21 trang](../saas-api-platform-frontend/src/app/features/page-states.spec.ts)). Trước đó máy chủ lỗi vẫn hiện là "chưa có dữ liệu" hoặc số 0.
+- Bấm đúp vào nút tạo hoặc gửi chỉ gửi một yêu cầu. Thao tác bị từ chối luôn có thông báo.
+- Phản hồi ticket, hóa đơn và thanh toán hiện ngay cùng số trên chuông, không cần tải lại. Kết nối trực tiếp tự nối lại sau khi token truy cập hết hạn.
+- Hộp thoại và câu hỏi xác nhận dùng chung một thành phần, đóng được bằng Esc. Bảng trên điện thoại hiện thành thẻ. Quy tắc tường lửa mới không còn điền sẵn dải IP.
+- **`GET /api/v1/invoices/me` nay trả về theo trang** (`page`, `size`), không còn là một mảng. Khách gọi thẳng API này phải đọc `data.content`.
+- Nhật ký an ninh lọc được theo hành động và tìm theo email hoặc nội dung.
 
 ### Nhật ký triển khai bổ sung theo thứ tự ưu tiên
 
