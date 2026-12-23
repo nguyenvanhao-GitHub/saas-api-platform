@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, UserRole, UserStatus } from '@prisma/client';
+import { MemberStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
 import { notificationContent, NotificationKey } from '../i18n/notifications';
 import { MessageParams } from '../i18n/translate';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +22,25 @@ export class NotifierService {
       select: { id: true },
     });
     return admins.map(({ id }) => id);
+  }
+
+  /** `userId` while they belong to the organization, its owner once they have left. */
+  async memberOrOwner(
+    organizationId: string,
+    userId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<string> {
+    const { ownerId, members } = await db.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: {
+        ownerId: true,
+        members: {
+          where: { userId, status: MemberStatus.ACTIVE, isDeleted: false },
+          select: { id: true },
+        },
+      },
+    });
+    return members.length ? userId : ownerId;
   }
 
   async store(

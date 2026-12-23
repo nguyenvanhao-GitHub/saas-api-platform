@@ -230,7 +230,7 @@ describe('Tenant isolation over HTTP, CSV and Socket.IO', () => {
     await accept(old).expect(400);
     await accept(active, a.session.auth).expect(400);
     const results = await Promise.all([accept(active), accept(active)]);
-    expect(results.map((r) => r.status).sort()).toEqual([204, 400]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
     await accept(active).expect(400);
     expect(
       await db.teamMember.count({

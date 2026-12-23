@@ -1,28 +1,11 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole, UserStatus } from '@prisma/client';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { UsersService } from '../../application/users.service';
-import {
-  ChangePasswordDto,
-  ListUsersQuery,
-  SetUserStatusDto,
-  UpdateProfileDto,
-} from './dto/user.dto';
+import { ListUsersQuery, SetUserStatusDto, UpdateProfileDto } from './dto/user.dto';
 import { t } from '../../../../shared/i18n/translate';
 
 @ApiTags('Users')
@@ -41,14 +24,6 @@ export class UsersController {
   @ApiOperation({ summary: 'Update profile name' })
   async updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return ok(await this.users.updateProfile(user, dto), t('user.profile_updated'));
-  }
-
-  @Post('change-password')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Change the current password' })
-  async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
-    await this.users.changePassword(user, dto);
-    return ok(null, t('user.password_changed'));
   }
 
   @Get()

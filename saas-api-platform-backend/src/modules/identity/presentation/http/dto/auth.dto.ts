@@ -48,6 +48,19 @@ export class RegisterDto {
   fullName!: string;
 }
 
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(72)
+  currentPassword!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
+  newPassword!: string;
+}
+
 export class LoginDto {
   @ApiPropertyOptional({
     description: 'Authenticator code for platform administrators',

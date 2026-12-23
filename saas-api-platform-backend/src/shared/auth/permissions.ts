@@ -28,6 +28,7 @@ export const ORG_PERMISSIONS = [
   'webhook:read',
   'webhook:write',
   'alert:write',
+  'audit:read',
 ] as const;
 
 export const PLATFORM_PERMISSIONS = ['ticket:transition', 'platform:admin'] as const;

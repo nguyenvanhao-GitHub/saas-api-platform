@@ -52,7 +52,11 @@ function setup(
   };
   const dispatcher = { deliver: jest.fn() };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const notifier = { store: jest.fn().mockResolvedValue(undefined), announce: jest.fn() };
+  const notifier = {
+    store: jest.fn().mockResolvedValue(undefined),
+    announce: jest.fn(),
+    memberOrOwner: jest.fn((_organizationId: string, userId: string) => Promise.resolve(userId)),
+  };
   const settings: Record<string, string> = { NODE_ENV: 'production', DATA_ENCRYPTION_KEY: KEY };
   const config = { get: (key: string) => settings[key] };
   const service = new WebhooksService(

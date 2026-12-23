@@ -214,6 +214,7 @@ model WebhookDeliveryLog {
   endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
 
   @@index([endpointId, createdAt(sort: Desc)], map: "idx_webhook_delivery_logs_wh")
+  @@index([createdAt], map: "idx_webhook_delivery_logs_created")
   @@map("webhook_delivery_logs")
 }
 
@@ -282,6 +283,7 @@ model AuditLog {
 
   @@index([userId, action, createdAt(sort: Desc)], map: "idx_audit_user_action")
   @@index([organizationId, createdAt(sort: Desc)], map: "idx_audit_org")
+  @@index([createdAt(sort: Desc)], map: "idx_audit_created")
   @@map("audit_logs")
 }
 
@@ -311,6 +313,7 @@ model Notification {
 
   @@index([userId, isRead, createdAt(sort: Desc)], map: "idx_notifications_user_read")
   @@index([emailNextAt], map: "idx_notifications_email_due")
+  @@index([createdAt], map: "idx_notifications_created")
   @@map("notifications")
 }
 
@@ -367,15 +370,18 @@ model UsageAlert {
 }
 
 model Organization {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(255)
-  slug      String   @unique @db.VarChar(100)
-  ownerId   String   @map("owner_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy String?  @map("created_by") @db.VarChar(64)
-  updatedBy String?  @map("updated_by") @db.VarChar(64)
-  isDeleted Boolean  @default(false) @map("is_deleted")
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String    @db.VarChar(255)
+  slug            String    @unique @db.VarChar(100)
+  ownerId         String    @map("owner_id") @db.Uuid
+  /// Set while an administrator keeps the organization's API traffic stopped.
+  suspendedAt     DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspendedReason String?   @map("suspended_reason") @db.VarChar(255)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?   @map("created_by") @db.VarChar(64)
+  updatedBy       String?   @map("updated_by") @db.VarChar(64)
+  isDeleted       Boolean   @default(false) @map("is_deleted")
 
   owner            User                 @relation(fields: [ownerId], references: [id])
   members          TeamMember[]

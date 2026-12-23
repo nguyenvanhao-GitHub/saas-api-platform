@@ -1,13 +1,20 @@
-import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../../shared/audit/audit.service';
+import { AuthUser } from '../../../shared/auth/auth-user';
 import { RequestContext } from '../../../shared/http/request-context';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
 import { AuthService, makeOrgSlug } from './auth.service';
+import { LoginAttempts } from './login-attempts.service';
 
 const PASSWORD = 'Correct@Horse1';
 // A low cost keeps the suite fast; the service compares against whatever cost the hash carries.
@@ -40,7 +47,10 @@ function setup(
 ) {
   const user = options.user === undefined ? makeUser() : options.user;
   const tx = {
-    user: { create: jest.fn(({ data }) => Promise.resolve(makeUser({ ...data, id: 'u-new' }))) },
+    user: {
+      update: jest.fn(({ data }) => Promise.resolve({ ...user, ...data, sessionVersion: 4 })),
+      create: jest.fn(({ data }) => Promise.resolve(makeUser({ ...data, id: 'u-new' }))),
+    },
     organization: {
       create: jest.fn(({ data }) =>
         Promise.resolve({ id: 'org-new', name: data.name, slug: data.slug }),
@@ -82,6 +92,7 @@ function setup(
   const audit = { record: jest.fn() };
   const jwt = new JwtService({ secret: 'test-secret-test-secret-test-secret-123' });
   const config = { get: (_key: string, fallback: unknown) => fallback };
+  const attempts = { assertAllowed: jest.fn(), failed: jest.fn(), clear: jest.fn() };
   const service = new AuthService(
     prisma as unknown as PrismaService,
     jwt,
@@ -89,8 +100,9 @@ function setup(
     refreshTokens as unknown as RefreshTokenStore,
     audit as unknown as AuditService,
     config as unknown as ConfigService,
+    attempts as unknown as LoginAttempts,
   );
-  return { service, prisma, tx, redis, refreshTokens, audit, jwt };
+  return { service, prisma, tx, redis, refreshTokens, audit, jwt, attempts };
 }
 
 describe('AuthService', () => {
@@ -141,6 +153,21 @@ describe('AuthService', () => {
       expect(unknown).toBeInstanceOf(UnauthorizedException);
       expect(wrong).toBeInstanceOf(UnauthorizedException);
       expect(unknown?.message).toBe(wrong?.message);
+    });
+
+    it('counts a wrong password, forgets it after a good one, and asks before checking', async () => {
+      const { service, attempts } = setup({
+        memberships: [{ role: 'OWNER', organization: personal }],
+      });
+      const email = 'dev@test.local';
+      await expect(service.login({ email, password: 'wrong' })).rejects.toThrow();
+      expect(attempts.failed).toHaveBeenCalledWith(email, expect.objectContaining({ id: 'u-1' }));
+      expect(attempts.clear).not.toHaveBeenCalled();
+      await service.login({ email, password: PASSWORD });
+      expect(attempts.clear).toHaveBeenCalledWith(email);
+
+      attempts.assertAllowed.mockRejectedValue(new Error('blocked'));
+      await expect(service.login({ email, password: PASSWORD })).rejects.toThrow('blocked');
     });
 
     it('refuses a locked account even with the right password', async () => {
@@ -261,6 +288,45 @@ describe('AuthService', () => {
       const { view } = await service.switchOrganization('u-1', 'org-acme', 'refresh-1');
       expect(refreshTokens.rotate).toHaveBeenCalledWith('refresh-1', 'org-acme');
       expect(view.permissions).not.toContain('apikey:write');
+    });
+  });
+
+  describe('changing the password', () => {
+    const current = { userId: 'u-1', email: 'dev@test.local', orgId: 'org-acme' } as AuthUser;
+    const dto = { currentPassword: PASSWORD, newPassword: 'Another1Pass' };
+    const inAcme = { membershipInOrg: { role: 'DEVELOPER', organization: acme } };
+
+    it('ends the other sessions and goes on with a new one in the same organization', async () => {
+      const { service, tx, refreshTokens, jwt } = setup(inAcme);
+      refreshTokens.revoke.mockResolvedValue({ userId: 'u-1', factor: 'proved' });
+      const { view, refreshToken } = await service.changePassword(current, dto, 'refresh-1');
+      const { data } = tx.user.update.mock.calls[0][0];
+      expect(data.sessionVersion).toEqual({ increment: 1 });
+      expect(await bcrypt.compare(dto.newPassword, data.passwordHash)).toBe(true);
+      expect(refreshTokens.revoke).toHaveBeenCalledWith('refresh-1');
+      expect(refreshToken).toBe('refresh-1');
+      expect(jwt.verify(view.accessToken)).toMatchObject({
+        orgId: 'org-acme',
+        sessionVersion: 4,
+        factor: 'proved',
+      });
+    });
+
+    it("does not take the second factor over from somebody else's cookie", async () => {
+      const { service, refreshTokens, jwt } = setup(inAcme);
+      refreshTokens.revoke.mockResolvedValue({ userId: 'u-2', factor: 'proved' });
+      const { view } = await service.changePassword(current, dto, 'refresh-1');
+      expect(jwt.verify(view.accessToken)).not.toHaveProperty('factor');
+    });
+
+    it('changes nothing when the current password is wrong', async () => {
+      const { service, tx, refreshTokens } = setup(inAcme);
+      const wrong = { ...dto, currentPassword: 'nope' };
+      await expect(service.changePassword(current, wrong, 'refresh-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(tx.user.update).not.toHaveBeenCalled();
+      expect(refreshTokens.revoke).not.toHaveBeenCalled();
     });
   });
 

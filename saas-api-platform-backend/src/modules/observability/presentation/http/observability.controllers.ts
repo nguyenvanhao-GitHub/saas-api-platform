@@ -31,6 +31,7 @@ import {
   CreateUsageAlertDto,
   DetectAnomaliesDto,
   ListAuditLogsQuery,
+  ListTracesQuery,
 } from './dto/observability.dto';
 import { t } from '../../../../shared/i18n/translate';
 
@@ -72,8 +73,9 @@ export class TracesController {
   constructor(private readonly analytics: AnalyticsService) {}
 
   @Get()
-  async recent(@CurrentUser() user: AuthUser) {
-    return ok(await this.analytics.recentTraces(user.orgId));
+  @ApiOperation({ summary: 'The 50 latest gateway calls that match' })
+  async recent(@CurrentUser() user: AuthUser, @Query() query: ListTracesQuery) {
+    return ok(await this.analytics.recentTraces(user.orgId, query));
   }
 
   @Get(':traceId/waterfall')
@@ -167,14 +169,21 @@ export class NotificationsController {
 
 @ApiTags('Audit Logs')
 @ApiBearerAuth()
-@Roles(UserRole.ADMIN)
 @Controller('audit-logs')
 export class AuditLogsController {
   constructor(private readonly audit: AuditLogService) {}
 
   @Get()
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Admin: audit trail of the platform, newest first' })
   async list(@Query() query: ListAuditLogsQuery) {
     return ok(await this.audit.list(query));
+  }
+
+  @Get('organization')
+  @RequirePermission('audit:read')
+  @ApiOperation({ summary: 'Audit trail of the active organization, newest first' })
+  async organization(@CurrentUser() user: AuthUser, @Query() query: ListAuditLogsQuery) {
+    return ok(await this.audit.listOrganization(user, query));
   }
 }

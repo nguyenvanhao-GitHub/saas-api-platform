@@ -1,21 +1,10 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, User, UserRole, UserStatus } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import {
-  ChangePasswordDto,
-  ListUsersQuery,
-  UpdateProfileDto,
-} from '../presentation/http/dto/user.dto';
-import { BCRYPT_COST } from './auth.service';
+import { ListUsersQuery, UpdateProfileDto } from '../presentation/http/dto/user.dto';
 import { t } from '../../../shared/i18n/translate';
 
 export type PublicUser = Omit<User, 'passwordHash'>;
@@ -43,25 +32,6 @@ export class UsersService {
       data: { fullName: dto.fullName, updatedBy: current.email },
     });
     return toPublicUser(updated);
-  }
-
-  async changePassword(current: AuthUser, dto: ChangePasswordDto): Promise<void> {
-    const user = await this.findActive(current.userId);
-    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
-      throw new BadRequestException(t('user.wrong_password'));
-    }
-    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { sessionVersion: { increment: 1 }, passwordHash },
-      });
-      await this.audit.record(
-        current,
-        { action: 'PASSWORD_CHANGED', resourceType: 'USER', resourceId: user.id },
-        tx,
-      );
-    });
   }
 
   /**

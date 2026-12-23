@@ -38,6 +38,7 @@ export class AuditService {
           resourceType: entry.resourceType,
           resourceId: entry.resourceId ?? null,
           clientIp: RequestContext.get()?.clientIp ?? null,
+          userAgent: RequestContext.get()?.userAgent ?? null,
           description: entry.description ?? null,
         },
       });

@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { t } from '../../../shared/i18n/translate';
+import { ListTracesQuery } from '../presentation/http/dto/observability.dto';
+
+const TRACE_PAGE = 50;
 
 interface HourlyRow {
   bucket: Date;
@@ -99,11 +102,20 @@ export class AnalyticsService {
     };
   }
 
-  recentTraces(organizationId: string, limit = 50) {
+  /** The latest calls that match, at most TRACE_PAGE of them. */
+  recentTraces(organizationId: string, { outcome, search, before }: ListTracesQuery = {}) {
+    const statuses = { SUCCESS: { lt: 400 }, ERROR: { gte: 400 } };
     return this.prisma.requestTrace.findMany({
-      where: { organizationId },
+      where: {
+        organizationId,
+        httpStatus: outcome && statuses[outcome],
+        ...(before ? { timestamp: { lt: new Date(before) } } : {}),
+        ...(search
+          ? { OR: [{ endpoint: { contains: search, mode: 'insensitive' } }, { traceId: search }] }
+          : {}),
+      },
       orderBy: { timestamp: 'desc' },
-      take: limit,
+      take: TRACE_PAGE,
     });
   }
 

@@ -10,10 +10,17 @@ import { permissionsFor } from '../../../../shared/auth/permissions';
 import { ok } from '../../../../shared/http/api-response';
 import { AuthService, IssuedSession } from '../../application/auth.service';
 import { EmailActions } from '../../application/email-actions.service';
-import { RecoveryDto, ResetDto, ActionTokenDto, LoginDto, RegisterDto } from './dto/auth.dto';
+import {
+  ActionTokenDto,
+  ChangePasswordDto,
+  LoginDto,
+  RecoveryDto,
+  RegisterDto,
+  ResetDto,
+} from './dto/auth.dto';
 import { SwitchOrganizationDto } from './dto/organization.dto';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
-import { AuthSessionResponse } from './dto/auth.responses';
+import { AuthSessionResponse, OrganizationSummaryResponse } from './dto/auth.responses';
 import { t } from '../../../../shared/i18n/translate';
 
 export const REFRESH_COOKIE = 'refresh_token';
@@ -67,9 +74,28 @@ export class AuthController {
     await this.actions.consume(dto.token, 'VERIFY', user.userId);
   }
   @Post('accept-invitation')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Join the organization an invitation is for' })
+  @ApiOkEnvelope(OrganizationSummaryResponse)
   async accept(@CurrentUser() user: AuthUser, @Body() dto: ActionTokenDto) {
-    await this.actions.consume(dto.token, 'INVITE', user.userId);
+    return ok(await this.actions.acceptInvitation(dto.token, user.userId));
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Change the password; every other session is signed out' })
+  @ApiOkEnvelope(AuthSessionResponse)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.changePassword(user, dto, this.cookie(req));
+    return ok(this.respond(res, session), t('user.password_changed'));
   }
 
   @Public()

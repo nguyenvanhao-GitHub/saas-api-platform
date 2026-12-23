@@ -182,6 +182,14 @@ export class ProxyService {
         t('proxy.key_ip_forbidden'),
       );
     }
+    // Only somebody with a valid key learns that the organization is suspended.
+    if (route.suspended) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'ORGANIZATION_SUSPENDED',
+        t('proxy.organization_suspended'),
+      );
+    }
     trace.authMs = Date.now() - trace.startedAt;
 
     // 4. Rate limit: the stricter of the key's and the API's limit ---------

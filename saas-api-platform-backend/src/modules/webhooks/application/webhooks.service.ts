@@ -279,8 +279,10 @@ export class WebhooksService {
     this.logger.error(`Webhook needs review: ${event.id}`);
     if (others === 0) {
       const params = { event: event.eventType, url: endpoint.targetUrl };
-      await this.notifier.store([endpoint.userId], 'webhook_failed', params, 'WARNING');
-      this.notifier.announce([endpoint.userId], { event: 'webhook:failed' });
+      const { organizationId, userId } = endpoint;
+      const contact = await this.notifier.memberOrOwner(organizationId, userId);
+      await this.notifier.store([contact], 'webhook_failed', params, 'WARNING');
+      this.notifier.announce([contact], { event: 'webhook:failed' });
     }
   }
 

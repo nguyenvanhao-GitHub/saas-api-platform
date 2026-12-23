@@ -9,17 +9,25 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UserRole } from '@prisma/client';
 import { AuthUser } from '../../../../shared/auth/auth-user';
-import { CurrentUser, RequirePermission } from '../../../../shared/auth/decorators';
+import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { OrganizationSummaryResponse } from './dto/auth.responses';
-import { ApiOkEnvelope } from '../../../../shared/http/openapi';
+import { AdminOrganizationResponse } from './dto/organization.responses';
+import { ApiOkEnvelope, ApiOkMessage } from '../../../../shared/http/openapi';
 import { OrganizationsService } from '../../application/organizations.service';
 import {
   CreateOrganizationDto,
   InviteMemberDto,
+  ListOrganizationsQuery,
+  RenameOrganizationDto,
+  SetOrganizationStatusDto,
+  TransferOwnershipDto,
   UpdateMemberRoleDto,
 } from './dto/organization.dto';
 import { t } from '../../../../shared/i18n/translate';
@@ -39,8 +47,50 @@ export class OrganizationsController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new organization owned by the current user' })
+  @ApiOkEnvelope(OrganizationSummaryResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrganizationDto) {
     return ok(await this.organizations.create(user, dto), t('org.created'));
+  }
+
+  @Patch('current')
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: 'Rename the active organization; its slug and addresses stay' })
+  @ApiOkEnvelope(OrganizationSummaryResponse)
+  async rename(@CurrentUser() user: AuthUser, @Body() dto: RenameOrganizationDto) {
+    return ok(await this.organizations.rename(user, dto), t('org.renamed'));
+  }
+}
+
+/** Every organization, for the people who run the platform. */
+@ApiTags('Organizations')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/organizations')
+export class AdminOrganizationsController {
+  constructor(private readonly organizations: OrganizationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Admin: organizations with their owner, newest first' })
+  @ApiOkEnvelope(AdminOrganizationResponse, { isPage: true })
+  async list(@Query() query: ListOrganizationsQuery) {
+    return ok(await this.organizations.listAll(query));
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({
+    summary: 'Admin: suspend an organization or let it go on',
+    description:
+      'The gateway answers 403 ORGANIZATION_SUSPENDED at once. Members can still sign in, ' +
+      'pay invoices and open tickets; the owner is told the reason.',
+  })
+  @ApiOkMessage()
+  async setStatus(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetOrganizationStatusDto,
+  ) {
+    const name = await this.organizations.setSuspended(admin, id, dto);
+    return ok(null, t(dto.suspended ? 'org.suspended' : 'org.resumed', { name }));
   }
 }
 
@@ -58,8 +108,28 @@ export class TeamsController {
     return ok(await this.organizations.getCurrent(user));
   }
 
+  @Post('leave')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Leave the active organization; refresh the session afterwards' })
+  @ApiOkMessage()
+  async leave(@CurrentUser() user: AuthUser) {
+    await this.organizations.leave(user);
+    return ok(null, t('org.left'));
+  }
+
+  @Post('transfer-ownership')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('org:update')
+  @ApiOperation({ summary: 'Owner: hand the organization over and become an administrator' })
+  @ApiOkMessage()
+  async transfer(@CurrentUser() user: AuthUser, @Body() dto: TransferOwnershipDto) {
+    await this.organizations.transferOwnership(user, dto.memberId);
+    return ok(null, t('org.owner_changed'));
+  }
+
   @Post('invite')
   @RequirePermission('member:manage')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async invite(@CurrentUser() user: AuthUser, @Body() dto: InviteMemberDto) {
     return ok(await this.organizations.invite(user, dto), t('org.invited'));
   }

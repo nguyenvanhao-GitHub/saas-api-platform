@@ -26,6 +26,8 @@ export const en: Messages = {
   'auth.mfa_unavailable': 'No authenticator has been provisioned for this administrator.',
   'auth.invalid_credentials': 'Incorrect email or password',
   'auth.account_locked': 'This account is locked',
+  'auth.too_many_attempts':
+    'Too many failed attempts. Try again in {minutes} minutes or reset your password.',
   'auth.not_member': 'You are not a member of this organization',
   'auth.session_expired': 'Your session has expired',
   'auth.session_reused': 'This session was used again elsewhere; please sign in again',
@@ -51,6 +53,17 @@ export const en: Messages = {
   'org.cannot_change_owner': "The owner's role cannot be changed",
   'org.cannot_remove_owner': 'The owner cannot be removed from the organization',
   'org.member_not_found': 'Member not found',
+  'org.renamed': 'Organization renamed',
+  'org.left': 'You left the organization',
+  'org.owner_changed': 'Ownership transferred',
+  'org.already_member': 'This person is already a member of the organization',
+  'org.owner_cannot_leave': 'The owner cannot leave. Transfer the ownership first.',
+  'org.only_owner': 'Only the owner can do this',
+  'org.member_not_active': 'The new owner must be a member who has joined',
+  'org.too_many': 'You already own {max} organizations, the most allowed',
+  'org.not_found': 'Organization not found',
+  'org.suspended': '{name} suspended',
+  'org.resumed': '{name} resumed',
 
   'gateway.api_created': 'Upstream API added',
   'gateway.api_updated': 'Upstream API updated',
@@ -71,6 +84,7 @@ export const en: Messages = {
     'Enter a valid IPv4 or IPv6 address or CIDR range, for example 203.0.113.0/24',
 
   'proxy.api_not_found': 'No such API on the gateway',
+  'proxy.organization_suspended': 'This organization is suspended',
   'proxy.ip_blocked': 'This IP address is blocked by the firewall',
   'proxy.key_missing': 'Missing X-API-KEY header',
   'proxy.key_invalid': 'Invalid API key',
@@ -206,6 +220,14 @@ export const en: Messages = {
   'notification.ticket_closed.content': '"{title}" is closed. You can reply to reopen it.',
   'notification.ticket_reopened.title': 'Ticket {code} is open again',
   'notification.ticket_reopened.content': '"{title}" was opened again.',
+  'notification.ownership_received.title': 'You are the new owner',
+  'notification.ownership_received.content':
+    '{email} transferred the ownership of {organization} to you.',
+  'notification.org_suspended.title': 'Your organization is suspended',
+  'notification.org_suspended.content':
+    'API calls of {organization} are being refused. Reason: {reason}. Open a support ticket if you need help.',
+  'notification.org_resumed.title': 'Your organization is active again',
+  'notification.org_resumed.content': 'API calls of {organization} work again.',
   'notification.webhook_failed.title': 'A webhook could not be delivered',
   'notification.webhook_failed.content':
     'The event {event} could not be delivered to {url} after several attempts. Check the endpoint, then send it again on the Webhooks page.',

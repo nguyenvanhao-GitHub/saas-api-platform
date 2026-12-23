@@ -13,6 +13,7 @@ const MAX_ENDPOINT = 255;
 export interface CompletedRequest {
   trace: ProxyTrace;
   requestId: string;
+  orgSlug: string;
   apiSlug: string;
   method: string;
   status: number;
@@ -121,6 +122,7 @@ export class UsageRecorder {
       latencyMs: totalMs,
       ip: done.clientIp,
       api: done.apiSlug,
+      organization: done.orgSlug,
     });
 
     if (trace.apiKeyId) {

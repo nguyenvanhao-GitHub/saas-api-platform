@@ -29,7 +29,14 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
         .post('/api/v1/auth/accept-invitation')
         .set('Authorization', 'Bearer ' + viewer.token)
         .send({ token });
-    await accept().expect(204);
+    const joined = await accept().expect(200);
+    expect(joined.body.data).toEqual({
+      id: expect.any(String),
+      name: expect.any(String),
+      slug: expect.any(String),
+      role: expect.any(String),
+      suspended: false,
+    });
     await accept().expect(400);
   }
 
@@ -645,11 +652,29 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       .post('/api/v1/auth/login')
       .send({ email, password: 'FreshPass123' })
       .expect(200);
-    await http
-      .post('/api/v1/users/change-password')
+    const elsewhere = await http
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'FreshPass123' })
+      .expect(200);
+    const cookieOf = (res: { headers: Record<string, string> }) =>
+      String(res.headers['set-cookie']).split(';')[0];
+    const changed = await http
+      .post('/api/v1/auth/change-password')
       .set('Authorization', 'Bearer ' + login.body.data.accessToken)
+      .set('Cookie', cookieOf(login))
       .send({ currentPassword: 'FreshPass123', newPassword: 'OtherPass123' })
       .expect(200);
+    // The one who changed it goes on; everybody else is out.
+    const me = (token: string) =>
+      http.get('/api/v1/users/me').set('Authorization', 'Bearer ' + token);
+    const refresh = (cookie: string) =>
+      http.post('/api/v1/auth/refresh-token').set('Cookie', cookie);
+    await me(changed.body.data.accessToken).expect(200);
+    await refresh(cookieOf(changed)).expect(200);
+    await me(login.body.data.accessToken).expect(401);
+    await me(elsewhere.body.data.accessToken).expect(401);
+    await refresh(cookieOf(login)).expect(401);
+    await refresh(cookieOf(elsewhere)).expect(401);
     const trail = await prisma.auditLog.findMany({ where: { action: { startsWith: 'PASSWORD' } } });
     expect(trail.map((entry) => [entry.action, entry.userEmail]).sort()).toEqual([
       ['PASSWORD_CHANGED', email],
@@ -727,6 +752,136 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
 
     const audit = await prisma.auditLog.findMany({ where: { organizationId: owner.orgId } });
     expect(audit.map((a) => a.action)).toContain('MEMBER_INVITED');
+  });
+
+  it('renames, hands over and leaves an organization', async () => {
+    const call = (token: string, method: 'get' | 'post' | 'patch', path: string, body?: object) =>
+      http[method](`/api/v1/${path}`).set('Authorization', `Bearer ${token}`).send(body);
+    const refresh = async (cookie: string) => {
+      const res = await http.post('/api/v1/auth/refresh-token').set('Cookie', cookie).expect(200);
+      const { accessToken: token, organization } = res.body.data;
+      return { token, organization, cookie: String(res.headers['set-cookie']).split(';')[0] };
+    };
+    const owner = await register('boss@acme.test');
+    await call(owner.token, 'patch', 'organizations/current', { name: ' Acme Corp ' }).expect(200);
+    await call(owner.token, 'patch', 'organizations/current', { name: 'x' }).expect(400);
+    const renamed = await call(owner.token, 'get', 'organizations').expect(200);
+    const alert = { thresholdPercentage: 80, channel: 'IN_APP' };
+    await call(owner.token, 'post', 'alerts', alert).expect(201);
+    expect(renamed.body.data).toEqual([
+      expect.objectContaining({ name: 'Acme Corp', slug: owner.orgSlug, role: 'OWNER' }),
+    ]);
+
+    const invite = { email: 'dev@acme.test', role: 'DEVELOPER' };
+    await call(owner.token, 'post', 'teams/invite', invite).expect(201);
+    const dev = await register('dev@acme.test');
+    await acceptInvite('dev@acme.test', dev);
+    // An active member keeps the role they have.
+    const again = await call(owner.token, 'post', 'teams/invite', { ...invite, role: 'VIEWER' });
+    expect(again.status).toBe(409);
+    const switched = await call(dev.token, 'post', 'auth/switch-organization', {
+      organizationId: owner.orgId,
+    })
+      .set('Cookie', dev.cookie)
+      .expect(200);
+    const member = {
+      token: switched.body.data.accessToken,
+      cookie: String(switched.headers['set-cookie']).split(';')[0],
+    };
+    await call(member.token, 'post', 'alerts', alert).expect(201);
+    await call(member.token, 'patch', 'organizations/current', { name: 'Mine now' }).expect(403);
+
+    const team = await call(owner.token, 'get', 'teams').expect(200);
+    const row = team.body.data.members.find(
+      (m: { invitedEmail: string }) => m.invitedEmail === invite.email,
+    );
+    const handOver = (token: string, memberId: string) =>
+      call(token, 'post', 'teams/transfer-ownership', { memberId });
+    await handOver(member.token, row.id).expect(403);
+    await call(owner.token, 'post', 'teams/leave').expect(403);
+    await handOver(owner.token, row.id).expect(200);
+
+    // Both go on after a refresh, each with the new role.
+    await call(owner.token, 'get', 'teams').expect(401);
+    const before = await refresh(owner.cookie);
+    const after = await refresh(member.cookie);
+    expect(before.organization).toMatchObject({ id: owner.orgId, role: 'ADMIN' });
+    expect(after.organization).toMatchObject({ id: owner.orgId, role: 'OWNER' });
+    await call(after.token, 'post', 'teams/leave').expect(403);
+    await call(before.token, 'post', 'teams/leave').expect(200);
+    await call(before.token, 'get', 'teams').expect(401);
+    const home = await refresh(before.cookie);
+    // The organization they gave away was the only one they had.
+    expect(home.organization).toMatchObject({ role: 'OWNER' });
+    expect(home.organization.id).not.toBe(owner.orgId);
+
+    const { ownerId } = await prisma.organization.findUniqueOrThrow({
+      where: { id: owner.orgId },
+    });
+    expect(ownerId).toBe(row.user.id);
+    const trail = await call(after.token, 'get', 'audit-logs/organization?size=50').expect(200);
+    expect(trail.body.data.content.map((e: { action: string }) => e.action)).toEqual(
+      expect.arrayContaining(['ORG_RENAMED', 'ORG_OWNER_CHANGED', 'MEMBER_LEFT']),
+    );
+    const viewerTrail = await call(home.token, 'get', 'audit-logs').expect(403);
+    expect(viewerTrail.body.code).toBe('FORBIDDEN');
+
+    // Someone who left watches nothing in the organization any more.
+    await call(after.token, 'post', 'teams/invite', invite).expect(409);
+    expect(await prisma.usageAlert.findMany({ where: { isDeleted: false } })).toEqual([
+      expect.objectContaining({ userId: row.user.id }),
+    ]);
+  });
+
+  it('suspends an organization at once and lets it go on again', async () => {
+    const admin = await createAdminAndLogin(app, prisma);
+    const owner = await register('owner@acme.test');
+    await createApi(owner, { slug: 'fx', name: 'FX', baseUrl: `${upstream.baseUrl}/fx` }).expect(
+      201,
+    );
+    const key = await createKey(owner);
+    const gateway = (apiKey = key.apiKey) =>
+      http.get(`/gw/${owner.orgSlug}/fx/rates`).set('X-API-KEY', apiKey);
+    await gateway().expect(200);
+
+    const setStatus = (token: string, body: object) =>
+      http
+        .patch(`/api/v1/admin/organizations/${owner.orgId}/status`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const suspend = { suspended: true, reason: 'Unpaid invoice' };
+    await setStatus(owner.token, suspend).expect(403);
+    await setStatus(admin, { suspended: true }).expect(400);
+    await setStatus(admin, suspend).expect(200);
+    const refused = await gateway().expect(403);
+    expect(refused.body.code).toBe('ORGANIZATION_SUSPENDED');
+    // Strangers learn nothing about it.
+    expect((await gateway('sk_live_unknown')).status).toBe(401);
+    expect(await prisma.usageEvent.count({ where: { organizationId: owner.orgId } })).toBe(1);
+
+    const list = (query: string) =>
+      http.get(`/api/v1/admin/organizations?${query}`).set('Authorization', `Bearer ${admin}`);
+    const suspended = await list('suspended=true').expect(200);
+    expect(suspended.body.data.content).toEqual([
+      expect.objectContaining({
+        id: owner.orgId,
+        ownerEmail: 'owner@acme.test',
+        members: 1,
+        suspendedReason: 'Unpaid invoice',
+      }),
+    ]);
+    expect((await list('search=OWNER@acme').expect(200)).body.data.totalElements).toBe(1);
+    const mine = await http
+      .get('/api/v1/organizations')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(mine.body.data[0].suspended).toBe(true);
+
+    await setStatus(admin, { suspended: false }).expect(200);
+    await setStatus(admin, { suspended: false }).expect(200);
+    await gateway().expect(200);
+    const told = await prisma.notification.findMany({ orderBy: { createdAt: 'asc' } });
+    expect(told.map((n) => n.messageKey)).toEqual(['org_suspended', 'org_resumed']);
   });
 
   it('bills the organization: members see its invoices, only owners and admins pay', async () => {
@@ -965,6 +1120,19 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
     const rejectedSpans = rejected.body.data.spans as Array<{ durationMs: number; status: string }>;
     expect(rejectedSpans.map((s) => s.status)).toEqual(['ERROR', 'OK', 'OK']);
     expect(rejectedSpans[1].durationMs + rejectedSpans[2].durationMs).toBe(0);
+
+    const statuses = async (query: string, expected = 200) => {
+      const res = await http
+        .get(`/api/v1/traces?${query}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(expected);
+      return res.body.data?.map((t: { httpStatus: number }) => t.httpStatus);
+    };
+    expect(await statuses('outcome=ERROR')).toEqual([401, 429]);
+    expect(await statuses('outcome=SUCCESS&search=RATES')).toEqual([200, 200]);
+    expect(await statuses(`search=${limited.traceId}`)).toEqual([429]);
+    expect(await statuses(`before=${limited.timestamp}`)).toEqual([200, 200]);
+    await statuses('before=yesterday', 400);
 
     const stranger = await register('stranger@other.test');
     const other = await http

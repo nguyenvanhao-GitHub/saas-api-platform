@@ -117,13 +117,53 @@ export class NotificationsService {
   }
 }
 
+const AUDIT_FIELDS = {
+  id: true,
+  organizationId: true,
+  userId: true,
+  userEmail: true,
+  action: true,
+  resourceType: true,
+  resourceId: true,
+  description: true,
+  clientIp: true,
+  userAgent: true,
+  createdAt: true,
+} satisfies Prisma.AuditLogSelect;
+
 @Injectable()
 export class AuditLogService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(query: ListAuditLogsQuery) {
+  /** The whole platform, for its administrators. */
+  list(query: ListAuditLogsQuery) {
+    return this.page(query, {});
+  }
+
+  /**
+   * One organization, for those who run it. Entries by somebody who was never a member
+   * are the platform's: what was done is shown, not who did it from where.
+   */
+  async listOrganization({ orgId }: AuthUser, query: ListAuditLogsQuery) {
+    const page = await this.page(query, { organizationId: orgId });
+    const people = page.content.flatMap(({ userId }) => userId ?? []);
+    const members = await this.prisma.teamMember.findMany({
+      where: { organizationId: orgId, userId: { in: people } },
+      select: { userId: true },
+    });
+    const known = new Set(members.map(({ userId }) => userId));
+    const content = page.content.map((entry) =>
+      entry.userId && !known.has(entry.userId)
+        ? { ...entry, userId: null, userEmail: null, clientIp: null, userAgent: null }
+        : entry,
+    );
+    return { ...page, content };
+  }
+
+  private async page(query: ListAuditLogsQuery, scope: Prisma.AuditLogWhereInput) {
     const contains = { contains: query.search, mode: 'insensitive' as const };
     const where: Prisma.AuditLogWhereInput = {
+      ...scope,
       isDeleted: false,
       action: query.action,
       ...(query.search ? { OR: [{ userEmail: contains }, { description: contains }] } : {}),
@@ -131,7 +171,8 @@ export class AuditLogService {
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        select: AUDIT_FIELDS,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: query.skip,
         take: query.size,
       }),

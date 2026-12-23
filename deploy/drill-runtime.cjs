@@ -110,7 +110,7 @@ async function drill() {
     for (const flag of ["--check", "--apply"]) {
       execFileSync(
         process.execPath,
-        ["dist/operations/first-admin.js", id, flag],
+        ["dist/operations/admin-access.js", "first", id, flag],
         { stdio: "ignore", timeout: 15000 },
       );
     }

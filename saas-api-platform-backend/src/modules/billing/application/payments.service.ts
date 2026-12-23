@@ -168,6 +168,7 @@ export class PaymentsService {
       ? await this.prisma.invoice.findFirst({ where: { invoiceNumber, isDeleted: false } })
       : null;
     const expected = invoice ? this.dueVnd(invoice) : null;
+    const customer = invoice && (await this.customer(invoice));
 
     try {
       const { tx, status, admins } = await this.prisma.$transaction(async (db) => {
@@ -187,25 +188,25 @@ export class PaymentsService {
           },
         });
         if (invoice && status === 'SUCCESS') await this.paid(db, invoice, amount, reference);
-        if (invoice && status === 'DUPLICATE_PAYMENT') {
+        if (invoice && customer && status === 'DUPLICATE_PAYMENT') {
           const params = { invoiceNumber: invoice.invoiceNumber, amount, reference };
-          await this.notifier.store([invoice.userId], 'duplicate_payment', params, 'WARNING', db);
+          await this.notifier.store([customer], 'duplicate_payment', params, 'WARNING', db);
         }
-        if (invoice && status === 'REVIEW_REQUIRED') {
+        if (invoice && customer && status === 'REVIEW_REQUIRED') {
           const params = { invoiceNumber: invoice.invoiceNumber, amount, expected: expected ?? 0 };
-          await this.notifier.store([invoice.userId], 'payment_mismatch', params, 'WARNING', db);
+          await this.notifier.store([customer], 'payment_mismatch', params, 'WARNING', db);
         }
         const admins = status === 'SUCCESS' ? [] : await this.notifier.adminIds(db);
         await this.notifier.store(admins, 'payment_review', { amount, reference }, 'WARNING', db);
         return { tx, status, admins };
       });
-      if (invoice) {
+      if (invoice && customer) {
         const event = {
           SUCCESS: 'invoice:paid',
           DUPLICATE_PAYMENT: 'invoice:duplicate_payment',
           REVIEW_REQUIRED: 'invoice:payment_review',
         }[status];
-        this.notifier.announce([invoice.userId], { event, invoiceId: invoice.id });
+        this.notifier.announce([customer], { event, invoiceId: invoice.id });
       }
       this.notifier.announce(admins, { event: 'payment:review' });
       return this.toResult(tx, false);
@@ -239,6 +240,10 @@ export class PaymentsService {
     return paid ? ('DUPLICATE_PAYMENT' as const) : ('REVIEW_REQUIRED' as const);
   }
 
+  private customer({ organizationId, userId }: Invoice, db?: Prisma.TransactionClient) {
+    return this.notifier.memberOrOwner(organizationId, userId, db);
+  }
+
   /** Tells the customer, in the console and by webhook, that an invoice was paid. */
   private async paid(
     db: Prisma.TransactionClient,
@@ -248,7 +253,7 @@ export class PaymentsService {
   ): Promise<void> {
     const { id: invoiceId, invoiceNumber } = invoice;
     await this.notifier.store(
-      [invoice.userId],
+      [await this.customer(invoice, db)],
       'payment_received',
       { invoiceNumber },
       'BILLING',
@@ -343,7 +348,8 @@ export class PaymentsService {
       return { row, nowPaid };
     });
     if (invoice && nowPaid) {
-      this.notifier.announce([invoice.userId], { event: 'invoice:paid', invoiceId: invoice.id });
+      const customer = await this.customer(invoice);
+      this.notifier.announce([customer], { event: 'invoice:paid', invoiceId: invoice.id });
     }
     return toReview(row);
   }

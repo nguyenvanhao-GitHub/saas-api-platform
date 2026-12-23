@@ -8,13 +8,15 @@ import { isLocale, Locale } from '../../../shared/i18n/locales';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 
 type Purpose = 'INVITE' | 'RESET' | 'VERIFY';
-const copy: Record<Locale, Record<Purpose | 'minutes' | 'day' | 'ignore', string>> = {
+type Copy = Record<Purpose | 'minutes' | 'from' | 'day' | 'ignore', string>;
+const copy: Record<Locale, Copy> = {
   vi: {
     RESET: 'Đặt lại mật khẩu',
     VERIFY: 'Xác minh email',
     INVITE: 'Nhận lời mời vào tổ chức',
     minutes: 'Mã dùng một lần, có hiệu lực trong 15 phút.',
-    day: 'Mã mời có hiệu lực trong 24 giờ.',
+    from: '{email} mời bạn tham gia tổ chức của họ. Chưa có tài khoản? Hãy đăng ký bằng chính email này.',
+    day: 'Lời mời có hiệu lực trong 24 giờ.',
     ignore: 'Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.',
   },
   en: {
@@ -22,6 +24,7 @@ const copy: Record<Locale, Record<Purpose | 'minutes' | 'day' | 'ignore', string
     VERIFY: 'Verify your email',
     INVITE: 'Accept your organization invitation',
     minutes: 'This code is valid once for 15 minutes.',
+    from: '{email} invites you to join their organization. No account yet? Register with this email address.',
     day: 'This invitation expires in 24 hours.',
     ignore: 'Keep this code private. Ignore this message if you did not request it.',
   },
@@ -30,6 +33,7 @@ const copy: Record<Locale, Record<Purpose | 'minutes' | 'day' | 'ignore', string
     VERIFY: 'メールアドレスを確認',
     INVITE: '組織への招待を承認',
     minutes: 'このコードは15分間、1回のみ有効です。',
+    from: '{email} さんから組織への招待が届いています。アカウントがない場合は、このメールアドレスで登録してください。',
     day: '招待の有効期限は24時間です。',
     ignore: 'コードを共有しないでください。心当たりがない場合はこのメールを無視してください。',
   },
@@ -38,6 +42,7 @@ const copy: Record<Locale, Record<Purpose | 'minutes' | 'day' | 'ignore', string
     VERIFY: '이메일 확인',
     INVITE: '조직 초대 수락',
     minutes: '이 코드는 15분 동안 한 번만 유효합니다.',
+    from: '{email} 님이 조직에 초대했습니다. 계정이 없다면 이 이메일 주소로 가입하세요.',
     day: '초대는 24시간 후 만료됩니다.',
     ignore: '코드를 공유하지 마세요. 요청하지 않았다면 이 이메일을 무시하세요.',
   },
@@ -46,6 +51,7 @@ const copy: Record<Locale, Record<Purpose | 'minutes' | 'day' | 'ignore', string
     VERIFY: '验证电子邮箱',
     INVITE: '接受组织邀请',
     minutes: '此验证码在15分钟内有效，仅可使用一次。',
+    from: '{email} 邀请您加入其组织。还没有账号？请使用此邮箱注册。',
     day: '此邀请将在24小时后过期。',
     ignore: '请勿分享验证码。如果不是您本人操作，请忽略此邮件。',
   },
@@ -190,9 +196,13 @@ export class GmailDelivery {
         to: email,
         locale,
         subject: strings[purpose],
-        text: purpose === 'INVITE' ? strings.day : strings.minutes,
+        text: purpose === 'INVITE' ? await this.invitation(action, strings) : strings.minutes,
         code: token,
-        page: purpose === 'RESET' ? '/forgot-password#' + token : '/profile',
+        page: {
+          RESET: '/forgot-password#',
+          VERIFY: '/profile#verify=',
+          INVITE: '/profile#invite=',
+        }[purpose].concat(token),
         button: strings[purpose],
         note: strings.ignore,
       });
@@ -212,6 +222,17 @@ export class GmailDelivery {
       where,
       data: { sentAt: new Date(), nextSendAt: null, deliveryNonce: null },
     });
+  }
+
+  /**
+   * Says who invites. The organization's name is left out on purpose: anybody can choose
+   * one, and it would let them write to strangers in our name.
+   */
+  private async invitation({ memberId }: EmailAction, strings: Copy): Promise<string> {
+    const member =
+      memberId && (await this.prisma.teamMember.findUnique({ where: { id: memberId } }));
+    const from = member ? member.createdBy : null;
+    return (from ? strings.from.replace('{email}', from) + ' ' : '') + strings.day;
   }
 
   @Interval(3600000)

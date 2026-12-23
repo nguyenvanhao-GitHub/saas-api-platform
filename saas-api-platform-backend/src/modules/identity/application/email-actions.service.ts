@@ -11,6 +11,7 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { t } from '../../../shared/i18n/translate';
 import { BCRYPT_COST } from './auth.service';
+import { LoginAttempts } from './login-attempts.service';
 
 type Purpose = 'VERIFY' | 'RESET' | 'INVITE';
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -26,6 +27,7 @@ export class EmailActions {
     private readonly gmail: GmailDelivery,
     private readonly redis: RedisService,
     private readonly audit: AuditService,
+    private readonly attempts: LoginAttempts,
   ) {}
   async send(db: Prisma.TransactionClient, purpose: Purpose, email: string, memberId?: string) {
     const mode = this.config.get('NODE_ENV');
@@ -82,7 +84,25 @@ export class EmailActions {
     });
     if (user) await this.prisma.$transaction((db) => this.send(db, purpose, email));
   }
-  async consume(token: string, purpose: Purpose, userId?: string, password?: string) {
+
+  /** Joins the organization the token was sent for and returns it. */
+  async acceptInvitation(token: string, userId: string) {
+    const memberId = await this.consume(token, 'INVITE', userId);
+    const { role, organization } = await this.prisma.teamMember.findUniqueOrThrow({
+      where: { id: memberId! },
+      select: { role: true, organization: true },
+    });
+    const { id, name, slug, suspendedAt } = organization;
+    return { id, name, slug, role, suspended: Boolean(suspendedAt) };
+  }
+
+  /** Uses a token once. Returns the membership it was about, if any. */
+  async consume(
+    token: string,
+    purpose: Purpose,
+    userId?: string,
+    password?: string,
+  ): Promise<string | null> {
     const where = { digest: digest(token), purpose, expiresAt: { gt: new Date() } };
     const action = await this.prisma.emailAction.findFirst({ where });
     if (!action) throw invalid();
@@ -139,5 +159,7 @@ export class EmailActions {
         );
       }
     });
+    if (hash) await this.attempts.clear(action.email);
+    return action.memberId;
   }
 }

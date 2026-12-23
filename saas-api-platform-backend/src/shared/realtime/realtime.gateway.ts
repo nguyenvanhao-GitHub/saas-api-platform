@@ -21,6 +21,8 @@ export interface LiveGatewayLog {
   latencyMs: number;
   ip: string;
   api?: string;
+  /** Slug of the organization, for administrators who see the traffic of all. */
+  organization?: string;
 }
 
 const orgRoom = (orgId: string) => `org:${orgId}`;

@@ -131,9 +131,11 @@ export class RefreshTokenStore {
     throw new RefreshTokenError('reused');
   }
 
-  async revoke(token: string): Promise<void> {
+  /** Ends the session the token belongs to and says which one that was. */
+  async revoke(token: string): Promise<RefreshSession | null> {
     const session = await this.redis.getJson<StoredSession>(`rt:${hash(token)}`);
     if (session) await this.revokeFamily(session.familyId);
+    return session;
   }
 
   private async revokeFamily(familyId: string): Promise<void> {

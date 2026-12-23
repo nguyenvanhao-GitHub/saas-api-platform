@@ -26,6 +26,8 @@ export const ja: Messages = {
   'auth.mfa_unavailable': '管理者の認証キーが未設定です。',
   'auth.invalid_credentials': 'メールアドレスまたはパスワードが正しくありません',
   'auth.account_locked': 'このアカウントはロックされています',
+  'auth.too_many_attempts':
+    '失敗回数が多すぎます。{minutes} 分後に再試行するか、パスワードを再設定してください。',
   'auth.not_member': 'この組織のメンバーではありません',
   'auth.session_expired': 'セッションの有効期限が切れました',
   'auth.session_reused': 'セッションの再利用を検出しました。もう一度ログインしてください',
@@ -51,6 +53,17 @@ export const ja: Messages = {
   'org.cannot_change_owner': 'オーナーのロールは変更できません',
   'org.cannot_remove_owner': 'オーナーを組織から削除することはできません',
   'org.member_not_found': 'メンバーが見つかりません',
+  'org.renamed': '組織名を変更しました',
+  'org.left': '組織から退出しました',
+  'org.owner_changed': '所有権を譲渡しました',
+  'org.already_member': 'この方はすでに組織のメンバーです',
+  'org.owner_cannot_leave': '所有者は退出できません。先に所有権を譲渡してください。',
+  'org.only_owner': 'この操作は所有者のみ実行できます',
+  'org.member_not_active': '新しい所有者は参加済みのメンバーである必要があります',
+  'org.too_many': '所有できる組織は最大 {max} 件です',
+  'org.not_found': '組織が見つかりません',
+  'org.suspended': '{name} を停止しました',
+  'org.resumed': '{name} を再開しました',
 
   'gateway.api_created': 'アップストリームAPIを追加しました',
   'gateway.api_updated': 'アップストリームAPIを更新しました',
@@ -71,6 +84,7 @@ export const ja: Messages = {
     'IPv4 または IPv6 のアドレスか CIDR 範囲を入力してください（例: 203.0.113.0/24）',
 
   'proxy.api_not_found': 'ゲートウェイにこのAPIはありません',
+  'proxy.organization_suspended': 'この組織は停止されています',
   'proxy.ip_blocked': 'このIPアドレスはファイアウォールでブロックされています',
   'proxy.key_missing': 'X-API-KEYヘッダーがありません',
   'proxy.key_invalid': '無効なAPIキーです',
@@ -207,6 +221,14 @@ export const ja: Messages = {
   'notification.ticket_closed.content': '「{title}」は終了しました。返信すると再開できます。',
   'notification.ticket_reopened.title': '依頼 {code} を再開しました',
   'notification.ticket_reopened.content': '「{title}」を再開し、引き続き対応します。',
+  'notification.ownership_received.title': '新しい所有者になりました',
+  'notification.ownership_received.content':
+    '{email} さんから {organization} の所有権が譲渡されました。',
+  'notification.org_suspended.title': '組織が停止されました',
+  'notification.org_suspended.content':
+    '{organization} の API 呼び出しは拒否されています。理由：{reason}。必要な場合はサポートにご連絡ください。',
+  'notification.org_resumed.title': '組織が再開されました',
+  'notification.org_resumed.content': '{organization} の API 呼び出しは再び利用できます。',
   'notification.webhook_failed.title': 'Webhookを配信できませんでした',
   'notification.webhook_failed.content':
     'イベント{event}を{url}へ何度か送信しましたが、配信できませんでした。送信先を確認し、Webhookページから再送してください。',

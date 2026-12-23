@@ -26,6 +26,7 @@ export class RequestContextMiddleware implements NestMiddleware {
       res.vary('Accept-Language');
       res.setHeader('Content-Language', locale);
     }
-    RequestContext.run({ correlationId, clientIp, locale }, () => next());
+    const userAgent = req.header('user-agent')?.slice(0, 255);
+    RequestContext.run({ correlationId, clientIp, userAgent, locale }, () => next());
   }
 }

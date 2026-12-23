@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { MemberStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
+import { Prisma, UserRole, UserStatus } from '@prisma/client';
 import { AuditService } from '../../../../shared/audit/audit.service';
 import { AuthUser } from '../../../../shared/auth/auth-user';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
@@ -157,12 +157,6 @@ export class PrismaSupportTicketRepository implements SupportTicketRepositoryPor
     db: Prisma.TransactionClient,
     { userId, organizationId }: { userId: string; organizationId: string | null },
   ): Promise<string> {
-    if (!organizationId) return userId;
-    const active = { userId, status: MemberStatus.ACTIVE, isDeleted: false };
-    const { ownerId, members } = await db.organization.findUniqueOrThrow({
-      where: { id: organizationId },
-      select: { ownerId: true, members: { where: active, select: { id: true } } },
-    });
-    return members.length ? userId : ownerId;
+    return organizationId ? this.notifier.memberOrOwner(organizationId, userId, db) : userId;
   }
 }

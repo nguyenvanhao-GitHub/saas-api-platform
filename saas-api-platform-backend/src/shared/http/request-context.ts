@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, Locale } from '../i18n/locales';
 export interface RequestContextStore {
   correlationId: string;
   clientIp: string;
+  userAgent?: string;
   locale: Locale;
   userId?: string;
   userEmail?: string;

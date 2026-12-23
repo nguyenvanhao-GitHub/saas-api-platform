@@ -7,6 +7,8 @@ import { RedisService } from '../../../shared/redis/redis.service';
 export interface CachedRoute {
   organizationId: string;
   organizationSlug: string;
+  /** Set while an administrator keeps the organization's traffic stopped. */
+  suspended?: boolean;
   planRpm?: number;
   api: {
     id: string;
@@ -75,6 +77,7 @@ export class GatewayConfigRepository {
             select: {
               id: true,
               slug: true,
+              suspendedAt: true,
               subscriptions: {
                 where: { status: 'ACTIVE', isDeleted: false },
                 select: { rateLimitPerMinute: true },
@@ -87,6 +90,7 @@ export class GatewayConfigRepository {
       return {
         organizationId: api.organization.id,
         organizationSlug: api.organization.slug,
+        suspended: Boolean(api.organization.suspendedAt),
         planRpm: api.organization.subscriptions.length
           ? Math.max(...api.organization.subscriptions.map((s) => s.rateLimitPerMinute))
           : undefined,

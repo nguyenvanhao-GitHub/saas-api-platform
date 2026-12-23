@@ -5,6 +5,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsString,
   Max,
@@ -30,6 +31,30 @@ export class ListAuditLogsQuery extends PaginationQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+}
+
+export const TRACE_OUTCOMES = ['SUCCESS', 'ERROR'] as const;
+
+export class ListTracesQuery {
+  @ApiPropertyOptional({ enum: TRACE_OUTCOMES, description: 'ERROR is a status of 400 or more' })
+  @Optional()
+  @IsIn(TRACE_OUTCOMES)
+  outcome?: (typeof TRACE_OUTCOMES)[number];
+
+  @ApiPropertyOptional({ description: 'Part of the path, or a whole trace id' })
+  @Optional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(255)
+  search?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only calls before this moment: the time of the last one shown, for older ones',
+  })
+  @Optional()
+  @IsISO8601({ strict: true })
+  before?: string;
 }
 
 export class CreateUsageAlertDto {

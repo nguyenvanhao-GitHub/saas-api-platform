@@ -21,6 +21,9 @@ export type NotificationKey =
   | 'ticket_resolved'
   | 'ticket_closed'
   | 'ticket_reopened'
+  | 'ownership_received'
+  | 'org_suspended'
+  | 'org_resumed'
   | 'webhook_failed';
 
 /** The notifications that are also emailed, with the console page the email opens. */
@@ -38,6 +41,9 @@ export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
   ticket_waiting: '/support-tickets',
   ticket_resolved: '/support-tickets',
   ticket_closed: '/support-tickets',
+  ownership_received: '/teams',
+  org_suspended: '/support-tickets',
+  org_resumed: '/dashboard',
   webhook_failed: '/webhooks',
 };
 

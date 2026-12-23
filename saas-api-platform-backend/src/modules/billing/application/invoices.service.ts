@@ -11,10 +11,9 @@ import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
-import { notificationContent } from '../../../shared/i18n/notifications';
 import { t } from '../../../shared/i18n/translate';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
+import { NotifierService } from '../../../shared/realtime/notifier.service';
 import { Period, VAT_RATE } from '../domain/period-billing';
 import {
   billingPeriodStart,
@@ -59,7 +58,7 @@ export class InvoicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly realtime: RealtimeGateway,
+    private readonly notifier: NotifierService,
     private readonly webhooks: WebhooksService,
     private readonly config?: ConfigService,
   ) {}
@@ -164,16 +163,8 @@ export class InvoicesService {
               createdBy: issuer.email,
             },
           });
-          await db.notification.create({
-            data: {
-              userId: issuer.userId,
-              ...notificationContent('invoice_issued', {
-                invoiceNumber,
-                amount: amount.toFixed(2),
-              }),
-              type: 'BILLING',
-            },
-          });
+          const params = { invoiceNumber, amount: amount.toFixed(2) };
+          await this.notifier.store([issuer.userId], 'invoice_issued', params, 'BILLING', db);
           await this.audit.record(
             issuer,
             {
@@ -205,7 +196,7 @@ export class InvoicesService {
         },
         { isolationLevel: 'RepeatableRead' },
       );
-      this.realtime.emitNotification(issuer.userId, { event: 'invoice:issued' });
+      this.notifier.announce([issuer.userId], { event: 'invoice:issued' });
       return issued;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -224,6 +215,7 @@ export class InvoicesService {
     const invoice = await this.prisma.invoice.findFirst({ where: { id, isDeleted: false } });
     if (!invoice) throw new NotFoundException(t('billing.invoice_not_found'));
     const { invoiceNumber, organizationId } = invoice;
+    const customer = await this.notifier.memberOrOwner(organizationId, invoice.userId);
     const cancelled = await this.prisma.$transaction(async (db) => {
       // Conditional, so a transfer that arrives at the same moment wins or loses as a whole.
       const { count } = await db.invoice.updateMany({
@@ -231,13 +223,8 @@ export class InvoicesService {
         data: { status: 'CANCELLED', cancelReason: reason, updatedBy: admin.email },
       });
       if (count === 0) throw new ConflictException(t('billing.invoice_not_pending'));
-      await db.notification.create({
-        data: {
-          userId: invoice.userId,
-          ...notificationContent('invoice_cancelled', { invoiceNumber, reason }),
-          type: 'BILLING',
-        },
-      });
+      const params = { invoiceNumber, reason };
+      await this.notifier.store([customer], 'invoice_cancelled', params, 'BILLING', db);
       await this.audit.record(
         { ...admin, orgId: organizationId },
         {
@@ -255,7 +242,7 @@ export class InvoicesService {
         include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
       });
     });
-    this.realtime.emitNotification(invoice.userId, { event: 'invoice:cancelled', invoiceId: id });
+    this.notifier.announce([customer], { event: 'invoice:cancelled', invoiceId: id });
     return cancelled;
   }
 

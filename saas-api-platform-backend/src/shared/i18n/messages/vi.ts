@@ -30,6 +30,8 @@ export const vi = {
   'auth.mfa_unavailable': 'Tài khoản quản trị chưa được cấp khóa xác thực.',
   'auth.invalid_credentials': 'Email hoặc mật khẩu không chính xác',
   'auth.account_locked': 'Tài khoản đang bị khóa',
+  'auth.too_many_attempts':
+    'Sai quá nhiều lần. Hãy thử lại sau {minutes} phút hoặc đặt lại mật khẩu.',
   'auth.not_member': 'Bạn không thuộc tổ chức này',
   'auth.session_expired': 'Phiên đăng nhập đã hết hạn',
   'auth.session_reused': 'Phát hiện phiên đăng nhập bị dùng lại, vui lòng đăng nhập lại',
@@ -56,6 +58,17 @@ export const vi = {
   'org.cannot_change_owner': 'Không thể thay đổi quyền chủ sở hữu',
   'org.cannot_remove_owner': 'Không thể xóa chủ sở hữu khỏi tổ chức',
   'org.member_not_found': 'Không tìm thấy thành viên',
+  'org.renamed': 'Đã đổi tên tổ chức',
+  'org.left': 'Bạn đã rời tổ chức',
+  'org.owner_changed': 'Đã chuyển quyền chủ sở hữu',
+  'org.already_member': 'Người này đã là thành viên của tổ chức',
+  'org.owner_cannot_leave': 'Chủ sở hữu không thể rời tổ chức. Hãy chuyển quyền chủ sở hữu trước.',
+  'org.only_owner': 'Chỉ chủ sở hữu mới làm được việc này',
+  'org.member_not_active': 'Người nhận phải là thành viên đã tham gia tổ chức',
+  'org.too_many': 'Bạn đã sở hữu {max} tổ chức, là số tối đa',
+  'org.not_found': 'Không tìm thấy tổ chức',
+  'org.suspended': 'Đã tạm ngừng tổ chức {name}',
+  'org.resumed': 'Đã mở lại tổ chức {name}',
 
   // Gateway control plane
   'gateway.api_created': 'Đã thêm API upstream',
@@ -77,6 +90,7 @@ export const vi = {
 
   // Gateway data plane (proxied calls)
   'proxy.api_not_found': 'Không tìm thấy API trên gateway',
+  'proxy.organization_suspended': 'Tổ chức này đang bị tạm ngừng',
   'proxy.ip_blocked': 'Địa chỉ IP bị chặn bởi tường lửa',
   'proxy.key_missing': 'Thiếu header X-API-KEY',
   'proxy.key_invalid': 'API key không hợp lệ',
@@ -219,6 +233,15 @@ export const vi = {
   'notification.ticket_closed.content': 'Yêu cầu "{title}" đã đóng. Bạn có thể trả lời để mở lại.',
   'notification.ticket_reopened.title': 'Yêu cầu {code} đã được mở lại',
   'notification.ticket_reopened.content': 'Yêu cầu "{title}" đã được mở lại để xử lý tiếp.',
+  'notification.ownership_received.title': 'Bạn là chủ sở hữu mới',
+  'notification.ownership_received.content':
+    '{email} đã chuyển quyền chủ sở hữu tổ chức {organization} cho bạn.',
+  'notification.org_suspended.title': 'Tổ chức đã bị tạm ngừng',
+  'notification.org_suspended.content':
+    'Các lời gọi API của {organization} đang bị từ chối. Lý do: {reason}. Hãy gửi yêu cầu hỗ trợ nếu cần.',
+  'notification.org_resumed.title': 'Tổ chức đã hoạt động trở lại',
+  'notification.org_resumed.content':
+    'Các lời gọi API của {organization} đã hoạt động bình thường.',
   'notification.webhook_failed.title': 'Webhook không gửi được',
   'notification.webhook_failed.content':
     'Đã thử nhiều lần nhưng không gửi được sự kiện {event} tới {url}. Hãy kiểm tra địa chỉ nhận rồi gửi lại trong trang Webhook.',

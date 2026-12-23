@@ -26,6 +26,8 @@ export const ko: Messages = {
   'auth.mfa_unavailable': '관리자 인증 키가 설정되지 않았습니다.',
   'auth.invalid_credentials': '이메일 또는 비밀번호가 올바르지 않습니다',
   'auth.account_locked': '잠긴 계정입니다',
+  'auth.too_many_attempts':
+    '실패 횟수가 너무 많습니다. {minutes}분 후 다시 시도하거나 비밀번호를 재설정하세요.',
   'auth.not_member': '이 조직의 구성원이 아닙니다',
   'auth.session_expired': '세션이 만료되었습니다',
   'auth.session_reused': '세션 재사용이 감지되었습니다. 다시 로그인해 주세요',
@@ -51,6 +53,17 @@ export const ko: Messages = {
   'org.cannot_change_owner': '소유자의 역할은 변경할 수 없습니다',
   'org.cannot_remove_owner': '소유자는 조직에서 제거할 수 없습니다',
   'org.member_not_found': '구성원을 찾을 수 없습니다',
+  'org.renamed': '조직 이름을 변경했습니다',
+  'org.left': '조직에서 나왔습니다',
+  'org.owner_changed': '소유권을 이전했습니다',
+  'org.already_member': '이미 조직의 구성원입니다',
+  'org.owner_cannot_leave': '소유자는 나갈 수 없습니다. 먼저 소유권을 이전하세요.',
+  'org.only_owner': '소유자만 할 수 있는 작업입니다',
+  'org.member_not_active': '새 소유자는 이미 참여한 구성원이어야 합니다',
+  'org.too_many': '소유할 수 있는 조직은 최대 {max}개입니다',
+  'org.not_found': '조직을 찾을 수 없습니다',
+  'org.suspended': '{name} 조직을 정지했습니다',
+  'org.resumed': '{name} 조직을 재개했습니다',
 
   'gateway.api_created': '업스트림 API를 추가했습니다',
   'gateway.api_updated': '업스트림 API를 업데이트했습니다',
@@ -70,6 +83,7 @@ export const ko: Messages = {
   'gateway.cidr_format': '유효한 IPv4 또는 IPv6 주소나 CIDR 범위를 입력하세요(예: 203.0.113.0/24)',
 
   'proxy.api_not_found': '게이트웨이에 해당 API가 없습니다',
+  'proxy.organization_suspended': '이 조직은 정지되었습니다',
   'proxy.ip_blocked': '이 IP 주소는 방화벽에 의해 차단되었습니다',
   'proxy.key_missing': 'X-API-KEY 헤더가 없습니다',
   'proxy.key_invalid': '유효하지 않은 API 키입니다',
@@ -206,6 +220,13 @@ export const ko: Messages = {
     '"{title}" 요청이 종료되었습니다. 답변하면 다시 열 수 있습니다.',
   'notification.ticket_reopened.title': '요청 {code}이(가) 다시 열렸습니다',
   'notification.ticket_reopened.content': '"{title}" 요청이 다시 열려 계속 처리됩니다.',
+  'notification.ownership_received.title': '새 소유자가 되었습니다',
+  'notification.ownership_received.content': '{email} 님이 {organization}의 소유권을 이전했습니다.',
+  'notification.org_suspended.title': '조직이 정지되었습니다',
+  'notification.org_suspended.content':
+    '{organization}의 API 호출이 거부되고 있습니다. 사유: {reason}. 도움이 필요하면 지원 요청을 보내세요.',
+  'notification.org_resumed.title': '조직이 다시 활성화되었습니다',
+  'notification.org_resumed.content': '{organization}의 API 호출이 다시 작동합니다.',
   'notification.webhook_failed.title': '웹훅을 전달하지 못했습니다',
   'notification.webhook_failed.content':
     '이벤트 {event}을(를) {url}(으)로 여러 번 보냈지만 전달하지 못했습니다. 수신 주소를 확인한 뒤 웹훅 페이지에서 다시 보내세요.',

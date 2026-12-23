@@ -42,6 +42,7 @@ function completed(trace: Partial<CompletedRequest['trace']>, status = 200): Com
   return {
     trace: { startedAt: 1_000, organizationId: 'org-1', upstreamApiId: 'api-1', ...trace },
     requestId: 'req-1',
+    orgSlug: 'acme',
     apiSlug: 'fx',
     method: 'GET',
     status,

@@ -39,6 +39,7 @@ export class GatewayProxyController {
     res.setHeader('X-Request-Id', requestId);
     res.on('finish', () =>
       this.recorder.record({
+        orgSlug,
         trace,
         requestId,
         apiSlug,

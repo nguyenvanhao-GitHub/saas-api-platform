@@ -82,6 +82,23 @@ export function ApiOkEnvelope<T extends Type<unknown>>(
   );
 }
 
+/** Documents an answer that only confirms: the envelope with `data: null`. */
+export function ApiOkMessage() {
+  return applyDecorators(
+    ApiExtraModels(ApiEnvelopeDto),
+    ApiResponse({
+      status: 200,
+      description: 'OK',
+      schema: {
+        allOf: [
+          { $ref: getSchemaPath(ApiEnvelopeDto) },
+          { type: 'object', required: ['data'], properties: { data: { nullable: true } } },
+        ],
+      },
+    }),
+  );
+}
+
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('SaaS API Platform')

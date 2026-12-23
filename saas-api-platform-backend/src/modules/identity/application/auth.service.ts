@@ -1,5 +1,6 @@
 import { requireCurrentFactor, verifyAdminFactor } from '../../../shared/auth/admin-mfa';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -11,13 +12,15 @@ import { MemberRole, MemberStatus, Organization, User, UserStatus } from '@prism
 import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'crypto';
 import { AuditService } from '../../../shared/audit/audit.service';
+import { AuthUser } from '../../../shared/auth/auth-user';
 import { AccessTokenClaims } from '../../../shared/auth/jwt.strategy';
 import { Permission, permissionsFor } from '../../../shared/auth/permissions';
 import { RequestContext } from '../../../shared/http/request-context';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
-import { LoginDto, RegisterDto } from '../presentation/http/dto/auth.dto';
+import { ChangePasswordDto, LoginDto, RegisterDto } from '../presentation/http/dto/auth.dto';
+import { LoginAttempts } from './login-attempts.service';
 import { t } from '../../../shared/i18n/translate';
 
 export const BCRYPT_COST = 12;
@@ -33,7 +36,7 @@ export interface SessionView {
   email: string;
   fullName: string;
   role: User['role'];
-  organization: { id: string; name: string; slug: string; role: MemberRole };
+  organization: { id: string; name: string; slug: string; role: MemberRole; suspended: boolean };
   permissions: readonly Permission[];
   verificationRequired: boolean;
 }
@@ -71,6 +74,7 @@ export class AuthService {
     private readonly refreshTokens: RefreshTokenStore,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly attempts: LoginAttempts,
   ) {
     this.accessTtlSeconds = Number(config.get('JWT_ACCESS_TTL_SECONDS', 900));
   }
@@ -120,15 +124,23 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<IssuedSession> {
+    await this.attempts.assertAllowed(dto.email);
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     const valid = await bcrypt.compare(dto.password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || user.isDeleted || !valid) {
+      await this.attempts.failed(dto.email, user);
       throw new UnauthorizedException(t('auth.invalid_credentials'));
     }
     if (user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException(t('auth.account_locked'));
     }
-    const factor = await verifyAdminFactor(this.config, this.redis, user, dto.otp);
+    const factor = await verifyAdminFactor(this.config, this.redis, user, dto.otp).catch(
+      async (error: unknown) => {
+        if (dto.otp) await this.attempts.failed(dto.email, user, 'code');
+        throw error;
+      },
+    );
+    await this.attempts.clear(dto.email);
     const membership = await this.defaultMembership(user);
     await this.audit.record(
       { userId: user.id, email: user.email, orgId: membership.organization.id },
@@ -164,6 +176,40 @@ export class AuthService {
     if (session.userId !== userId || (user.sessionVersion ?? 0) !== (session.version ?? 0))
       throw new UnauthorizedException(t('auth.token_revoked'));
     return { view: this.buildView(user, membership, session.factor), refreshToken: token };
+  }
+
+  /**
+   * Sets a new password and signs every other session out. The one that asked goes
+   * on with a new token pair.
+   */
+  async changePassword(
+    current: AuthUser,
+    dto: ChangePasswordDto,
+    refreshToken: string | undefined,
+  ): Promise<IssuedSession> {
+    const user = await this.activeUser(current.userId);
+    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new BadRequestException(t('user.wrong_password'));
+    }
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: { sessionVersion: { increment: 1 }, passwordHash },
+      });
+      await this.audit.record(
+        current,
+        { action: 'PASSWORD_CHANGED', resourceType: 'USER', resourceId: user.id },
+        tx,
+      );
+      return updated;
+    });
+    // An administrator proved the second factor when this session began.
+    const old = refreshToken ? await this.refreshTokens.revoke(refreshToken) : null;
+    const factor = old?.userId === user.id ? old.factor : undefined;
+    const membership =
+      (await this.membership(user.id, current.orgId)) ?? (await this.defaultMembership(user));
+    return this.startSession(updated, membership, factor);
   }
 
   async logout(accessToken?: string, refreshToken?: string): Promise<void> {
@@ -223,6 +269,7 @@ export class AuthService {
         name: membership.organization.name,
         slug: membership.organization.slug,
         role: membership.role,
+        suspended: Boolean(membership.organization.suspendedAt),
       },
       permissions: permissionsFor({ role: user.role, orgRole: membership.role }),
     };

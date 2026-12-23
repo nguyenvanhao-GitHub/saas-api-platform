@@ -74,13 +74,22 @@ Quy tắc áp dụng cho `UserRole.ADMIN`. Vai trò ADMIN trong một tổ chứ
 4. Nếu mất thiết bị, xác minh lại danh tính theo quy trình của đơn vị vận hành, xoay khóa trong kho bí mật và cập nhật toàn bộ instance. Không hạ bảo vệ để bỏ qua bước này. Cơ chế hiện dùng cấp khóa thủ công. Khi mất thiết bị, ghi nhận người duyệt, thời điểm và UUID. Xác minh phiên cũ bị từ chối ở cả API và luồng làm mới, sau đó kiểm tra đăng nhập bằng thiết bị mới. Không lưu mã, khóa hoặc token trong biên bản. Cần diễn tập với người phụ trách thật trên staging trước khi phát hành.
 5. Ở production, cần xác minh email để thực hiện các quyền ghi nghiệp vụ được kiểm tra qua PermissionsGuard và các route giới hạn theo vai trò. Người dùng mới có thể mở hồ sơ để nhận mã. Không thu tiền hoặc sử dụng dữ liệu thật trước khi đạt [các điều kiện phát hành](PRODUCTION_READINESS.md).
 
-## Khởi tạo quản trị viên đầu tiên
+## Cấp và thu hồi quyền quản trị viên nền tảng
 
 Chỉ người vận hành được phê duyệt mới chạy lệnh này. Kiểm tra đúng môi trường và đối chiếu danh tính người dùng đã đăng ký, đang hoạt động, đã xác minh email. Ghi nhận yêu cầu thay đổi. Cấp TOTP riêng cho UUID tương ứng và nạp cấu hình vào tất cả backend. Trong container backend được chỉ định, thay USER_UUID bằng UUID đã kiểm tra.
 
 ~~~sh
-node dist/operations/first-admin.js USER_UUID --check
-node dist/operations/first-admin.js USER_UUID --apply
+node dist/operations/admin-access.js first USER_UUID --check
+node dist/operations/admin-access.js first USER_UUID --apply
 ~~~
 
-Chỉ chạy lệnh thứ hai khi kiểm tra trả về **eligible** và đã duyệt thay đổi. Lệnh cập nhật quyền, tăng phiên bản phiên và ghi FIRST_ADMIN_PROVISIONED trong cùng giao dịch. Đăng nhập lại bằng TOTP và kiểm tra nhật ký. Nếu đã có quản trị viên, kể cả tài khoản bị khóa, công cụ từ chối. Khôi phục qua quy trình xác minh và xoay TOTP ở trên. Không dùng seed hoặc xóa tài khoản để chạy lại. Chưa cấp quản trị viên trên máy người dùng.
+Chỉ chạy lệnh thứ hai khi kiểm tra trả về **eligible** và đã duyệt thay đổi. Lệnh cập nhật quyền, tăng phiên bản phiên và ghi FIRST_ADMIN_PROVISIONED trong cùng giao dịch. Đăng nhập lại bằng TOTP và kiểm tra nhật ký. Nếu đã có quản trị viên, kể cả tài khoản bị khóa, `first` từ chối.
+
+Nên có ít nhất hai quản trị viên để không mất quyền điều hành khi một người vắng mặt. Thêm người thứ hai bằng `add` với cùng điều kiện (đã xác minh email, đã cấp TOTP riêng), thu hồi bằng `remove`. Cả hai cũng chạy `--check` trước, tăng phiên bản phiên và ghi `ADMIN_GRANTED` hoặc `ADMIN_REVOKED`. Công cụ không bao giờ thu hồi quản trị viên đang hoạt động cuối cùng. Sau khi thu hồi, xóa khóa của người đó khỏi `ADMIN_TOTP_SECRETS`.
+
+~~~sh
+node dist/operations/admin-access.js add USER_UUID --check
+node dist/operations/admin-access.js remove USER_UUID --check
+~~~
+
+ Khôi phục qua quy trình xác minh và xoay TOTP ở trên. Không dùng seed hoặc xóa tài khoản để chạy lại. Chưa cấp quản trị viên trên máy người dùng.

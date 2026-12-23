@@ -14,6 +14,9 @@ export class OrganizationSummaryResponse {
 
   @ApiProperty({ enum: MemberRole })
   role!: MemberRole;
+
+  @ApiProperty({ description: 'An administrator stopped the API traffic of the organization' })
+  suspended!: boolean;
 }
 
 /** Returned by register, login, refresh and switch-organization. The refresh token is a cookie. */

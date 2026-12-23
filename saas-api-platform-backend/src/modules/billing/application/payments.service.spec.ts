@@ -105,6 +105,7 @@ function setup(
   };
   const notifier = {
     adminIds: jest.fn().mockResolvedValue(['admin-1']),
+    memberOrOwner: jest.fn((_organizationId: string, userId: string) => Promise.resolve(userId)),
     store: jest.fn().mockResolvedValue(undefined),
     announce: jest.fn(),
   };
