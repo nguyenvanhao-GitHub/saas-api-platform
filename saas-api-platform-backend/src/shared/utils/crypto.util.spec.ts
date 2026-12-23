@@ -23,4 +23,25 @@ describe('crypto.util', () => {
     expect(masked).toContain('****-****-****-4242');
     expect(masked).toContain('0356****89');
   });
+
+  it.each([
+    ['3400 000000 00009', '****-****-****-0009'], // American Express, 15 digits
+    ['30569309025904', '****-****-****-5904'], // Diners Club, 14 digits
+    ['4222222222222', '****-****-****-2222'], // Visa, 13 digits
+    ['6304000000000000000', '****-****-****-0000'], // Maestro, 19 digits
+    ['+84912345678', '+84912****78'],
+    ['+84 912 345 678', '+84912****78'],
+    ['0912 345 678', '0912****78'],
+  ])('masks %s', (raw, masked) => {
+    expect(maskPiiData(`before ${raw}, after`)).toBe(`before ${masked}, after`);
+  });
+
+  it.each([
+    '1734912345678', // a time in milliseconds
+    '340000000000001', // like American Express, but the check digit is wrong
+    '0212345678', // not a mobile number
+    'order-0912345678901',
+  ])('leaves %s alone', (raw) => {
+    expect(maskPiiData(`before ${raw} after`)).toBe(`before ${raw} after`);
+  });
 });

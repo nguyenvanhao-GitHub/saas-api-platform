@@ -1,3 +1,5 @@
+import { inCidr, parseIp } from '../../../shared/net/ip-ranges';
+
 export interface FirewallRuleSpec {
   id: string;
   ruleType: string; // ALLOW | DENY
@@ -6,39 +8,11 @@ export interface FirewallRuleSpec {
 }
 
 export class CidrMatcherRules {
-  static normalizeIp(rawIp: string): string {
-    const cleaned = (rawIp || '127.0.0.1').trim();
-    if (cleaned === '::1') return '127.0.0.1';
-    if (cleaned.startsWith('::ffff:')) return cleaned.slice(7);
-    return cleaned;
-  }
-
-  static ipv4ToInt(ip: string): number | null {
-    const parts = ip.split('.');
-    if (parts.length !== 4) return null;
-    let num = 0;
-    for (const part of parts) {
-      if (!/^\d+$/.test(part)) return null;
-      const octet = Number(part);
-      if (octet < 0 || octet > 255) return null;
-      num = (num << 8) | octet;
-    }
-    return num >>> 0;
-  }
-
+  /** IPv4 and IPv6. An address only matches ranges of its own family. */
   static matchesCidr(rawIp: string, cidr: string): boolean {
-    const ip = this.normalizeIp(rawIp);
-    const [networkIp, prefixStr] = (cidr || '').trim().split('/');
-    const ipInt = this.ipv4ToInt(ip);
-    const netInt = this.ipv4ToInt(networkIp);
-    if (ipInt === null || netInt === null) return false;
-
-    const prefix = prefixStr !== undefined ? Number(prefixStr) : 32;
-    if (Number.isNaN(prefix) || prefix < 0 || prefix > 32) return false;
-    if (prefix === 0) return true;
-
-    const mask = (~0 << (32 - prefix)) >>> 0;
-    return (ipInt & mask) === (netInt & mask);
+    // A local caller is 127.0.0.1 in rules, whichever way it connected.
+    const ip = parseIp(rawIp.trim() === '::1' ? '127.0.0.1' : rawIp);
+    return ip !== null && inCidr(ip, cidr);
   }
 
   /**

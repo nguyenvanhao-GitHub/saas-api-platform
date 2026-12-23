@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUrl, Matches, MaxLength } from 'class-validator';
+import { IsString, IsUrl, Matches, MaxLength } from 'class-validator';
+import { Optional } from '../../../../../shared/http/validation';
 import { EVENT_LIST_PATTERN, WEBHOOK_EVENTS } from '../../../domain/webhook-events';
 import { t } from '../../../../../shared/i18n/translate';
 
@@ -13,7 +14,7 @@ export class CreateWebhookDto {
     example: 'invoice.paid,subscription.created',
     description: `Comma-separated list of: ${WEBHOOK_EVENTS.join(', ')}; or * for all events`,
   })
-  @IsOptional()
+  @Optional()
   @IsString()
   @Matches(EVENT_LIST_PATTERN, {
     message: () => t('webhook.events_format', { events: WEBHOOK_EVENTS.join(', ') }),

@@ -22,7 +22,7 @@ export class RequestContextMiddleware implements NestMiddleware {
     res.setHeader('X-Correlation-Id', correlationId);
     // API messages depend on the language, so shared caches must key on it.
     // Proxied responses (/gw) belong to the upstream and are left alone.
-    if (!req.originalUrl.startsWith('/gw/')) {
+    if (!/^\/gw\//i.test(req.originalUrl)) {
       res.vary('Accept-Language');
       res.setHeader('Content-Language', locale);
     }

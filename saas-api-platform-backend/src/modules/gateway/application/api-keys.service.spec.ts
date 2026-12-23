@@ -29,7 +29,9 @@ function setup(found: typeof stored | null = stored) {
       create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ id: 'key-new', isActive: true, ...data }),
       ),
-      update: jest.fn().mockResolvedValue({}),
+      update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...stored, ...data }),
+      ),
     },
   };
   const prisma = {
@@ -101,6 +103,42 @@ describe('ApiKeysService', () => {
     );
   });
 
+  it('changes what a key may do without changing the key', async () => {
+    const { service, cache, tx, audit } = setup();
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const updated = await service.update(user, 'key-1', {
+      allowedApis: ['fx'],
+      ipWhitelist: '10.0.0.0/8',
+      expiresAt,
+    });
+    expect(updated).toMatchObject({ allowedApis: ['fx'], ipWhitelist: '10.0.0.0/8' });
+    expect(updated).not.toHaveProperty('keyHash');
+    const { data } = tx.apiKey.update.mock.calls[0][0];
+    expect(data).toMatchObject({ expiresAt: new Date(expiresAt), keyName: undefined });
+    expect(data).not.toHaveProperty('keyHash');
+    expect(cache.evictApiKey).toHaveBeenCalledWith('hash-1');
+    expect(audit.record).toHaveBeenCalledWith(
+      user,
+      expect.objectContaining({ action: 'API_KEY_UPDATED' }),
+      tx,
+    );
+  });
+
+  it('clears the expiry and the address list, and leaves out what was not sent', async () => {
+    const { service, tx } = setup();
+    await service.update(user, 'key-1', { expiresAt: null, ipWhitelist: '' });
+    expect(tx.apiKey.update.mock.calls[0][0].data).toMatchObject({
+      expiresAt: null,
+      ipWhitelist: null,
+    });
+    await service.update(user, 'key-1', { keyName: 'renamed' });
+    expect(tx.apiKey.update.mock.calls[1][0].data).toMatchObject({
+      keyName: 'renamed',
+      expiresAt: undefined,
+      ipWhitelist: undefined,
+    });
+  });
+
   it('evicts the gateway cache when a key is revoked', async () => {
     const { service, cache, tx } = setup();
     await service.revoke(user, 'key-1');
@@ -116,6 +154,7 @@ describe('ApiKeysService', () => {
     const { service, cache } = setup(null);
     await expect(service.revoke(user, 'key-x')).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.toggle(user, 'key-x')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.update(user, 'key-x', {})).rejects.toBeInstanceOf(NotFoundException);
     expect(cache.evictApiKey).not.toHaveBeenCalled();
   });
 });

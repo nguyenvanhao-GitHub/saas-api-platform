@@ -6,7 +6,6 @@ import {
   IsIn,
   IsInt,
   IsNumber,
-  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -14,18 +13,19 @@ import {
 } from 'class-validator';
 import { AUDIT_ACTIONS, AuditAction } from '../../../../../shared/audit/audit-actions';
 import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
+import { Optional } from '../../../../../shared/http/validation';
 
 /** Only in-app delivery exists; other channels are accepted once they are built. */
 export const ALERT_CHANNELS = ['IN_APP'] as const;
 
 export class ListAuditLogsQuery extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: AUDIT_ACTIONS })
-  @IsOptional()
+  @Optional()
   @IsIn(AUDIT_ACTIONS)
   action?: AuditAction;
 
   @ApiPropertyOptional({ description: 'Part of the account email or the description' })
-  @IsOptional()
+  @Optional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(100)
@@ -45,7 +45,7 @@ export class CreateUsageAlertDto {
   channel: (typeof ALERT_CHANNELS)[number] = 'IN_APP';
 
   @ApiPropertyOptional({ example: 'ops@example.com' })
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(500)
   destination?: string;
@@ -59,7 +59,7 @@ export class DetectAnomaliesDto {
   latenciesMs!: number[];
 
   @ApiPropertyOptional({ default: 2 })
-  @IsOptional()
+  @Optional()
   @IsNumber()
   @Min(0.5)
   @Max(10)

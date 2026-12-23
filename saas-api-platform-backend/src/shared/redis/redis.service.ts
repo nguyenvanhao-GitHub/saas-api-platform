@@ -10,27 +10,35 @@ interface MemoryEntry {
   expiresAt?: number;
 }
 
+/** What the fallback may hold. Cached upstream answers are up to 1 MB each. */
+const MAX_MEMORY_ENTRIES = 10_000;
+const MAX_MEMORY_CHARS = 32 * 1024 * 1024;
+
 @Injectable()
 export class RedisService implements OnModuleInit {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private ready = false;
   private readonly memory = new Map<string, MemoryEntry>();
+  private memoryChars = 0;
+  /** Prefix of the settings that say where this Redis is. */
+  protected readonly settings: string = 'REDIS';
 
   constructor(private readonly config: ConfigService) {}
 
   async onModuleInit() {
-    const host = this.config.get<string>('REDIS_HOST');
+    if (this.client) return;
+    const host = this.config.get<string>(`${this.settings}_HOST`);
     if (!host) {
-      this.logger.warn('REDIS_HOST not set; using in-memory fallback.');
+      this.logger.warn(`${this.settings}_HOST not set; using in-memory fallback.`);
       return;
     }
-    const port = Number(this.config.get<string>('REDIS_PORT', '6379'));
+    const port = Number(this.config.get<string>(`${this.settings}_PORT`, '6379'));
 
     this.client = new Redis({
       host,
       port,
-      password: this.config.get<string>('REDIS_PASSWORD') || undefined,
+      password: this.config.get<string>(`${this.settings}_PASSWORD`) || undefined,
       maxRetriesPerRequest: 1,
       retryStrategy: (times) => Math.min(times * 200, 5000),
       lazyConnect: true,
@@ -38,6 +46,7 @@ export class RedisService implements OnModuleInit {
 
     this.client.on('ready', () => {
       this.memory.clear();
+      this.memoryChars = 0;
       this.ready = true;
       this.logger.log(`Connected to Redis at ${host}:${port}`);
     });
@@ -79,16 +88,26 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-  private reserve(key: string) {
-    if (this.memory.size >= 10000 && !this.memory.has(key))
-      this.memory.delete(this.memory.keys().next().value!);
+  private remember(key: string, value: string, expiresAt?: number) {
+    this.forget(key);
+    this.memory.set(key, { value, expiresAt });
+    this.memoryChars += value.length;
+    // The oldest entries go first.
+    for (const oldest of this.memory.keys()) {
+      if (this.memory.size <= MAX_MEMORY_ENTRIES && this.memoryChars <= MAX_MEMORY_CHARS) break;
+      this.forget(oldest);
+    }
+  }
+  private forget(key: string) {
+    this.memoryChars -= this.memory.get(key)?.value.length ?? 0;
+    this.memory.delete(key);
   }
   private getMemoryRaw(key: string): string | null {
     this.assertFallback(key);
     const entry = this.memory.get(key);
     if (!entry) return null;
     if (entry.expiresAt && Date.now() > entry.expiresAt) {
-      this.memory.delete(key);
+      this.forget(key);
       return null;
     }
     return entry.value;
@@ -116,11 +135,7 @@ export class RedisService implements OnModuleInit {
       return;
     }
     this.assertFallback(key);
-    this.reserve(key);
-    this.memory.set(key, {
-      value,
-      expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined,
-    });
+    this.remember(key, value, ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined);
   }
 
   /** SET NX: stores the value only if the key does not exist. True when this call stored it. */
@@ -129,8 +144,7 @@ export class RedisService implements OnModuleInit {
       return (await this.client.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
     }
     if (this.getMemoryRaw(key) !== null) return false;
-    this.reserve(key);
-    this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+    this.remember(key, value, Date.now() + ttlSeconds * 1000);
     return true;
   }
 
@@ -149,11 +163,10 @@ export class RedisService implements OnModuleInit {
 
     const current = Number(this.getMemoryRaw(key) ?? '0');
     const next = current + 1;
-    this.reserve(key);
     const existing = this.memory.get(key);
     const expiresAt =
       existing?.expiresAt ?? (ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined);
-    this.memory.set(key, { value: String(next), expiresAt });
+    this.remember(key, String(next), expiresAt);
     return next;
   }
 
@@ -169,9 +182,7 @@ export class RedisService implements OnModuleInit {
       return;
     }
     for (const key of this.memory.keys()) {
-      if (key.startsWith(prefix)) {
-        this.memory.delete(key);
-      }
+      if (key.startsWith(prefix)) this.forget(key);
     }
   }
 
@@ -194,7 +205,7 @@ export class RedisService implements OnModuleInit {
     }
     for (const key of keys) {
       this.assertFallback(key);
-      this.memory.delete(key);
+      this.forget(key);
     }
   }
 
@@ -206,4 +217,14 @@ export class RedisService implements OnModuleInit {
   async isTokenBlacklisted(token: string): Promise<boolean> {
     return (await this.get(`jwt:blacklist:${sha256(token)}`)) === '1';
   }
+}
+
+/**
+ * Where cached upstream answers go. Customers decide how many there are, so production
+ * gives them a Redis of their own that drops the oldest when it is full. The main one
+ * must never do that: it holds sessions and revoked tokens. Without REDIS_CACHE_HOST
+ * both are the same.
+ */
+export class CacheRedisService extends RedisService {
+  protected readonly settings = 'REDIS_CACHE';
 }

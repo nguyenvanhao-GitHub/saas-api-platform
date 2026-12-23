@@ -23,4 +23,17 @@ describe('RedisService (in-memory fallback)', () => {
     await service.blacklistToken('tok_abc', 60);
     expect(await service.isTokenBlacklisted('tok_abc')).toBe(true);
   });
+
+  it('drops the oldest entries instead of growing with every cached answer', async () => {
+    const megabyte = 'x'.repeat(1024 * 1024);
+    for (let i = 0; i < 40; i++) await service.set(`gwc:${i}`, megabyte, 60);
+    expect(await service.get('gwc:0')).toBeNull();
+    expect(await service.get('gwc:39')).toBe(megabyte);
+    const kept = await Promise.all(Array.from({ length: 40 }, (_, i) => service.get(`gwc:${i}`)));
+    expect(kept.filter(Boolean)).toHaveLength(32);
+    // Room freed by deleting is room again.
+    await service.delByPrefix('gwc:');
+    await service.set('gwc:new', megabyte, 60);
+    expect(await service.get('gwc:new')).toBe(megabyte);
+  });
 });

@@ -350,6 +350,85 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
     expect((await traces())[0].endpoint).toMatch(/^\/lab\/x{249}…$/);
   });
 
+  it('hands requests on as the client wrote them, up to 10 MB', async () => {
+    const owner = await register('faithful@acme.test');
+    await createApi(owner, { slug: 'lab', name: 'Lab', baseUrl: `${upstream.baseUrl}/lab` }).expect(
+      201,
+    );
+    const key = await createKey(owner);
+    const port = await openPort();
+    /** Raw HTTP: SuperTest would tidy up what these requests are about. */
+    const raw = (head: string, body: string | Buffer = '') =>
+      new Promise<{ status: number; text: string }>((resolve, reject) => {
+        const client = connect(port, '127.0.0.1', () => {
+          client.write(
+            `${head.replace('/lab', `/gw/${owner.orgSlug}/lab`)}\r\nHost: test\r\n` +
+              `X-API-KEY: ${key.apiKey}\r\nConnection: close\r\n\r\n`,
+          );
+          client.write(body);
+        });
+        let answer = '';
+        client.on('data', (chunk) => (answer += chunk));
+        client.on('error', reject);
+        client.on('close', () => {
+          const text = answer.replace('HTTP/1.1 100 Continue\r\n\r\n', '');
+          resolve({ status: Number(text.split(' ')[1]), text });
+        });
+      });
+
+    // What curl does with larger bodies.
+    const expecting = await raw(
+      'POST /lab/echo HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 5',
+      'hello',
+    );
+    expect(expecting).toMatchObject({ status: 200 });
+    expect(expecting.text).toContain('"body":"hello"');
+    // A search with a body, a slash at the end and an encoded one in the middle.
+    const search = await raw('GET /lab/echo/a%2Fb/ HTTP/1.1\r\nContent-Length: 5', 'query');
+    expect(search.text).toContain('"path":"/lab/echo/a%2Fb/"');
+    expect(search.text).toContain('"body":"query"');
+
+    // A chunked body does not say how long it will be.
+    const chunk = Buffer.concat([
+      Buffer.from(`${(1024 * 1024).toString(16)}\r\n`),
+      Buffer.alloc(1024 * 1024, 'x'),
+      Buffer.from('\r\n'),
+    ]);
+    const chunked = (count: number) =>
+      raw(
+        'POST /lab/echo HTTP/1.1\r\nTransfer-Encoding: chunked',
+        Buffer.concat([...Array<Buffer>(count).fill(chunk), Buffer.from('0\r\n\r\n')]),
+      );
+    expect(await chunked(10)).toMatchObject({ status: 200 });
+    expect(await chunked(12)).toMatchObject({ status: 413 });
+  });
+
+  it('changes a key in use: its limits apply at once and callers keep the secret', async () => {
+    const owner = await register('edit-key@acme.test');
+    await createApi(owner, { slug: 'fx', name: 'FX', baseUrl: `${upstream.baseUrl}/fx` }).expect(
+      201,
+    );
+    const key = await createKey(owner);
+    const call = () => http.get(`/gw/${owner.orgSlug}/fx/rates`).set('X-API-KEY', key.apiKey);
+    const edit = (session: Session, body: object) =>
+      http
+        .patch(`/api/v1/api-keys/${key.id}`)
+        .set('Authorization', `Bearer ${session.token}`)
+        .send(body);
+    await call().expect(200);
+
+    const refused = await edit(owner, { ipWhitelist: '10.0.0.0/8; 10.1.0.0/16' }).expect(400);
+    expect(refused.body.errors[0]).toContain('CIDR');
+    await edit(owner, { ipWhitelist: '10.0.0.0/8' }).expect(200);
+    expect((await call().expect(403)).body.code).toBe('API_KEY_IP_NOT_ALLOWED');
+    const opened = await edit(owner, { ipWhitelist: '', rateLimitPerMinute: 7 }).expect(200);
+    expect(opened.body.data).toMatchObject({ ipWhitelist: null, rateLimitPerMinute: 7 });
+    expect((await call().expect(200)).headers['x-ratelimit-limit']).toBe('7');
+
+    const stranger = await register('stranger@acme.test');
+    await edit(stranger, { rateLimitPerMinute: 9 }).expect(404);
+  });
+
   it('keeps a key limited to an API working after that API is renamed', async () => {
     const owner = await register('rename@acme.test');
     const auth = `Bearer ${owner.token}`;

@@ -1,7 +1,8 @@
 import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
+import { Optional } from '../../../../../shared/http/validation';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { TicketPriority, TicketStatus } from '../../../domain/support-ticket.entity';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -22,13 +23,13 @@ export class CreateSupportTicketRequest {
   description: string;
 
   @ApiPropertyOptional({ example: 'API_GATEWAY' })
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(64)
   category?: string;
 
   @ApiPropertyOptional({ enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
-  @IsOptional()
+  @Optional()
   @IsIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
   priority?: TicketPriority;
 }
@@ -41,7 +42,7 @@ export class TransitionTicketStatusRequest {
   status: TicketStatus;
 
   @ApiPropertyOptional({ example: 'admin@saas-platform.com' })
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(64)
   assigneeEmail?: string;
@@ -56,19 +57,19 @@ export class AddTicketCommentRequest {
   body: string;
 
   @ApiPropertyOptional({ default: false })
-  @IsOptional()
+  @Optional()
   @IsBoolean()
   isInternal?: boolean;
 }
 
 export class ListSupportTicketsQuery extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'] })
-  @IsOptional()
+  @Optional()
   @IsIn(['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'])
   status?: TicketStatus;
 
   @ApiPropertyOptional({ enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
-  @IsOptional()
+  @Optional()
   @IsIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
   priority?: TicketPriority;
 }

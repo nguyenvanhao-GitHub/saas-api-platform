@@ -55,8 +55,8 @@ export class GatewayProxyController {
     const queryAt = req.originalUrl.indexOf('?');
     const pathname = queryAt < 0 ? req.originalUrl : req.originalUrl.slice(0, queryAt);
     const search = queryAt < 0 ? '' : req.originalUrl.slice(queryAt + 1);
-    const prefix = `/gw/${encodeURIComponent(orgSlug)}/${encodeURIComponent(apiSlug)}`;
-    const rawPath = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '/';
+    // "/gw/{org}/{api}" is always the first three segments, however they are written.
+    const rawPath = '/' + pathname.split('/').slice(4).join('/');
 
     // Kept here: undici detaches the socket from a request whose forwarding failed.
     const socket = req.socket;

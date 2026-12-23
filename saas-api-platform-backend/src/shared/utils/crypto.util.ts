@@ -23,9 +23,33 @@ export function maskPiiData(raw: string): string {
     (_match, local: string, domain: string) =>
       (local.length > 2 ? local.slice(0, 2) : '') + '***@' + domain,
   );
-  // Mask 13-19 digit credit cards
-  masked = masked.replace(/\b(?:\d[ -]*?){12,15}(\d{4})\b/g, '****-****-****-$1');
-  // Mask Vietnam phone numbers
-  masked = masked.replace(/\b(0[35789]\d{2})\d{4}(\d{2})\b/g, '$1****$2');
+  masked = masked.replace(/\b\d(?:[ -]*\d){12,18}\b/g, (text) => {
+    const digits = text.replace(/\D/g, '');
+    return isCardNumber(digits) ? `****-****-****-${digits.slice(-4)}` : text;
+  });
+  // Vietnamese phone numbers, national (0912345678) and international (+84 912 345 678).
+  masked = masked.replace(
+    /(?<![\w+])(\+?84|0)((?:[ -]?\d){9})(?!\d)/g,
+    (text, prefix: string, rest: string) => {
+      const digits = rest.replace(/\D/g, '');
+      return /^[35789]/.test(digits)
+        ? `${prefix}${digits.slice(0, 3)}****${digits.slice(-2)}`
+        : text;
+    },
+  );
   return masked;
+}
+
+/**
+ * Card numbers have 13 to 19 digits. So few of the shorter ones are cards (a time in
+ * milliseconds has 13 digits) that those must also start like one and pass the check digit.
+ */
+function isCardNumber(digits: string): boolean {
+  if (digits.length >= 16) return true;
+  if (!/^(4\d{12}|3[0689]\d{12}|3[47]\d{13}|(?:2131|1800)\d{11})$/.test(digits)) return false;
+  const sum = [...digits].reverse().reduce((total, digit, index) => {
+    const value = Number(digit) * (index % 2 ? 2 : 1);
+    return total + (value > 9 ? value - 9 : value);
+  }, 0);
+  return sum % 10 === 0;
 }

@@ -1,25 +1,36 @@
-export class InvalidPathError extends Error {}
+export class InvalidPathError extends Error {
+  constructor(readonly reason: 'encoding' | 'characters' | 'traversal') {
+    super(`Invalid path: ${reason}`);
+  }
+}
 
 /**
  * Normalises the part of the URL after `/gw/{org}/{api}` before it is appended
  * to the upstream base URL. Rejects traversal (`..`) and collapses `//` so a
- * caller can never escape the base path or smuggle another host in.
+ * caller can never escape the base path or smuggle another host in. Everything else
+ * reaches the upstream as it was sent: an encoded slash inside a segment and a slash
+ * at the end are part of the address for many servers.
  */
-export function normalizeProxyPath(raw: string | undefined): string {
+export function normalizeProxyPath(raw = ''): string {
   let decoded: string;
   try {
-    decoded = decodeURIComponent(raw ?? '');
+    decoded = decodeURIComponent(raw);
   } catch {
-    throw new InvalidPathError('Malformed URL encoding');
+    throw new InvalidPathError('encoding');
   }
   if (decoded.includes('\\') || decoded.includes('\0')) {
-    throw new InvalidPathError('Invalid characters in path');
+    throw new InvalidPathError('characters');
   }
-  const segments = decoded.split('/').filter((segment) => segment.length > 0);
-  if (segments.some((segment) => segment === '..' || segment === '.')) {
-    throw new InvalidPathError('Path traversal is not allowed');
+  if (decoded.split('/').some((segment) => segment === '..' || segment === '.')) {
+    throw new InvalidPathError('traversal');
   }
-  return `/${segments.map(encodeURIComponent).join('/')}`;
+  const segments = raw
+    .split('/')
+    .filter(Boolean)
+    // `;` is encoded too: some servers cut "/customers;x/1" down to "/customers/1",
+    // which would get past a masking rule for /customers.
+    .map((segment) => segment.replace(/[^\w.~!$&'()*+,=:@%-]+/g, encodeURIComponent));
+  return `/${segments.join('/')}${segments.length && raw.endsWith('/') ? '/' : ''}`;
 }
 
 /** Joins base URL + normalised path + query string, keeping the base host. */
@@ -74,12 +85,30 @@ function comparePatterns(a: string, b: string): number {
  * The policy written for the narrowest path wins, then the one naming the method.
  * The path comes first so that a rule for everything ("GET /**") cannot switch off
  * masking on the endpoints it was turned on for. Between equals, masking stays on.
+ *
+ * `path` is a normalised one, still encoded. Servers disagree on whether `%2F` separates
+ * segments, so it is read both ways and the reading that masks wins.
  */
 export function pickPolicy<T extends PolicyLike>(
   policies: T[],
   method: string,
   path: string,
 ): T | null {
+  const literal = narrowest(policies, method, decode(path.replace(/%2f/gi, '%252F')));
+  if (literal?.isPiiMaskingEnabled || !/%2f/i.test(path)) return literal;
+  const separated = narrowest(policies, method, decode(path));
+  return separated?.isPiiMaskingEnabled ? separated : literal;
+}
+
+function decode(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function narrowest<T extends PolicyLike>(policies: T[], method: string, path: string): T | null {
   const candidates = policies.filter(
     (policy) =>
       policy.isActive &&

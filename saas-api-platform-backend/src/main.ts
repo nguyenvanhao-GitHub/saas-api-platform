@@ -1,4 +1,4 @@
-import { INestApplication, Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Logger, RequestMethod } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,10 +9,11 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { buildOpenApiDocument } from './shared/http/openapi';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter';
+import { AppValidationPipe } from './shared/http/validation';
 import { AppWinstonLogger } from './shared/logger/winston.logger';
 
 /** Everything except the gateway data plane gets parsed bodies. */
-const NOT_GATEWAY = /^(?!\/gw\/).*/;
+const NOT_GATEWAY = /^(?!\/gw\/).*/i;
 
 /**
  * Shared by main() and the e2e tests so both run the exact same pipeline.
@@ -53,9 +54,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   });
   app.setGlobalPrefix('api/v1', { exclude: [{ path: 'gw/(.*)', method: RequestMethod.ALL }] });
   app.useGlobalFilters(new ProblemDetailsFilter());
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  app.useGlobalPipes(new AppValidationPipe());
   app.enableShutdownHooks();
   return app;
 }
@@ -71,6 +70,11 @@ async function bootstrap() {
 
   const port = Number(app.get(ConfigService).get('PORT', 3000));
   await app.listen(port);
+  // The proxy in front keeps idle connections for two minutes. If this side closed them
+  // first, a request sent at that moment would be lost.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 125_000;
+  server.headersTimeout = 130_000;
   new Logger('Bootstrap').log(`API listening on :${port} (Swagger: /docs, gateway: /gw)`);
 }
 

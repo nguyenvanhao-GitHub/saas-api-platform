@@ -5,7 +5,7 @@ import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { ApiKeyRules } from '../domain/api-key.rules';
 import { GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
-import { CreateApiKeyDto } from '../presentation/http/dto/gateway.dto';
+import { CreateApiKeyDto, UpdateApiKeyDto } from '../presentation/http/dto/gateway.dto';
 import { t } from '../../../shared/i18n/translate';
 
 export type ApiKeyView = Omit<ApiKey, 'keyHash'> & { maskedKey: string };
@@ -36,9 +36,7 @@ export class ApiKeysService {
    * itself cannot show it again: only its hash is stored.
    */
   async create(user: AuthUser, dto: CreateApiKeyDto): Promise<ApiKeyView & { apiKey: string }> {
-    if (dto.expiresAt && ApiKeyRules.isExpired(dto.expiresAt)) {
-      throw new BadRequestException(t('gateway.key_expiry_past'));
-    }
+    this.assertFutureExpiry(dto);
     const secret = ApiKeyRules.generate();
     const created = await this.prisma.$transaction(async (tx) => {
       const key = await tx.apiKey.create({
@@ -68,6 +66,38 @@ export class ApiKeysService {
       return key;
     });
     return { ...toView(created), apiKey: secret };
+  }
+
+  /** Changes who may use a key and how much. The secret stays the same, so callers keep working. */
+  async update(user: AuthUser, id: string, dto: UpdateApiKeyDto): Promise<ApiKeyView> {
+    const key = await this.find(user, id);
+    this.assertFutureExpiry(dto);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.apiKey.update({
+        where: { id },
+        data: {
+          keyName: dto.keyName,
+          allowedApis: dto.allowedApis,
+          ipWhitelist: dto.ipWhitelist === undefined ? undefined : dto.ipWhitelist || null,
+          rateLimitPerMinute: dto.rateLimitPerMinute,
+          expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : dto.expiresAt,
+          updatedBy: user.email,
+        },
+      });
+      await this.audit.record(
+        user,
+        {
+          action: 'API_KEY_UPDATED',
+          resourceType: 'API_KEY',
+          resourceId: id,
+          description: updated.keyName,
+        },
+        tx,
+      );
+      return updated;
+    });
+    await this.cache.evictApiKey(key.keyHash);
+    return toView(updated);
   }
 
   async toggle(user: AuthUser, id: string): Promise<ApiKeyView> {
@@ -105,6 +135,12 @@ export class ApiKeysService {
     });
     // Without this the revoked key would keep working until the 30 s cache expires.
     await this.cache.evictApiKey(key.keyHash);
+  }
+
+  private assertFutureExpiry({ expiresAt }: UpdateApiKeyDto): void {
+    if (expiresAt && ApiKeyRules.isExpired(expiresAt)) {
+      throw new BadRequestException(t('gateway.key_expiry_past'));
+    }
   }
 
   private async find(user: AuthUser, id: string): Promise<ApiKey> {

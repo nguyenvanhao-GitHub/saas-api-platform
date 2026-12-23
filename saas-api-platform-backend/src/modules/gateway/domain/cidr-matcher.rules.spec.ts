@@ -7,6 +7,17 @@ describe('CidrMatcherRules (Domain)', () => {
     expect(CidrMatcherRules.matchesCidr('::ffff:10.0.5.9', '10.0.5.9/32')).toBe(true);
   });
 
+  it('matches IPv6 addresses and ranges, however they are written', () => {
+    expect(CidrMatcherRules.matchesCidr('2001:db8::42', '2001:db8::/32')).toBe(true);
+    expect(CidrMatcherRules.matchesCidr('2001:DB8:0:0:0:0:0:42', '2001:db8::42')).toBe(true);
+    expect(CidrMatcherRules.matchesCidr('2001:db9::42', '2001:db8::/32')).toBe(false);
+    expect(CidrMatcherRules.matchesCidr('::ffff:a00:509', '10.0.5.0/24')).toBe(true);
+    expect(CidrMatcherRules.matchesCidr('::1', '127.0.0.1/32')).toBe(true);
+    // One family never matches the other, not even with the widest range.
+    expect(CidrMatcherRules.matchesCidr('2001:db8::42', '0.0.0.0/0')).toBe(false);
+    expect(CidrMatcherRules.matchesCidr('8.8.8.8', '::/0')).toBe(false);
+  });
+
   it('blocks IPs matching an active DENY rule and ignores inactive rules', () => {
     const rules = [
       { id: 'r1', ruleType: 'DENY', cidrIp: '203.0.113.0/24', isActive: true },

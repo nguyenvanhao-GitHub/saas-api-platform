@@ -14,10 +14,15 @@ export interface TelemetryEventInput {
   clientIp?: string;
 }
 
+/** After a reboot MongoDB may need longer to start than the API. */
+const RETRY_MS = 30_000;
+
 @Injectable()
 export class TelemetryMongoService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(TelemetryMongoService.name);
   private connection: Connection | null = null;
+  private retry?: NodeJS.Timeout;
+  private stopped = false;
   private model: Model<GatewayEventLog> | null = null;
   private readonly memoryEvents: Array<TelemetryEventInput & { createdAt: Date }> = [];
 
@@ -32,26 +37,47 @@ export class TelemetryMongoService implements OnModuleInit, OnApplicationShutdow
       return;
     }
 
+    if (!(await this.connect(uri)))
+      this.logger.warn('MongoDB unavailable; telemetry stays in memory until it answers.');
+  }
+
+  /** The driver reconnects by itself, but only once it has been connected. */
+  private async connect(uri: string): Promise<boolean> {
+    const connection = mongoose.createConnection(uri, { serverSelectionTimeoutMS: 2000 });
     try {
-      this.connection = await mongoose
-        .createConnection(uri, { serverSelectionTimeoutMS: 2000 })
-        .asPromise();
-      this.model = this.connection.model<GatewayEventLog>(
-        GatewayEventLog.name,
-        GatewayEventLogSchema,
-      );
+      await connection.asPromise();
+      if (this.stopped) throw new Error('Shutting down');
+      this.connection = connection;
+      this.model = connection.model<GatewayEventLog>(GatewayEventLog.name, GatewayEventLogSchema);
       this.logger.log('Connected to MongoDB for Gateway Telemetry & Analytics');
+      return true;
     } catch {
-      this.connection = null;
-      this.model = null;
-      this.logger.warn('MongoDB unavailable; telemetry uses in-memory aggregation fallback.');
+      await connection.close().catch(() => undefined);
+      if (!this.stopped) {
+        this.retry = setTimeout(() => void this.connect(uri), RETRY_MS);
+        this.retry.unref();
+      }
+      return false;
     }
   }
 
   async onApplicationShutdown() {
+    this.stopped = true;
+    clearTimeout(this.retry);
     if (this.connection) {
       await this.connection.close().catch(() => undefined);
     }
+  }
+
+  /** Telemetry in MongoDB is optional: without a URI nothing is wrong. */
+  isConfigured(): boolean {
+    return Boolean(this.config.get<string>('MONGODB_URI'));
+  }
+
+  async ping(): Promise<boolean> {
+    if (!this.isConnected()) return false;
+    await this.connection!.db!.admin().ping();
+    return true;
   }
 
   /** Whether events are persisted in MongoDB (true) or the in-memory fallback (false). */

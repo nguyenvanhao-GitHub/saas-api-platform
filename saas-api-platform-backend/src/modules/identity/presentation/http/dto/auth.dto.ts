@@ -1,14 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsOptional,
-  IsNotEmpty,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Optional } from '../../../../../shared/http/validation';
 import { t } from '../../../../../shared/i18n/translate';
 
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
@@ -60,7 +53,7 @@ export class LoginDto {
     description: 'Authenticator code for platform administrators',
     pattern: '^[0-9]{6}$',
   })
-  @IsOptional()
+  @Optional()
   @IsString()
   @Matches(/^[0-9]{6}$/)
   otp?: string;

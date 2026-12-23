@@ -18,13 +18,29 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
 } from 'class-validator';
+import { Optional } from '../../../../../shared/http/validation';
 import { t } from '../../../../../shared/i18n/translate';
+import { parseCidr } from '../../../../../shared/net/ip-ranges';
 
-const CIDR_V4 = /^(\d{1,3}\.){3}\d{1,3}(\/(3[0-2]|[12]?\d))?$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const HTTP_METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** One address or range, or with `list` several of them separated by commas. */
+const IsCidr = ({ list = false } = {}) =>
+  ValidateBy({
+    name: 'isCidr',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' &&
+        (list ? value.split(',').filter((part) => part.trim()) : [value]).every(
+          (part) => parseCidr(part) !== null,
+        ),
+      defaultMessage: () => t('gateway.cidr_format'),
+    },
+  });
 
 // ---- Upstream APIs -----------------------------------------------------------
 
@@ -43,7 +59,7 @@ class UpstreamApiFields {
   name!: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(2000)
   description?: string;
@@ -54,7 +70,7 @@ class UpstreamApiFields {
   baseUrl!: string;
 
   @ApiPropertyOptional({ default: 5000, minimum: 100, maximum: 30000 })
-  @IsOptional()
+  @Optional()
   @Type(() => Number)
   @IsInt()
   @Min(100)
@@ -65,7 +81,7 @@ class UpstreamApiFields {
     default: 0,
     description: 'Cache successful GET responses (seconds, 0 = off)',
   })
-  @IsOptional()
+  @Optional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -73,7 +89,7 @@ class UpstreamApiFields {
   cacheTtlSeconds!: number;
 
   @ApiPropertyOptional({ default: 600 })
-  @IsOptional()
+  @Optional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -87,16 +103,18 @@ export class CreateUpstreamApiDto extends UpstreamApiFields {
   rateLimitPerMinute = 600;
 }
 
-export class UpdateUpstreamApiDto extends PartialType(UpstreamApiFields) {
+export class UpdateUpstreamApiDto extends PartialType(UpstreamApiFields, {
+  skipNullProperties: false,
+}) {
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsBoolean()
   isActive?: boolean;
 }
 
 // ---- API keys ------------------------------------------------------------------
 
-export class CreateApiKeyDto {
+class ApiKeyFields {
   @ApiProperty({ example: 'Production backend' })
   @Transform(trim)
   @IsString()
@@ -104,31 +122,47 @@ export class CreateApiKeyDto {
   keyName!: string;
 
   @ApiPropertyOptional({ type: [String], example: ['fx-rates'], description: 'Empty = every API' })
-  @IsOptional()
+  @Optional()
   @IsArray()
   @ArrayMaxSize(50)
   @Matches(SLUG, { each: true })
-  allowedApis: string[] = [];
+  allowedApis!: string[];
 
-  @ApiPropertyOptional({ example: '203.0.113.0/24, 198.51.100.7' })
-  @IsOptional()
-  @IsString()
+  @ApiPropertyOptional({
+    example: '203.0.113.0/24, 2001:db8::/32',
+    description: 'Addresses or CIDR ranges, comma separated. Empty = every address',
+  })
+  @Optional()
+  @Transform(trim)
+  @IsCidr({ list: true })
   @MaxLength(1000)
   ipWhitelist?: string;
 
   @ApiPropertyOptional({ default: 60, minimum: 1, maximum: 100000 })
-  @IsOptional()
+  @Optional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100_000)
-  rateLimitPerMinute: number = 60;
+  rateLimitPerMinute!: number;
 
-  @ApiPropertyOptional({ example: '2027-12-31T00:00:00.000Z' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2027-12-31T00:00:00.000Z',
+    description: 'null = never expires',
+  })
   @IsOptional()
   @IsDateString()
-  expiresAt?: string;
+  expiresAt?: string | null;
 }
+
+export class CreateApiKeyDto extends ApiKeyFields {
+  allowedApis: string[] = [];
+  rateLimitPerMinute = 60;
+}
+
+export class UpdateApiKeyDto extends PartialType(ApiKeyFields, { skipNullProperties: false }) {}
 
 // ---- Firewall ------------------------------------------------------------------
 
@@ -140,11 +174,11 @@ export class CreateFirewallRuleDto {
 
   @ApiProperty({ example: '203.0.113.0/24' })
   @Transform(trim)
-  @Matches(CIDR_V4, { message: () => t('gateway.cidr_format') })
+  @IsCidr()
   cidrIp!: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(255)
   description?: string;
@@ -163,20 +197,20 @@ export class CreateEndpointPolicyDto {
   endpointPath!: string;
 
   @ApiPropertyOptional({ enum: HTTP_METHODS, default: '*' })
-  @IsOptional()
+  @Optional()
   @Transform(({ value }) => (typeof value === 'string' ? value.toUpperCase() : value))
   @IsIn(HTTP_METHODS)
   httpMethod: string = '*';
 
   @ApiPropertyOptional({ default: true })
-  @IsOptional()
+  @Optional()
   @IsBoolean()
   isPiiMaskingEnabled: boolean = true;
 }
 
 export class ListPoliciesQuery {
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsUUID()
   upstreamApiId?: string;
 }

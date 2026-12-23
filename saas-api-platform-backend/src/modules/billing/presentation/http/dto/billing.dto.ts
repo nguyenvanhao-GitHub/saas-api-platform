@@ -6,7 +6,6 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
-  IsOptional,
   IsString,
   Length,
   Matches,
@@ -15,24 +14,27 @@ import {
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
+import { Optional } from '../../../../../shared/http/validation';
 import { PlanType } from '../../../domain/pricing.rules';
 
 export const PLAN_TYPES: PlanType[] = ['FIXED', 'METERED', 'TIERED'];
 export const SUBSCRIPTION_STATUSES = ['ACTIVE', 'CANCELLED'] as const;
 export const INVOICE_STATUSES = ['PENDING', 'PAID', 'FAILED'] as const;
+/** Far above any real plan, and small enough for every money column. */
+const MAX_USD = 1_000_000;
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 export class ListSubscriptionsQuery extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: SUBSCRIPTION_STATUSES })
-  @IsOptional()
+  @Optional()
   @IsIn(SUBSCRIPTION_STATUSES)
   status?: (typeof SUBSCRIPTION_STATUSES)[number];
 }
 
 export class ListInvoicesQuery extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: INVOICE_STATUSES })
-  @IsOptional()
+  @Optional()
   @IsIn(INVOICE_STATUSES)
   status?: (typeof INVOICE_STATUSES)[number];
 }
@@ -46,16 +48,18 @@ export class CalculateQuoteDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(MAX_USD)
   basePriceUsd!: number;
 
   @ApiProperty({ example: 15000 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(1_000_000_000_000)
   requestsUsed!: number;
 
   @ApiPropertyOptional({ example: 'WELCOME50' })
-  @IsOptional()
+  @Optional()
   @Transform(upper)
   @IsString()
   @MaxLength(32)
@@ -67,7 +71,7 @@ export class SubscribeDto {
     example: 'WELCOME50',
     description: 'Discounts the plan every month until it is cancelled',
   })
-  @IsOptional()
+  @Optional()
   @Transform(upper)
   @IsString()
   @MaxLength(32)
@@ -76,7 +80,7 @@ export class SubscribeDto {
 
 export class UpsertProductDto {
   @ApiPropertyOptional({ example: 'FX_RATES_PRO' })
-  @IsOptional()
+  @Optional()
   @Transform(upper)
   @Matches(/^[A-Z0-9_]{3,64}$/)
   code?: string;
@@ -87,7 +91,7 @@ export class UpsertProductDto {
   name!: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(2000)
   description?: string;
@@ -96,6 +100,7 @@ export class UpsertProductDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MAX_USD)
   basePrice!: number;
 
   @ApiProperty({ enum: PLAN_TYPES })
@@ -124,17 +129,19 @@ export class CreateCouponDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
+  @Max(MAX_USD)
   discountValue!: number;
 
   @ApiPropertyOptional({ default: 100 })
-  @IsOptional()
+  @Optional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1_000_000)
   maxUses: number = 100;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Optional()
   @IsDateString()
   expiresAt?: string;
 }
@@ -150,6 +157,7 @@ export class ValidateCouponDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(MAX_USD)
   originalPrice!: number;
 }
 
@@ -164,6 +172,7 @@ export class VietQrCallbackDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(999_999_999_999_999)
   amount!: number;
 
   @ApiProperty({ example: 'Thanh toan INV-2026-12345' })
@@ -172,7 +181,7 @@ export class VietQrCallbackDto {
   content!: string;
 
   @ApiPropertyOptional({ example: 'Vietcombank' })
-  @IsOptional()
+  @Optional()
   @IsString()
   @MaxLength(100)
   bankName?: string;

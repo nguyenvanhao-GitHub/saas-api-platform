@@ -93,8 +93,16 @@ export async function startUpstreamStub(): Promise<UpstreamStub> {
     }
     const status = path.match(/^\/lab\/status\/(\d{3})$/);
     if (status) return send(res, Number(status[1]), { status: Number(status[1]) });
-    if (path === '/lab/echo')
-      return send(res, 200, { method: req.method, path, query: url.search });
+    // Tells what arrived: the raw path, the query and the body.
+    if (path.startsWith('/lab/echo')) {
+      let body = '';
+      req.on('error', () => undefined);
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () =>
+        send(res, 200, { method: req.method, path, query: url.search, body: body.slice(0, 100) }),
+      );
+      return;
+    }
     send(res, 404, { error: 'not found' });
   });
 

@@ -60,11 +60,27 @@ describe('token bucket', () => {
 
 describe('path rules', () => {
   it('normalises paths and blocks traversal', () => {
-    expect(normalizeProxyPath('v1//rates/')).toBe('/v1/rates');
+    expect(normalizeProxyPath('v1//rates')).toBe('/v1/rates');
     expect(normalizeProxyPath('')).toBe('/');
+    expect(normalizeProxyPath('//')).toBe('/');
     expect(() => normalizeProxyPath('v1/../admin')).toThrow(InvalidPathError);
     expect(() => normalizeProxyPath('v1/%2e%2e/admin')).toThrow(InvalidPathError);
+    expect(() => normalizeProxyPath('v1/..%2Fadmin')).toThrow(InvalidPathError);
+    expect(() => normalizeProxyPath('v1/..%5Cadmin')).toThrow(InvalidPathError);
     expect(() => normalizeProxyPath('%E0%A4%A')).toThrow(InvalidPathError);
+  });
+
+  it('forwards the path as the client wrote it', () => {
+    // A slash at the end is another address for many servers, and so is an encoded one.
+    expect(normalizeProxyPath('/v1/rates/')).toBe('/v1/rates/');
+    expect(normalizeProxyPath('/projects/acme%2Fshop/files')).toBe('/projects/acme%2Fshop/files');
+    expect(normalizeProxyPath('/things:batchGet/a+b/a%2Bb/x@y')).toBe(
+      '/things:batchGet/a+b/a%2Bb/x@y',
+    );
+    expect(normalizeProxyPath('/tỷ giá')).toBe('/t%E1%BB%B7%20gi%C3%A1');
+    expect(
+      buildUpstreamUrl('https://api.example.com/v1', '/projects/acme%2Fshop/', '').pathname,
+    ).toBe('/v1/projects/acme%2Fshop/');
   });
 
   it('keeps the upstream host whatever the caller sends', () => {
@@ -120,8 +136,14 @@ describe('path rules', () => {
     const off = rule('off', '*', '/customers/*', false);
     expect(pick('/customers/1', off, customers)).toBe('customers');
     expect(pick('/customers/1', customers, off)).toBe('customers');
-    // Changing the case of the URL is not a way around it.
+    // Neither changing the case of the URL nor encoding it is a way around it.
     expect(pick('/Customers/1', customers)).toBe('customers');
+    expect(pick('/c%75stomers/1', customers)).toBe('customers');
+    expect(pick('/customers%2F1', customers, rule('all', '*', '/**', false))).toBe('customers');
+    expect(pick('/customers/a%2Fb', customers)).toBe('customers');
+    expect(pick('/customers/1/', customers)).toBe('customers');
+    expect(pick(normalizeProxyPath('/customers;x/1'), customers)).toBeUndefined();
+    expect(normalizeProxyPath('/customers;x/1')).toBe('/customers%3Bx/1');
   });
 });
 

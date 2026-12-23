@@ -17,11 +17,11 @@ import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { ApiOkEnvelope } from '../../../../shared/http/openapi';
-import { maskPiiData } from '../../../../shared/utils/crypto.util';
 import { ApiKeysService } from '../../application/api-keys.service';
 import { GatewayPoliciesService } from '../../application/gateway-policies.service';
 import { UpstreamApisService } from '../../application/upstream-apis.service';
 import { UsageService } from '../../application/usage.service';
+import { previewMask } from '../../domain/mask-response';
 import {
   CreateApiKeyDto,
   CreateEndpointPolicyDto,
@@ -29,6 +29,7 @@ import {
   CreateUpstreamApiDto,
   ListPoliciesQuery,
   MaskPreviewDto,
+  UpdateApiKeyDto,
   UpdateUpstreamApiDto,
 } from './dto/gateway.dto';
 import { ApiKeyResponse, CreatedApiKeyResponse } from './dto/gateway.responses';
@@ -96,6 +97,20 @@ export class ApiKeysController {
   @ApiOkEnvelope(CreatedApiKeyResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateApiKeyDto) {
     return ok(await this.keys.create(user, dto), t('gateway.key_created'));
+  }
+
+  @Patch(':id')
+  @RequirePermission('apikey:write')
+  @ApiOperation({
+    summary: 'Change the name, scope, limits or expiry of a key. It stays the same.',
+  })
+  @ApiOkEnvelope(ApiKeyResponse)
+  async update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateApiKeyDto,
+  ) {
+    return ok(await this.keys.update(user, id, dto), t('gateway.key_updated'));
   }
 
   @Patch(':id/toggle')
@@ -219,7 +234,7 @@ export class EndpointPoliciesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Preview the PII masking applied by a policy' })
   maskPreview(@Body() dto: MaskPreviewDto) {
-    return ok({ raw: dto.payload, masked: maskPiiData(dto.payload) });
+    return ok({ raw: dto.payload, masked: previewMask(dto.payload) });
   }
 }
 

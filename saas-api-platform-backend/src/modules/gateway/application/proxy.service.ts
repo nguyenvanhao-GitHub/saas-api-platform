@@ -1,9 +1,9 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { IncomingHttpHeaders } from 'http';
-import { Readable } from 'stream';
+import { Readable, Transform } from 'stream';
 import { AppException } from '../../../shared/http/app-exception';
-import { RedisService } from '../../../shared/redis/redis.service';
+import { CacheRedisService } from '../../../shared/redis/redis.service';
 import { maskResponse } from '../domain/mask-response';
 import { ApiKeyRules } from '../domain/api-key.rules';
 import { CidrMatcherRules } from '../domain/cidr-matcher.rules';
@@ -14,7 +14,7 @@ import {
   normalizeProxyPath,
   pickPolicy,
 } from '../domain/path.rules';
-import { GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
+import { CachedRoute, GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
 import {
   HeaderMap,
   RATE_LIMITER,
@@ -42,6 +42,8 @@ const HOP_BY_HOP = new Set([
   'transfer-encoding',
   'upgrade',
   'host',
+  // The body is already on its way and undici refuses to send this one.
+  'expect',
 ]);
 const STRIPPED_REQUEST = new Set([
   'x-api-key',
@@ -50,7 +52,8 @@ const STRIPPED_REQUEST = new Set([
   'x-forwarded-proto',
   'x-forwarded-host',
 ]);
-const STRIPPED_RESPONSE = new Set(['set-cookie']);
+/** The ids belong to the gateway: support finds the trace of a call by them. */
+const STRIPPED_RESPONSE = new Set(['set-cookie', 'x-request-id', 'x-correlation-id']);
 /**
  * Headers that describe the caller, its browser or one trace, not the content it
  * asks for. They differ between callers, so a cache key holding them would keep one
@@ -120,7 +123,7 @@ interface CachedResponse {
 export class ProxyService {
   constructor(
     private readonly config: GatewayConfigRepository,
-    private readonly redis: RedisService,
+    private readonly cache: CacheRedisService,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
     @Inject(UPSTREAM_CLIENT) private readonly upstream: UpstreamClient,
     @Inject(CIRCUIT_BREAKERS) private readonly breakers: CircuitBreakerRegistry,
@@ -206,21 +209,38 @@ export class ProxyService {
       );
     }
 
+    // From here on every answer, errors included, says what is left of the allowance.
+    try {
+      return await this.forward(input, trace, route, rateHeaders);
+    } catch (error) {
+      if (error instanceof AppException) Object.assign(error.headers, rateHeaders);
+      throw error;
+    }
+  }
+
+  private async forward(
+    input: ProxyInput,
+    trace: ProxyTrace,
+    route: CachedRoute,
+    rateHeaders: Record<string, string>,
+  ): Promise<ProxyOutput> {
     // 5. Request shape -------------------------------------------------------
     const contentLength = Number(input.headers['content-length'] ?? 0);
-    if (contentLength > MAX_REQUEST_BYTES) {
-      throw new AppException(
-        HttpStatus.PAYLOAD_TOO_LARGE,
-        'PAYLOAD_TOO_LARGE',
-        t('proxy.body_too_large'),
-      );
-    }
+    if (contentLength > MAX_REQUEST_BYTES) throw bodyTooLarge();
+    // Any method may carry a body (searches with GET, bulk DELETE). Without one, none
+    // is announced to the upstream.
+    const chunked = input.headers['transfer-encoding'] !== undefined;
+    const hasRequestBody = chunked || contentLength > 0;
     let path: string;
     try {
       path = normalizeProxyPath(input.rawPath);
     } catch (error) {
       if (error instanceof InvalidPathError) {
-        throw new AppException(HttpStatus.BAD_REQUEST, 'INVALID_PATH', error.message);
+        throw new AppException(
+          HttpStatus.BAD_REQUEST,
+          'INVALID_PATH',
+          t(`proxy.path_${error.reason}`),
+        );
       }
       throw error;
     }
@@ -233,6 +253,7 @@ export class ProxyService {
     // upstream sees neither the key nor its scope, so its answer cannot depend on them.
     const cacheable =
       input.method === 'GET' &&
+      !hasRequestBody &&
       route.api.cacheTtlSeconds > 0 &&
       !input.headers.authorization &&
       !input.headers.cookie &&
@@ -241,7 +262,7 @@ export class ProxyService {
       !input.headers.pragma &&
       !Object.keys(input.headers).some((h) => h.startsWith('if-'));
     const cacheKey = cacheable
-      ? 'gwc:v5:' +
+      ? 'gwc:v6:' +
         route.api.id +
         ':' +
         createHash('sha256')
@@ -265,7 +286,8 @@ export class ProxyService {
 
     // 6. Response cache -------------------------------------------------------
     if (cacheKey) {
-      const hit = await this.redis.getJson<CachedResponse>(cacheKey);
+      // The cache only saves work: without it the call goes to the upstream.
+      const hit = await this.cache.getJson<CachedResponse>(cacheKey).catch(() => null);
       if (hit) {
         trace.preUpstreamMs = Date.now() - trace.startedAt;
         return {
@@ -294,24 +316,32 @@ export class ProxyService {
     // 8. Forward ---------------------------------------------------------------
     const mustInspect = maskPii || cacheable;
     trace.preUpstreamMs = Date.now() - trace.startedAt;
+    // The length of a chunked body is known only once it has all arrived.
+    const metered = chunked ? limitBody(input.body, MAX_REQUEST_BYTES) : undefined;
     let response;
     try {
       response = await this.upstream.send({
         url: buildUpstreamUrl(route.api.baseUrl, path, input.search),
         method: input.method,
         headers: this.requestHeaders(input, route.organizationSlug, mustInspect),
-        body: ['GET', 'HEAD'].includes(input.method) ? undefined : input.body,
+        body: hasRequestBody ? (metered?.body ?? input.body) : undefined,
         timeoutMs: route.api.timeoutMs,
       });
     } catch (error) {
-      if (causedByClient(error, input.upload?.())) breaker.onAbandoned();
+      if (metered?.exceeded()) {
+        breaker.onAbandoned();
+        throw bodyTooLarge();
+      }
+      let upload = input.upload?.();
+      if (upload === 'waiting' && metered?.holdsData()) upload = 'sending';
+      if (causedByClient(error, upload)) breaker.onAbandoned();
       else breaker.onFailure();
       throw this.toGatewayError(error);
     }
     if (response.status >= 500) breaker.onFailure();
     else breaker.onSuccess();
 
-    const upstreamHeaders = this.responseHeaders(response.headers);
+    const upstreamHeaders = endToEnd(response.headers, STRIPPED_RESPONSE);
     if (maskPii)
       for (const name of ['etag', 'content-md5', 'digest', 'content-digest', 'last-modified'])
         delete upstreamHeaders[name];
@@ -339,13 +369,24 @@ export class ProxyService {
       return { status: response.status, headers, body: response.body, cache: 'BYPASS' };
     }
 
-    let body: Buffer;
+    let read: Buffer | Readable;
     try {
-      body = await readUpTo(response.body, MAX_BUFFERED_BYTES);
+      read = await readUpTo(response.body, MAX_BUFFERED_BYTES);
     } catch (error) {
       // Nothing was sent to the client yet, so a body cut halfway is a clean 502.
-      throw error instanceof AppException ? error : this.toGatewayError(error);
+      throw this.toGatewayError(error);
     }
+    if (!Buffer.isBuffer(read)) {
+      // Too large to keep. Only masking has to see all of it; the cache can do without.
+      if (!maskPii) return { status: response.status, headers, body: read, cache: 'BYPASS' };
+      read.destroy();
+      throw new AppException(
+        HttpStatus.BAD_GATEWAY,
+        'UPSTREAM_RESPONSE_TOO_LARGE',
+        t('proxy.response_too_large'),
+      );
+    }
+    let body = read;
     if (maskPii && hasBody) {
       try {
         body = maskResponse(body, contentType);
@@ -372,44 +413,26 @@ export class ProxyService {
       !response.headers.expires &&
       vary.every((h) => ['', 'accept', 'accept-language', 'accept-encoding'].includes(h));
     if (store && cacheKey) {
-      await this.redis.setJson(
-        cacheKey,
-        {
-          status: response.status,
-          headers: Object.fromEntries(
-            Object.entries(upstreamHeaders).filter(([name]) => name !== 'content-length'),
-          ),
-          body: body.toString('base64'),
-        } satisfies CachedResponse,
-        route.api.cacheTtlSeconds,
-      );
+      const entry: CachedResponse = {
+        status: response.status,
+        headers: Object.fromEntries(
+          Object.entries(upstreamHeaders).filter(([name]) => name !== 'content-length'),
+        ),
+        body: body.toString('base64'),
+      };
+      await this.cache.setJson(cacheKey, entry, route.api.cacheTtlSeconds).catch(() => undefined);
     }
     return { status: response.status, headers, body, cache: store ? 'MISS' : 'BYPASS' };
   }
 
   private requestHeaders(input: ProxyInput, orgSlug: string, identityEncoding: boolean): HeaderMap {
-    const headers: HeaderMap = {};
-    for (const [name, value] of Object.entries(input.headers)) {
-      const lower = name.toLowerCase();
-      if (value === undefined || HOP_BY_HOP.has(lower) || STRIPPED_REQUEST.has(lower)) continue;
-      headers[lower] = value;
-    }
+    const headers = endToEnd(input.headers, STRIPPED_REQUEST);
     headers['x-forwarded-for'] = input.clientIp;
     headers['x-forwarded-proto'] = input.protocol;
     headers['x-request-id'] = input.requestId;
     headers['x-gateway-organization'] = orgSlug;
     // We must read the body to mask or cache it, so ask for it uncompressed.
     if (identityEncoding) headers['accept-encoding'] = 'identity';
-    return headers;
-  }
-
-  private responseHeaders(upstream: HeaderMap): Record<string, string | string[]> {
-    const headers: Record<string, string | string[]> = {};
-    for (const [name, value] of Object.entries(upstream)) {
-      const lower = name.toLowerCase();
-      if (value === undefined || HOP_BY_HOP.has(lower) || STRIPPED_RESPONSE.has(lower)) continue;
-      headers[lower] = value;
-    }
     return headers;
   }
 
@@ -448,21 +471,79 @@ function safePath(rawPath: string): string | undefined {
   }
 }
 
-async function readUpTo(stream: Readable, limit: number): Promise<Buffer> {
+function bodyTooLarge(): AppException {
+  return new AppException(
+    HttpStatus.PAYLOAD_TOO_LARGE,
+    'PAYLOAD_TOO_LARGE',
+    t('proxy.body_too_large'),
+    // The rest of the body is still coming: nobody will read it on this connection.
+    { Connection: 'close' },
+  );
+}
+
+/** Everything but the headers of one connection, including those `Connection` names. */
+function endToEnd(source: IncomingHttpHeaders | HeaderMap, stripped: Set<string>): HeaderMap {
+  const named = String(source.connection ?? '')
+    .toLowerCase()
+    .split(',')
+    .map((name) => name.trim());
+  const headers: HeaderMap = {};
+  for (const [name, value] of Object.entries(source)) {
+    const lower = name.toLowerCase();
+    if (value === undefined || HOP_BY_HOP.has(lower) || stripped.has(lower)) continue;
+    if (named.includes(lower)) continue;
+    headers[lower] = value;
+  }
+  return headers;
+}
+
+/** Passes a body of unknown length on, and breaks it off once it grows past `limit`. */
+function limitBody(source: Readable, limit: number) {
+  let size = 0;
+  const body = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+      if (size > limit) done(new Error('Request body too large'));
+      else done(null, chunk);
+    },
+  });
+  // pipe() reports neither of these. Whoever sends `body` has to hear of them.
+  source.once('error', (error) => body.destroy(error));
+  source.once('close', () => {
+    if (!source.readableEnded) body.destroy(new Error('Client left'));
+  });
+  // Whatever the upstream did not wait for is read and thrown away, or the client's
+  // connection would stay blocked on it.
+  body.once('close', () => source.resume());
+  body.on('error', () => undefined);
+  source.pipe(body);
+  return {
+    body,
+    exceeded: () => size > limit,
+    holdsData: () => body.readableLength + body.writableLength > 0,
+  };
+}
+
+/** The whole body, or a stream that still yields all of it when it is over `limit`. */
+async function readUpTo(stream: Readable, limit: number): Promise<Buffer | Readable> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of stream) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+  const rest = stream[Symbol.asyncIterator]() as AsyncIterableIterator<Buffer | string>;
+  for (let next = await rest.next(); !next.done; next = await rest.next()) {
+    const buffer = Buffer.isBuffer(next.value) ? next.value : Buffer.from(next.value);
     size += buffer.length;
-    if (size > limit) {
-      stream.destroy();
-      throw new AppException(
-        HttpStatus.BAD_GATEWAY,
-        'UPSTREAM_RESPONSE_TOO_LARGE',
-        t('proxy.response_too_large'),
-      );
-    }
     chunks.push(buffer);
+    if (size > limit) {
+      const whole = Readable.from(
+        (async function* () {
+          yield* chunks;
+          yield* rest;
+        })(),
+      );
+      // Closed before the first read, the generator above would leave the upstream open.
+      whole.once('close', () => stream.destroy());
+      return whole;
+    }
   }
   return Buffer.concat(chunks);
 }

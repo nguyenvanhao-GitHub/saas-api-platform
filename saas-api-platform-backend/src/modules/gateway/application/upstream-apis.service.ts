@@ -106,7 +106,12 @@ export class UpstreamApisService {
     // Free the slug so it can be reused, keep the row for traces and audit.
     await this.prisma.upstreamApi.update({
       where: { id },
-      data: { isDeleted: true, isActive: false, slug: `${existing.slug}--deleted-${Date.now()}` },
+      data: {
+        isDeleted: true,
+        isActive: false,
+        // At most 64 characters, the size of the column.
+        slug: `${existing.slug.slice(0, 41)}--deleted-${Date.now()}`,
+      },
     });
     await this.audit.record(user, {
       action: 'UPSTREAM_DELETED',

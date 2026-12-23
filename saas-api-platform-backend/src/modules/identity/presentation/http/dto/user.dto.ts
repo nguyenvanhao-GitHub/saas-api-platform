@@ -1,16 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
+import { Optional } from '../../../../../shared/http/validation';
 import { PASSWORD_MESSAGE, PASSWORD_RULE } from './auth.dto';
 
 export class UpdateProfileDto {
@@ -35,7 +28,7 @@ export class ChangePasswordDto {
 
 export class ListUsersQuery extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Part of the email or the full name' })
-  @IsOptional()
+  @Optional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(100)

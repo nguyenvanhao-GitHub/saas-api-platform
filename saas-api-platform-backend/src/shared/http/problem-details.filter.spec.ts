@@ -1,4 +1,11 @@
-import { ArgumentsHost, BadRequestException, HttpStatus, NotFoundException } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  HttpStatus,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import { Prisma } from '@prisma/client';
 import { AppException } from './app-exception';
 import { ProblemDetails, ProblemDetailsFilter } from './problem-details.filter';
@@ -114,6 +121,23 @@ describe('ProblemDetailsFilter', () => {
 
   it('answers 400, not 500, when a value does not fit its column', () => {
     expect(respond(prismaError('P2000')).body).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+    expect(respond(prismaError('P2020')).body).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+  });
+
+  it('asks to try again when two transactions met', () => {
+    expect(respond(prismaError('P2034')).body).toMatchObject({ status: 409, code: 'CONFLICT' });
+  });
+
+  it.each([
+    [new ThrottlerException(), 429, 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút'],
+    [new ServiceUnavailableException(), 503, /^Dịch vụ tạm thời không khả dụng/],
+    [new BadRequestException(), 400, 'Yêu cầu không hợp lệ'],
+    [new BadRequestException('Validation failed (uuid is expected)'), 400, 'Yêu cầu không hợp lệ'],
+    [new NotFoundException('Cannot GET /api/v1/nope'), 404, 'Không có địa chỉ này'],
+  ])('replaces the English text of a library (%s)', (exception, status, detail) => {
+    const { body } = respond(exception);
+    expect(body?.status).toBe(status);
+    expect(body?.detail).toMatch(detail);
   });
 
   it('never leaks the message of an unexpected error', () => {

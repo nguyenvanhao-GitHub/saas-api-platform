@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { Readable } from 'stream';
 import { AppException } from '../../../shared/http/app-exception';
-import { RedisService } from '../../../shared/redis/redis.service';
+import { CacheRedisService } from '../../../shared/redis/redis.service';
 import { ApiKeyRules } from '../domain/api-key.rules';
 import { CircuitBreakerRegistry } from '../domain/circuit-breaker';
 import {
@@ -106,7 +106,7 @@ function setup(
   const breakers = new CircuitBreakerRegistry({ failureThreshold: 2, openMs: 30_000 });
   const service = new ProxyService(
     config as unknown as GatewayConfigRepository,
-    redis as unknown as RedisService,
+    redis as unknown as CacheRedisService,
     limiter,
     upstream,
     breakers,
@@ -259,6 +259,61 @@ describe('ProxyService pipeline', () => {
       expect(result).toEqual({ status: HttpStatus.PAYLOAD_TOO_LARGE, code: 'PAYLOAD_TOO_LARGE' });
     });
 
+    it('stops a body of unknown length at 10 MB without blaming the upstream', async () => {
+      const { service, breakers } = setup({
+        // Like undici: the call fails when its body does.
+        send: async (request) => {
+          await bodyOf(request.body!).catch((error: Error) => {
+            throw new UpstreamError('unreachable', error.message);
+          });
+          return jsonResponse({});
+        },
+      });
+      const post = (chunks: number) =>
+        service.handle(
+          input({
+            method: 'POST',
+            headers: { 'x-api-key': KEY, 'transfer-encoding': 'chunked' },
+            body: Readable.from(Array<Buffer>(chunks).fill(Buffer.alloc(1024 * 1024))),
+          }),
+          newTrace(),
+        );
+      expect((await post(10)).status).toBe(200);
+      for (let i = 0; i < 3; i++)
+        expect(await rejection(post(11))).toEqual({
+          status: HttpStatus.PAYLOAD_TOO_LARGE,
+          code: 'PAYLOAD_TOO_LARGE',
+        });
+      expect(breakers.get('api-1').currentState).toBe('CLOSED');
+    });
+
+    it('gives up on a body of unknown length when the client leaves', async () => {
+      const { service, breakers } = setup({
+        send: async (request) => {
+          await bodyOf(request.body!).catch((error: Error) => {
+            throw new UpstreamError('unreachable', error.message);
+          });
+          return jsonResponse({});
+        },
+      });
+      const body = new Readable({ read: () => undefined });
+      const call = rejection(
+        service.handle(
+          input({
+            method: 'POST',
+            headers: { 'x-api-key': KEY, 'transfer-encoding': 'chunked' },
+            body,
+            upload: () => 'aborted',
+          }),
+          newTrace(),
+        ),
+      );
+      body.push('half');
+      setImmediate(() => body.destroy());
+      expect((await call).code).toBe('UPSTREAM_UNAVAILABLE');
+      expect(breakers.get('api-1').currentState).toBe('CLOSED');
+    });
+
     it('rejects path traversal', async () => {
       const { service } = setup();
       const result = await rejection(
@@ -277,6 +332,17 @@ describe('ProxyService pipeline', () => {
       expect(second.cache).toBe('HIT');
       expect(await bodyOf(second.body)).toBe('{"ok":true}');
       expect(upstream.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers without the cache when its Redis fails', async () => {
+      const { service, redis } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+      });
+      redis.getJson.mockRejectedValue(new Error('Connection is closed'));
+      redis.setJson.mockRejectedValue(new Error('OOM command not allowed'));
+      const result = await service.handle(input(), newTrace());
+      expect(result.status).toBe(200);
+      expect(await bodyOf(result.body)).toBe('{"ok":true}');
     });
 
     it('opens the circuit after repeated upstream failures and fails fast', async () => {
@@ -358,6 +424,69 @@ describe('ProxyService pipeline', () => {
       expect(sent.headers).not.toHaveProperty('x-api-key');
       expect(sent.headers).not.toHaveProperty('cookie');
       expect(sent.headers).not.toHaveProperty('connection');
+    });
+
+    it('drops what belongs to one connection, in both directions', async () => {
+      const { service, upstream } = setup({
+        send: async () => {
+          const result = jsonResponse({});
+          Object.assign(result.headers, { connection: 'close, X-Hop', 'x-hop': '1' });
+          return result;
+        },
+      });
+      const result = await service.handle(
+        input({
+          method: 'POST',
+          headers: {
+            'x-api-key': KEY,
+            // curl adds this to larger bodies; undici refuses to send it.
+            expect: '100-continue',
+            connection: 'keep-alive, X-Internal',
+            'x-internal': 'secret',
+          },
+        }),
+        newTrace(),
+      );
+      const sent = (upstream.send as jest.Mock).mock.calls[0][0] as UpstreamRequest;
+      expect(sent.headers).not.toHaveProperty('expect');
+      expect(sent.headers).not.toHaveProperty('x-internal');
+      expect(result.headers).not.toHaveProperty('x-hop');
+      expect(result.headers).toHaveProperty('x-sample');
+    });
+
+    it('keeps its own request id, whatever the upstream answers with', async () => {
+      const { service } = setup({
+        send: async () => {
+          const result = jsonResponse({});
+          Object.assign(result.headers, { 'x-request-id': 'theirs', 'x-correlation-id': 'c' });
+          return result;
+        },
+      });
+      const { headers } = await service.handle(input(), newTrace());
+      expect(headers).not.toHaveProperty('x-request-id');
+      expect(headers).not.toHaveProperty('x-correlation-id');
+    });
+
+    it('forwards the body of any method, never from or into the cache', async () => {
+      const { service, upstream } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+        send: async (request) => jsonResponse({ got: await bodyOf(request.body!) }),
+      });
+      for (const query of ['one', 'two']) {
+        const result = await service.handle(
+          input({
+            headers: { 'x-api-key': KEY, 'content-length': '3' },
+            body: Readable.from([Buffer.from(query)]),
+          }),
+          newTrace(),
+        );
+        expect(result.cache).toBe('BYPASS');
+        expect(await bodyOf(result.body)).toBe(`{"got":"${query}"}`);
+      }
+      // Nothing to send: no empty stream, which some servers take for a body.
+      (upstream.send as jest.Mock).mockResolvedValueOnce(jsonResponse({}));
+      await service.handle(input({ method: 'DELETE' }), newTrace());
+      expect((upstream.send as jest.Mock).mock.calls[2][0].body).toBeUndefined();
     });
 
     it('streams the response through, minus set-cookie and hop-by-hop headers', async () => {
@@ -562,22 +691,72 @@ describe('ProxyService pipeline', () => {
       });
     });
 
-    it('refuses to buffer an oversized response it must inspect', async () => {
-      const big = Buffer.alloc(1024 * 1024 + 1, 'a');
+    const oversized = () => ({
+      status: 200,
+      headers: { 'content-type': 'text/plain' },
+      body: Readable.from([Buffer.alloc(1024 * 1024, 'a'), Buffer.from('b'), Buffer.from('c')]),
+    });
+
+    it('passes an answer too large for the cache on, whole and uncached', async () => {
+      const { service, redis } = setup({
+        route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
+        send: () => Promise.resolve(oversized()),
+      });
+      const result = await service.handle(input(), newTrace());
+      expect(result.cache).toBe('BYPASS');
+      const text = await bodyOf(result.body);
+      expect(text).toHaveLength(1024 * 1024 + 2);
+      expect(text.endsWith('abc')).toBe(true);
+      expect(redis.setJson).not.toHaveBeenCalled();
+    });
+
+    it('closes the upstream when the client leaves before reading such an answer', async () => {
+      const answer = oversized();
       const { service } = setup({
         route: { ...route, api: { ...route.api, cacheTtlSeconds: 60 } },
-        send: () =>
-          Promise.resolve({
-            status: 200,
-            headers: { 'content-type': 'text/plain' },
-            body: Readable.from([big]),
-          }),
+        send: () => Promise.resolve(answer),
       });
-      const result = await rejection(service.handle(input(), newTrace()));
-      expect(result).toEqual({
+      const result = await service.handle(input(), newTrace());
+      (result.body as Readable).destroy();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(answer.body.destroyed).toBe(true);
+    });
+
+    it('refuses an oversized answer it must mask', async () => {
+      const answer = oversized();
+      const { service } = setup({
+        policies: [
+          {
+            id: 'p-1',
+            endpointPath: '/**',
+            httpMethod: '*',
+            isPiiMaskingEnabled: true,
+            isActive: true,
+          },
+        ],
+        send: () => Promise.resolve(answer),
+      });
+      expect(await rejection(service.handle(input(), newTrace()))).toEqual({
         status: HttpStatus.BAD_GATEWAY,
         code: 'UPSTREAM_RESPONSE_TOO_LARGE',
       });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(answer.body.destroyed).toBe(true);
+    });
+
+    it('reports the allowance on errors too, once the key is accepted', async () => {
+      const { service } = setup({
+        send: () => Promise.reject(new UpstreamError('timeout', 'slow')),
+      });
+      for (const request of [input(), input({ rawPath: '/..' }), input(), input()]) {
+        const error = (await service
+          .handle(request, newTrace())
+          .catch((thrown: unknown) => thrown)) as AppException;
+        expect(error.headers).toMatchObject({
+          'X-RateLimit-Limit': '60',
+          'X-RateLimit-Remaining': '59',
+        });
+      }
     });
 
     it('fills the trace with the time spent in each stage', async () => {

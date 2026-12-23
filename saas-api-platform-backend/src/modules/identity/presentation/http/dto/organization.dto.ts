@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { MemberRole } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { IsEmail, IsEnum, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { Optional } from '../../../../../shared/http/validation';
 
 export class CreateOrganizationDto {
   @ApiProperty({ example: 'Acme Payments' })
@@ -25,7 +26,7 @@ export class InviteMemberDto {
   email!: string;
 
   @ApiPropertyOptional({ enum: MemberRole, default: MemberRole.DEVELOPER })
-  @IsOptional()
+  @Optional()
   @IsEnum(MemberRole)
   role: MemberRole = MemberRole.DEVELOPER;
 }

@@ -11,7 +11,7 @@ import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
 import { AppException } from './app-exception';
 import { resolveLocale } from '../i18n/locales';
-import { t } from '../i18n/translate';
+import { MessageKey, t } from '../i18n/translate';
 
 /**
  * RFC 7807 "problem details" body. `message` is kept as an extension member so
@@ -42,6 +42,21 @@ const DEFAULT_CODES: Record<number, string> = {
   502: 'BAD_GATEWAY',
   503: 'SERVICE_UNAVAILABLE',
   504: 'GATEWAY_TIMEOUT',
+};
+
+/**
+ * Texts of Nest and its libraries, always in English and written for developers. The
+ * reader gets ours for the status instead, in their language.
+ */
+const LIBRARY_TEXT = /^(ThrottlerException|Validation failed \(|Cannot [A-Z]+ \/)/;
+const GENERIC: Record<number, MessageKey> = {
+  400: 'error.bad_request',
+  401: 'auth.token_invalid',
+  403: 'auth.forbidden_action',
+  404: 'error.not_found',
+  409: 'error.conflict',
+  429: 'error.too_many_requests',
+  503: 'error.unavailable',
 };
 
 interface MappedError {
@@ -95,8 +110,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const response = exception.getResponse();
-      if (typeof response === 'string') return { status, detail: response };
-      const body = response as { message?: string | string[]; code?: string };
+      const body = (typeof response === 'string' ? { message: response } : response) as {
+        message?: string | string[];
+        code?: string;
+      };
       if (Array.isArray(body.message)) {
         return {
           status,
@@ -105,7 +122,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           errors: body.message,
         };
       }
-      return { status, detail: body.message ?? exception.message, code: body.code };
+      const message = body.message ?? exception.message;
+      const library = LIBRARY_TEXT.test(message) || message === STATUS_CODES[status];
+      const generic = message.startsWith('Cannot ') ? 'error.no_route' : GENERIC[status];
+      return { status, detail: library && generic ? t(generic) : message, code: body.code };
     }
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
@@ -117,6 +137,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       }
       if (exception.code === 'P2000') {
         return { status: HttpStatus.BAD_REQUEST, detail: t('error.value_too_long') };
+      }
+      if (exception.code === 'P2020') {
+        return { status: HttpStatus.BAD_REQUEST, detail: t('error.value_out_of_range') };
+      }
+      // Two serializable transactions met. Nothing was written, so trying again is safe.
+      if (exception.code === 'P2034') {
+        return { status: HttpStatus.CONFLICT, detail: t('error.conflict'), code: 'CONFLICT' };
       }
     }
 

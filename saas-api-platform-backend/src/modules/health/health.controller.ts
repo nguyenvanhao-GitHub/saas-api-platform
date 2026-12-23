@@ -39,13 +39,16 @@ export class HealthController {
   ) {}
 
   private async checks(): Promise<ComponentCheck[]> {
-    const [db, cache] = await Promise.all([
+    const [db, cache, logs] = await Promise.all([
       timed(async () => {
         await this.prisma.$queryRaw`SELECT 1`;
         return true;
       }),
       timed(() => this.redis.ping()),
+      timed(() => this.telemetry.ping()),
     ]);
+    // In production no call passes without the rate limiter, and that needs Redis.
+    const withoutRedis = process.env.NODE_ENV === 'production' ? 'DOWN' : 'DEGRADED';
     return [
       {
         name: 'PostgreSQL',
@@ -59,17 +62,22 @@ export class HealthController {
         status: cache.healthy ? 'OPERATIONAL' : 'DEGRADED',
         latencyMs: cache.ms,
       },
-      {
-        name: 'MongoDB (request logs)',
-        category: 'TELEMETRY',
-        status: this.telemetry.isConnected() ? 'OPERATIONAL' : 'DEGRADED',
-        latencyMs: 0,
-      },
+      ...(this.telemetry.isConfigured()
+        ? [
+            {
+              name: 'MongoDB (request logs)',
+              category: 'TELEMETRY',
+              status: logs.healthy ? ('OPERATIONAL' as const) : ('DEGRADED' as const),
+              latencyMs: logs.ms,
+            },
+          ]
+        : []),
       {
         name: 'API Gateway',
         category: 'GATEWAY',
-        status: db.healthy ? (cache.healthy ? 'OPERATIONAL' : 'DEGRADED') : 'DOWN',
-        latencyMs: db.ms + cache.ms,
+        status: !db.healthy ? 'DOWN' : cache.healthy ? 'OPERATIONAL' : withoutRedis,
+        // Not measured itself: it can answer once both of these have.
+        latencyMs: Math.max(db.ms, cache.ms),
       },
     ];
   }
@@ -108,6 +116,7 @@ export class HealthController {
       : services.some((s) => s.status === 'DEGRADED')
         ? 'DEGRADED_PERFORMANCE'
         : 'ALL_SYSTEMS_OPERATIONAL';
+    const measured = services.filter((s) => s.category !== 'GATEWAY');
     const uptimeSeconds = Math.round(process.uptime());
     const hours = Math.floor(uptimeSeconds / 3600);
     const minutes = Math.floor((uptimeSeconds % 3600) / 60);
@@ -115,7 +124,7 @@ export class HealthController {
       overallStatus,
       uptimeSeconds,
       overallUptime: `${hours}h ${minutes}m since last restart`,
-      avgLatencyMs: Math.round(services.reduce((sum, s) => sum + s.latencyMs, 0) / services.length),
+      avgLatencyMs: Math.round(measured.reduce((sum, s) => sum + s.latencyMs, 0) / measured.length),
       servicesCount: services.length,
       services,
       lastUpdated: new Date().toISOString(),

@@ -10,6 +10,8 @@ const fields = new Set([
   'mobilephone',
   'telephone',
   'sodienthoai',
+  'card',
+  'cardno',
   'cardnumber',
   'creditcard',
   'pan',
@@ -43,6 +45,8 @@ const display = new Set([
   'mobilephone',
   'telephone',
   'sodienthoai',
+  'card',
+  'cardno',
   'cardnumber',
   'creditcard',
   'pan',
@@ -91,6 +95,15 @@ function maskJson(raw: string): string {
       return masked === value ? token : JSON.stringify(masked);
     },
   );
+}
+
+/** What a policy makes of a text: JSON field by field, anything else as plain text. */
+export function previewMask(payload: string): string {
+  try {
+    return maskJson(payload);
+  } catch {
+    return maskPiiData(payload);
+  }
 }
 
 export function maskResponse(bytes: Buffer, contentType: string): Buffer {

@@ -1,15 +1,26 @@
 import { LoggerService } from '@nestjs/common';
 import * as winston from 'winston';
+import { RequestContext } from '../http/request-context';
+
+/** Adds the id a customer quotes from an error, so that its log lines can be found. */
+const correlation = winston.format((info) => {
+  const correlationId = RequestContext.getCorrelationId();
+  return correlationId ? { ...info, correlationId } : info;
+});
 
 export class AppWinstonLogger implements LoggerService {
   private readonly logger: winston.Logger;
 
-  constructor() {
+  constructor(transport: winston.transport = new winston.transports.Console()) {
     this.logger = winston.createLogger({
       level: process.env.LOG_LEVEL || 'info',
-      format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+      format: winston.format.combine(
+        correlation(),
+        winston.format.timestamp(),
+        winston.format.json(),
+      ),
       defaultMeta: { service: 'saas-api-platform-backend' },
-      transports: [new winston.transports.Console()],
+      transports: [transport],
     });
   }
 
@@ -17,8 +28,10 @@ export class AppWinstonLogger implements LoggerService {
     this.logger.info(message, { context });
   }
 
-  error(message: string, trace?: string, context?: string) {
-    this.logger.error(message, { trace, context });
+  /** Nest puts the class name last; a stack comes before it, when there is one. */
+  error(message: string, ...rest: string[]) {
+    const context = rest.pop();
+    this.logger.error(message, { trace: rest[0], context });
   }
 
   warn(message: string, context?: string) {

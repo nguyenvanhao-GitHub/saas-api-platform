@@ -1,8 +1,16 @@
-import { maskResponse } from './mask-response';
+import { maskResponse, previewMask } from './mask-response';
 
 describe('Mandatory response masking', () => {
   const mask = (data: string, type = 'application/json') =>
     maskResponse(Buffer.from(data), type).toString();
+  it('previews exactly what the gateway will answer', () => {
+    const payload = '{"card":"3400 000000 00009","cvv":"123","note":"a@demo.test","id":7}';
+    expect(previewMask(payload)).toBe(mask(payload));
+    expect(previewMask(payload)).toBe(
+      '{"card":"****-****-****-0009","cvv":"***","note":"***@demo.test","id":7}',
+    );
+    expect(previewMask('call 0912345678')).toBe('call 0912****78');
+  });
   it('decodes escaped keys and values and preserves unrelated large numeric identifiers', () => {
     const body = mask(
       String.raw`{"id":9007199254740993,"rows":[{"e\u006dail":"anne\u0040example.com","api_key":"private-demo","phoneNumber":1234567890,"cccd":"025002000012"}],"name":"Test","note":"a@demo.test"}`,

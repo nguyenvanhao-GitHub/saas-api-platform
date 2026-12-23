@@ -6,6 +6,12 @@ export const ja: Messages = {
   'error.not_found': 'データが見つかりません',
   'error.internal': 'エラーが発生しました。もう一度お試しください',
   'error.value_too_long': '入力値が長すぎます',
+  'error.value_out_of_range': '数値が範囲を超えています',
+  'error.conflict': '同時に別の場所で変更されました。もう一度お試しください',
+  'error.bad_request': 'リクエストが正しくありません',
+  'error.no_route': 'このアドレスには何もありません',
+  'error.too_many_requests': '操作が多すぎます。数分後にもう一度お試しください',
+  'error.unavailable': 'サービスは一時的に利用できません。後でもう一度お試しください',
   'error.body_too_large': '送信データが大きすぎます(最大 1 MB)',
   'error.unreadable_body': '送信データを読み取れませんでした',
 
@@ -51,6 +57,7 @@ export const ja: Messages = {
   'gateway.api_deleted': 'アップストリームAPIを削除しました',
   'gateway.api_not_found': 'アップストリームAPIが見つかりません',
   'gateway.key_created': 'APIキーを作成しました。今すぐ保存してください',
+  'gateway.key_updated': 'API キーを更新しました',
   'gateway.key_revoked': 'APIキーを無効化しました',
   'gateway.key_not_found': 'APIキーが見つかりません',
   'gateway.key_expiry_past': '有効期限には未来の日時を指定してください',
@@ -60,7 +67,8 @@ export const ja: Messages = {
   'gateway.firewall_not_found': 'ファイアウォールルールが見つかりません',
   'gateway.policy_not_found': 'エンドポイントポリシーが見つかりません',
   'gateway.slug_format': 'slugには小文字、数字、ハイフンのみ使用できます',
-  'gateway.cidr_format': 'cidrIpは有効なIPv4アドレスまたはCIDR範囲である必要があります',
+  'gateway.cidr_format':
+    'IPv4 または IPv6 のアドレスか CIDR 範囲を入力してください（例: 203.0.113.0/24）',
 
   'proxy.api_not_found': 'ゲートウェイにこのAPIはありません',
   'proxy.ip_blocked': 'このIPアドレスはファイアウォールでブロックされています',
@@ -71,6 +79,9 @@ export const ja: Messages = {
   'proxy.key_ip_forbidden': 'このIPはキーの許可リストに含まれていません',
   'proxy.rate_limited': 'レート制限を超えました',
   'proxy.body_too_large': 'リクエストボディが10 MBを超えています',
+  'proxy.path_encoding': 'パスの URL エンコードが正しくありません',
+  'proxy.path_characters': 'パスに使用できない文字が含まれています',
+  'proxy.path_traversal': 'パスに「.」や「..」を含めることはできません',
   'proxy.circuit_open':
     'アップストリームで障害が発生しています。しばらくしてから再試行してください',
   'proxy.timeout': 'アップストリームが時間内に応答しませんでした',

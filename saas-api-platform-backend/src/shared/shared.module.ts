@@ -5,6 +5,7 @@ import {
   Module,
   OnApplicationShutdown,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
 import { AuditService } from './audit/audit.service';
@@ -13,7 +14,7 @@ import { BackgroundTasks } from './background/background-tasks.service';
 import { I18nService } from './i18n/i18n.service';
 import { PrismaService } from './prisma/prisma.service';
 import { RealtimeGateway } from './realtime/realtime.gateway';
-import { RedisService } from './redis/redis.service';
+import { CacheRedisService, RedisService } from './redis/redis.service';
 
 /** Together below the 30 s that docker-compose.prod.yml gives the container to stop. */
 const REQUESTS_MS = 15_000;
@@ -43,6 +44,12 @@ async function within(ms: number, name: string, work: Promise<unknown>): Promise
   providers: [
     PrismaService,
     RedisService,
+    {
+      provide: CacheRedisService,
+      inject: [ConfigService, RedisService],
+      useFactory: (config: ConfigService, main: RedisService) =>
+        config.get('REDIS_CACHE_HOST') ? new CacheRedisService(config) : main,
+    },
     RealtimeGateway,
     I18nService,
     AuditService,
@@ -52,6 +59,7 @@ async function within(ms: number, name: string, work: Promise<unknown>): Promise
   exports: [
     PrismaService,
     RedisService,
+    CacheRedisService,
     RealtimeGateway,
     I18nService,
     AuditService,
@@ -63,6 +71,7 @@ export class SharedModule implements BeforeApplicationShutdown, OnApplicationShu
     private readonly http: HttpAdapterHost,
     private readonly background: BackgroundTasks,
     private readonly redis: RedisService,
+    private readonly cache: CacheRedisService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -81,7 +90,7 @@ export class SharedModule implements BeforeApplicationShutdown, OnApplicationShu
     await within(
       STORAGE_MS,
       'Closing Redis and PostgreSQL',
-      Promise.all([this.redis.close(), this.prisma.$disconnect()]),
+      Promise.all([this.redis.close(), this.cache.close(), this.prisma.$disconnect()]),
     );
   }
 }
