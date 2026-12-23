@@ -118,15 +118,22 @@ node deploy/restore-pilot.mjs
 psql -X -v ON_ERROR_STOP=1 -d saas_api_platform_test -f deploy/check-pilot.sql
 ~~~
 
+Trên hệ thống đang chạy, xem thêm việc đang chờ người xử lý (lượt gọi chưa chốt, webhook hỏng, khoản chuyển cần duyệt). Không dùng truy vấn này cho bản phục hồi, vì những việc dở dang lúc sao lưu vẫn còn dở dang ở đó.
+
+~~~powershell
+psql -X -v ON_ERROR_STOP=1 -d saas_api_platform_test -f deploy/check-operations.sql
+~~~
+
 | Kết quả khác 0 | Xử lý |
 |---|---|
 | payment_mismatches hoặc unmatched_transfers | Tạm dừng phát hành và xác nhận thanh toán. So mã giao dịch, tổ chức, hóa đơn, VND và số lần thành công. Giữ bằng chứng giao dịch gốc. |
 | amount_mismatches | So tổng các dòng phí, VAT, tỷ giá đóng băng và số tiền VND với bản chốt kỳ. |
 | usage_mismatches | Đối chiếu request ID, cửa sổ thời gian và số lượt trong breakdown với sổ. Kiểm tra lượt đến trễ trước khi điều chỉnh. |
-| stale_usage | Kiểm tra PENDING trên 5 phút, trạng thái stream và log ghi DB. Sau 20 phút vẫn còn thì job đối soát không chạy. Không tự chuyển thành DELIVERED khi thiếu bằng chứng. |
+| stale_usage | Có lượt PENDING quá 25 phút: job đối soát (chạy mỗi 5 phút) không hoạt động. Xem log backend. Không tự chuyển thành DELIVERED khi thiếu bằng chứng. |
 | failed_webhooks | Kiểm tra log và receiver trước khi phát lại. Giữ event ID để bên nhận xử lý trùng. |
+| transfers_to_review | Mở console, mục Quản trị › Khách hàng & hóa đơn › Giao dịch: gán khoản chuyển vào hóa đơn hoặc ghi nhận đã hoàn tiền. |
 
-Số dòng và sáu chỉ số trên là kiểm tra phạm vi hẹp. Đợt nghiệm thu tiếp theo cần đối chiếu thêm nội dung bản phục hồi, dữ liệu telemetry, bản sao mã hóa ngoài máy và thời gian phục hồi theo mục tiêu đã duyệt. Không phục hồi đè dữ liệu đang phục vụ.
+Số dòng và bốn chỉ số đối soát ở trên là kiểm tra phạm vi hẹp. Đợt nghiệm thu tiếp theo cần đối chiếu thêm nội dung bản phục hồi, dữ liệu telemetry, bản sao mã hóa ngoài máy và thời gian phục hồi theo mục tiêu đã duyệt. Không phục hồi đè dữ liệu đang phục vụ.
 
 ## 6. Kiểm tra stack đầy đủ và kết thúc
 
@@ -158,7 +165,7 @@ Từ thư mục gốc với backend Docker đã build, chạy `node deploy/check
 Từ backend đã build với DATABASE_URL trỏ vào dữ liệu thử nghiệm, chạy `node dist/operations/review-period.js ORG_UUID YYYY-MM 25450`. Thay ba tham số bằng UUID tổ chức, tháng UTC và tỷ giá đối chiếu đã chốt. Không dùng tỷ giá minh họa cho hóa đơn thật. Không đưa thông tin tài chính hoặc đường dẫn DB vào CI công khai.
 
 - Mã thoát 0 và PREVIEW cho biết đã tính được ước tính bằng chính sách thử nghiệm. Đây vẫn là báo cáo đối chiếu.
-- Mã thoát 2 và REVIEW cần kiểm tra trường reasons. Với PARTIAL_INVOICE hoặc USAGE_CHANGED, dừng xử lý và đối chiếu sổ sử dụng. Với PRICE_HISTORY_REQUIRED hoặc SUBSCRIPTION_HISTORY_REQUIRED, tìm bảng giá và lịch sử đăng ký đúng thời điểm. Không tính lại kỳ cũ bằng giá hiện tại. Với AMOUNT_CHANGED, đối chiếu cả tỷ giá và VAT.
+- Mã thoát 2 và REVIEW cần kiểm tra trường reasons. Với PARTIAL_INVOICE hoặc USAGE_CHANGED, dừng xử lý và đối chiếu sổ sử dụng. Giá, loại gói và mã giảm giá lấy từ bản ghi đăng ký, nên sửa bảng giá không làm đổi kỳ cũ. Với AMOUNT_CHANGED, đối chiếu thời gian giữ gói, tỷ giá và VAT; hóa đơn phát hành trước khi có tính tiền theo ngày (policy delivered-2xx-v1) có thể khác hợp lệ khi gói được mua hoặc hủy giữa tháng.
 - Mã thoát 1 báo tham số, quyền truy cập, kỳ chưa kết thúc hoặc nguồn dữ liệu có vấn đề.
 
 Báo cáo chạy bằng giao dịch chỉ đọc. Không cập nhật hóa đơn hoặc khoản thu.

@@ -7,7 +7,6 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
-import { closedBillingPeriod } from '../domain/pricing.rules';
 import { CatalogService } from './catalog.service';
 
 const user = { userId: 'user-1', orgId: 'org-1', email: 'dev@test.local' } as AuthUser;
@@ -17,6 +16,7 @@ const product = {
   name: 'FX Pro',
   planType: 'METERED',
   basePrice: new Prisma.Decimal('49.50'),
+  rateLimitPerMinute: 600,
   isDeleted: false,
 };
 
@@ -39,6 +39,8 @@ function setup(
   found: {
     coupon?: ReturnType<typeof coupon> | null;
     cachedProducts?: unknown;
+    /** Active plans of the organization. */
+    active?: object[];
     subscription?: object;
   } = {},
 ) {
@@ -54,8 +56,8 @@ function setup(
     },
     $queryRaw: jest.fn().mockResolvedValue([]),
     subscription: {
-      findUnique: jest.fn().mockResolvedValue(found.subscription ?? null),
-      upsert: jest.fn().mockResolvedValue({ id: 'sub-1', status: 'ACTIVE' }),
+      findMany: jest.fn().mockResolvedValue(found.active ?? []),
+      create: jest.fn(({ data }: { data: object }) => Promise.resolve({ id: 'sub-new', ...data })),
       findFirst: jest.fn().mockResolvedValue(found.subscription ?? null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -104,6 +106,11 @@ describe('CatalogService', () => {
       const { service, redis } = setup();
       const products = await service.listProducts();
       expect(products[0].basePrice).toBe(49.5);
+      // Buyers see what each call costs before they choose a plan.
+      expect(products[0].usageTiers).toMatchObject([
+        { upTo: 1000, unitPriceUsd: 0 },
+        { upTo: null, unitPriceUsd: 0.005 },
+      ]);
       expect(redis.setJson).toHaveBeenCalledWith('cache:products:all', products, 120);
     });
 
@@ -127,7 +134,8 @@ describe('CatalogService', () => {
       expect(
         redis.delByPrefix.mock.calls.filter(([prefix]) => prefix === 'cache:products:'),
       ).toHaveLength(3);
-      expect(redis.delByPrefix).toHaveBeenCalledWith('gw:route:');
+      // Customers keep the rate limit they bought, so routes need no refresh.
+      expect(redis.delByPrefix).not.toHaveBeenCalledWith('gw:route:');
     });
 
     it('answers 404 for a deleted or unknown product', async () => {
@@ -159,77 +167,65 @@ describe('CatalogService', () => {
   });
 
   describe('subscribing', () => {
-    it('subscribes the organization, records the member, and publishes subscription.created', async () => {
-      const { service, prisma, webhooks } = setup();
+    it('buys the plan at its terms of today and publishes subscription.created', async () => {
+      const { service, prisma, webhooks, redis } = setup();
       await service.subscribe(user, 'prod-1');
-      expect(prisma.subscription.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { organizationId_productId: { organizationId: 'org-1', productId: 'prod-1' } },
-          update: expect.objectContaining({ status: 'ACTIVE', cancelledAt: null }),
-          create: expect.objectContaining({
-            organizationId: 'org-1',
-            userId: 'user-1',
-            couponCode: null,
-          }),
-        }),
-      );
+      expect(prisma.subscription.create.mock.calls[0][0].data).toMatchObject({
+        organizationId: 'org-1',
+        userId: 'user-1',
+        productId: 'prod-1',
+        basePrice: product.basePrice,
+        planType: 'METERED',
+        rateLimitPerMinute: 600,
+        createdAt: expect.any(Date),
+      });
       expect(webhooks.publish).toHaveBeenCalledWith(
         'org-1',
         'subscription.created',
-        {
-          subscriptionId: 'sub-1',
-          productCode: 'FX_PRO',
-          planType: 'METERED',
-        },
+        { subscriptionId: 'sub-new', productCode: 'FX_PRO', planType: 'METERED' },
         prisma,
       );
+      expect(redis.delByPrefix).toHaveBeenCalledWith('gw:route:');
     });
 
     it('changes nothing when the plan is already active, so a double click is harmless', async () => {
-      const active = { id: 'sub-1', status: 'ACTIVE', couponCode: null };
-      const { service, prisma, webhooks } = setup({ subscription: active });
+      const active = { id: 'sub-1', productId: 'prod-1', status: 'ACTIVE', couponCode: null };
+      const { service, prisma, webhooks, realtime } = setup({ active: [active] });
       await expect(service.subscribe(user, 'prod-1')).resolves.toBe(active);
-      expect(prisma.subscription.upsert).not.toHaveBeenCalled();
+      // A coupon applies from the purchase on, not to a plan already held.
+      await expect(service.subscribe(user, 'prod-1', 'SAVE10')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(prisma.subscription.create).not.toHaveBeenCalled();
       expect(prisma.notification.create).not.toHaveBeenCalled();
       expect(webhooks.publish).not.toHaveBeenCalled();
+      expect(realtime.emitNotification).not.toHaveBeenCalled();
     });
 
-    describe('buying a cancelled plan again', () => {
-      const { end } = closedBillingPeriod();
-      const at = (offsetMs: number) => new Date(end.getTime() + offsetMs);
-      const cancelled = (createdAt: Date, cancelledAt: Date) => ({
-        id: 'sub-1',
-        status: 'CANCELLED',
-        createdAt,
-        cancelledAt,
-        couponCode: null,
+    it('ends the plan held until now at the moment the new one starts', async () => {
+      const old = { id: 'sub-1', productId: 'prod-0', product: { code: 'BASIC', name: 'Basic' } };
+      const { service, prisma, audit } = setup({ active: [old] });
+      await service.subscribe(user, 'prod-1');
+      const [{ where, data }] = prisma.subscription.updateMany.mock.calls[0];
+      expect(where).toEqual({ id: 'sub-1', organizationId: 'org-1', status: 'ACTIVE' });
+      expect(data).toMatchObject({ status: 'CANCELLED' });
+      expect(prisma.subscription.create.mock.calls[0][0].data).toMatchObject({
+        createdAt: data.cancelledAt,
       });
-
-      it('starts from today when no closed month is owed, so the gap is not invoiced', async () => {
-        const { service, prisma } = setup({ subscription: cancelled(at(-9e9), at(-1)) });
-        await service.subscribe(user, 'prod-1');
-        expect(prisma.subscription.upsert.mock.calls[0][0].update.createdAt).toBeInstanceOf(Date);
-      });
-
-      it('resumes on the old terms while the last month is owed, so it stays billable', async () => {
-        const { service, prisma } = setup({ subscription: cancelled(at(-9e9), at(1)) });
-        await service.subscribe(user, 'prod-1');
-        const { update } = prisma.subscription.upsert.mock.calls[0][0];
-        expect(update).toMatchObject({ status: 'ACTIVE', cancelledAt: null });
-        expect(update).not.toHaveProperty('createdAt');
-        expect(update).not.toHaveProperty('couponCode');
-        // A coupon now would also discount the month that is still owed.
-        await expect(service.subscribe(user, 'prod-1', 'SAVE10')).rejects.toBeInstanceOf(
-          BadRequestException,
-        );
-        expect(prisma.coupon.updateMany).not.toHaveBeenCalled();
+      expect(audit.record.mock.calls.map(([, entry]) => entry.action)).toEqual([
+        'SUBSCRIPTION_CANCELLED',
+        'SUBSCRIPTION_CREATED',
+      ]);
+      expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
+        messageKey: 'plan_switched',
+        params: { previous: 'Basic', product: 'FX Pro' },
       });
     });
 
     it('saves the terms of the coupon on the plan and uses the coupon once', async () => {
       const { service, prisma } = setup();
       await service.subscribe(user, 'prod-1', 'SAVE10');
-      expect(prisma.subscription.upsert.mock.calls[0][0].create).toMatchObject({
+      expect(prisma.subscription.create.mock.calls[0][0].data).toMatchObject({
         couponCode: 'SAVE10',
         couponDiscountType: 'PERCENTAGE',
         couponDiscountValue: new Prisma.Decimal(10),
@@ -245,7 +241,7 @@ describe('CatalogService', () => {
       await expect(expired.service.subscribe(user, 'prod-1', 'SAVE10')).rejects.toBeInstanceOf(
         BadRequestException,
       );
-      expect(expired.prisma.subscription.upsert).not.toHaveBeenCalled();
+      expect(expired.prisma.subscription.create).not.toHaveBeenCalled();
 
       // Somebody else took the last use between the check and the update.
       const raced = setup();
@@ -253,7 +249,7 @@ describe('CatalogService', () => {
       await expect(raced.service.subscribe(user, 'prod-1', 'SAVE10')).rejects.toBeInstanceOf(
         BadRequestException,
       );
-      expect(raced.prisma.subscription.upsert).not.toHaveBeenCalled();
+      expect(raced.prisma.subscription.create).not.toHaveBeenCalled();
     });
   });
 
@@ -284,7 +280,15 @@ describe('CatalogService', () => {
     it('applies a percentage discount', async () => {
       const { service } = setup();
       const result = await service.validateCoupon({ code: 'SAVE10', originalPrice: 49.5 });
-      expect(result).toMatchObject({ discountedAmount: 4.95, finalPrice: 44.55 });
+      // Nothing about how often it was used or may still be used.
+      expect(result).toEqual({
+        code: 'SAVE10',
+        discountType: 'PERCENTAGE',
+        discountValue: 10,
+        expiresAt: null,
+        discountedAmount: 4.95,
+        finalPrice: 44.55,
+      });
     });
 
     it('never discounts a fixed amount below zero', async () => {

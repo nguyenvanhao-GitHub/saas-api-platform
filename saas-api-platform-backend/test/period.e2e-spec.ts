@@ -42,6 +42,9 @@ describe('Closed month review', () => {
         organizationId: org.id,
         userId: user.id,
         productId: product.id,
+        basePrice: 10,
+        planType: 'METERED',
+        rateLimitPerMinute: 60,
         createdAt: at,
         updatedAt: at,
       },
@@ -93,10 +96,21 @@ describe('Closed month review', () => {
     expect((await run()).reasons).toContain('UNRESOLVED_DELIVERY');
     await db.usageEvent.update({ where: { requestId: 'late' }, data: { state: 'DELIVERED' } });
     expect((await run()).reasons).toContain('USAGE_CHANGED');
+    await db.usageEvent.update({ where: { requestId: 'late' }, data: { state: 'ABORTED' } });
+
+    // The catalogue changes later: the month keeps the price the plan was bought at.
     await db.apiProduct.update({ where: { id: product.id }, data: { basePrice: 89 } });
-    expect((await run()).reasons).toContain('PRICE_HISTORY_REQUIRED');
-    await db.subscription.update({ where: { id: sub.id }, data: { status: 'CANCELLED' } });
-    expect((await run()).reasons).toContain('SUBSCRIPTION_HISTORY_REQUIRED');
+    expect(await run()).toMatchObject({ state: 'PREVIEW', estimate: { usd: '11.01' } });
+    // So does cancelling after the month. Cancelling within it leaves half of the 29 days.
+    const cancel = (cancelledAt: Date) =>
+      db.subscription.update({
+        where: { id: sub.id },
+        data: { status: 'CANCELLED', cancelledAt },
+      });
+    await cancel(new Date('2024-03-05T00:00:00Z'));
+    expect((await run()).state).toBe('PREVIEW');
+    await cancel(new Date('2024-02-15T12:00:00Z'));
+    expect(await run()).toMatchObject({ state: 'REVIEW', reasons: ['AMOUNT_CHANGED'] });
     expect(await db.invoice.findUnique({ where: { id: invoice.id } })).toEqual(invoice);
     expect(await db.paymentTransaction.count()).toBe(0);
     await db.invoice.delete({ where: { id: invoice.id } });

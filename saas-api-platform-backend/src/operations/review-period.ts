@@ -1,11 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import {
-  PricingRules,
-  PlanType,
-  billingPeriodStart,
-  savedCoupon,
-} from '../modules/billing/domain/pricing.rules';
-import { VAT_RATE } from '../modules/billing/application/invoices.service';
+import { organizationBill } from '../modules/billing/application/period-bill';
+import { VAT_RATE } from '../modules/billing/domain/period-billing';
+import { billingPeriodStart } from '../modules/billing/domain/pricing.rules';
 import { pgAdapter } from '../shared/prisma/pg-adapter';
 
 export function closedPeriod(month: string, now: Date) {
@@ -17,7 +13,10 @@ export function closedPeriod(month: string, now: Date) {
   return { start, end };
 }
 
-/** Advisory only: do not reconstruct historical prices from a changed catalog. */
+/**
+ * Advisory only: calculates a closed month again from the plans and the ledger, and
+ * compares it with the invoice. It never writes.
+ */
 export async function reviewPeriod(
   db: PrismaClient,
   organizationId: string,
@@ -55,32 +54,19 @@ export async function reviewPeriod(
       const reasons = new Set<string>();
       if (pending) reasons.add('UNRESOLVED_DELIVERY');
       if (invalid) reasons.add('INVALID_LEDGER');
-      const existing = await tx.invoice.findUnique({
-        where: { organizationId_periodStart: { organizationId, periodStart: start } },
+      const existing = await tx.invoice.findFirst({
+        where: { organizationId, periodStart: start, status: { not: 'CANCELLED' } },
       });
       if (existing) {
         const snapshot = existing.breakdown as Prisma.JsonObject | null;
         if (existing.periodEnd?.getTime() !== end.getTime()) reasons.add('PARTIAL_INVOICE');
         if (snapshot?.requests !== requests) reasons.add('USAGE_CHANGED');
-        if (existing.isDeleted || existing.status === 'CANCELLED') reasons.add('INVOICE_REVIEW');
+        if (existing.isDeleted) reasons.add('INVOICE_REVIEW');
       }
-      const history = await tx.subscription.findMany({
-        where: { organizationId, createdAt: { lt: end } },
-        include: { product: true },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      });
-      for (const row of history) {
-        if (row.createdAt > start || row.updatedAt > start)
-          reasons.add('SUBSCRIPTION_HISTORY_REQUIRED');
-      }
-      const active = history.filter((row) => !row.isDeleted && row.status === 'ACTIVE');
-      if (!active.length) reasons.add('NO_ACTIVE_PLAN');
-      if (active.filter((row) => row.product.planType !== 'FIXED').length > 1)
-        reasons.add('MULTIPLE_USAGE_PLANS');
-      for (const { product } of active) {
-        if (product.isDeleted || product.updatedAt > start || product.createdAt > start)
-          reasons.add('PRICE_HISTORY_REQUIRED');
-        if (!['FIXED', 'METERED', 'TIERED'].includes(product.planType) || product.basePrice.lt(0))
+      const bill = await organizationBill(tx, organizationId, { start, end }, rate);
+      if (!bill.items.length) reasons.add('NO_PLAN');
+      for (const { planType, basePrice } of bill.items) {
+        if (!['FIXED', 'METERED', 'TIERED'].includes(planType) || Number(basePrice) < 0)
           reasons.add('INVALID_PLAN');
       }
       const totals = {
@@ -99,41 +85,14 @@ export async function reviewPeriod(
       };
       if (reasons.size)
         return { ...totals, state: 'REVIEW' as const, reasons: [...reasons], estimate: null };
-      const items = active.map((sub) => {
-        const { id, product } = sub;
-        const { planType, basePrice } = product;
-        const units = planType === 'FIXED' ? 0 : requests;
-        const cost = PricingRules.calculate({
-          planType: planType as PlanType,
-          basePriceUsd: basePrice.toNumber(),
-          requestsUsed: units,
-          vatRate: 0,
-          ...savedCoupon(sub),
-        });
-        return {
-          subscriptionId: id,
-          productId: product.id,
-          planType,
-          basePrice: basePrice.toFixed(2),
-          units,
-          subtotal: cost.subtotalUsd,
-          couponCode: sub.couponCode,
-          discount: cost.discountUsd,
-          tiers: cost.tierBreakdown,
-        };
-      });
-      const amount = items
-        .reduce((sum, item) => sum.plus(item.subtotal).minus(item.discount), new Prisma.Decimal(0))
-        .times(new Prisma.Decimal(1).plus(VAT_RATE))
-        .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-      const vnd = amount.times(rate).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
-      if (existing && (!existing.amount.eq(amount) || !existing.amountVnd?.eq(vnd)))
+      const { items, amount, amountVnd } = bill;
+      if (existing && (!existing.amount.eq(amount) || !existing.amountVnd?.eq(amountVnd)))
         reasons.add('AMOUNT_CHANGED');
       return {
         ...totals,
         state: reasons.size ? ('REVIEW' as const) : ('PREVIEW' as const),
         reasons: [...reasons],
-        estimate: { items, usd: amount.toFixed(2), vnd: vnd.toFixed(0) },
+        estimate: { items, usd: amount.toFixed(2), vnd: amountVnd.toFixed(0) },
       };
     },
     { isolationLevel: 'RepeatableRead', timeout: 30000 },

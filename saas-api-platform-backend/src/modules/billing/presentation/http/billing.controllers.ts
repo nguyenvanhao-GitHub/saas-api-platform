@@ -29,9 +29,12 @@ import { InvoicesService } from '../../application/invoices.service';
 import { PaymentsService } from '../../application/payments.service';
 import {
   CalculateQuoteDto,
+  CancelInvoiceDto,
   CreateCouponDto,
   ListInvoicesQuery,
+  ListPaymentsQuery,
   ListSubscriptionsQuery,
+  ResolvePaymentDto,
   SubscribeDto,
   UpsertProductDto,
   ValidateCouponDto,
@@ -39,13 +42,17 @@ import {
 } from './dto/billing.dto';
 import {
   AdminInvoiceResponse,
+  AdminPaymentResponse,
   AdminSubscriptionResponse,
+  BillingOptionsResponse,
+  CouponCheckResponse,
+  CouponResponse,
   DailyUsageResponse,
-  SandboxResponse,
-  SettlementResponse,
+  InvoiceEstimateResponse,
   InvoiceResponse,
   ProductResponse,
   QuoteResponse,
+  SettlementResponse,
   SubscriptionResponse,
   VietQrResponse,
 } from './dto/billing.responses';
@@ -93,6 +100,7 @@ export class ProductsController {
   @Post()
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN)
+  @ApiOkEnvelope(ProductResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: UpsertProductDto) {
     return ok(await this.catalog.createProduct(user, dto), t('billing.product_created'));
   }
@@ -100,6 +108,8 @@ export class ProductsController {
   @Put(':id')
   @ApiBearerAuth()
   @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Change a plan for later purchases; customers keep their terms' })
+  @ApiOkEnvelope(ProductResponse)
   async update(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -141,7 +151,9 @@ export class SubscriptionsController {
 
   @Post(':productId')
   @RequirePermission('billing:manage')
-  @ApiOperation({ summary: 'Subscribe the organization to a plan, optionally with a coupon' })
+  @ApiOperation({
+    summary: 'Buy a plan, optionally with a coupon. The plan held until now ends',
+  })
   @ApiOkEnvelope(SubscriptionResponse, { status: 201 })
   async subscribe(
     @CurrentUser() user: AuthUser,
@@ -155,7 +167,7 @@ export class SubscriptionsController {
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('billing:manage')
-  @ApiOperation({ summary: 'Cancel a plan now; months that already ended are still invoiced' })
+  @ApiOperation({ summary: 'Cancel a plan now; the month is invoiced up to this moment' })
   async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.catalog.cancelSubscription(user, id);
     return ok(null, t('billing.subscription_cancelled'));
@@ -170,6 +182,7 @@ export class CouponsController {
 
   @Get()
   @Roles(UserRole.ADMIN)
+  @ApiOkEnvelope(CouponResponse, { isArray: true })
   async list() {
     return ok(await this.catalog.listCoupons());
   }
@@ -177,12 +190,14 @@ export class CouponsController {
   @Post('validate')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOkEnvelope(CouponCheckResponse)
   async validate(@Body() dto: ValidateCouponDto) {
     return ok(await this.catalog.validateCoupon(dto));
   }
 
   @Post()
   @Roles(UserRole.ADMIN)
+  @ApiOkEnvelope(CouponResponse, { status: 201 })
   async create(@CurrentUser() user: AuthUser, @Body() dto: CreateCouponDto) {
     return ok(await this.catalog.createCoupon(user, dto), t('billing.coupon_created'));
   }
@@ -206,6 +221,14 @@ export class InvoicesController {
   @ApiOkEnvelope(DailyUsageResponse, { isArray: true })
   async daily(@CurrentUser() user: AuthUser) {
     return ok(await this.invoices.dailyUsage(user));
+  }
+
+  @Get('estimate')
+  @RequirePermission('billing:read')
+  @ApiOperation({ summary: 'The invoice of the running month so far' })
+  @ApiOkEnvelope(InvoiceEstimateResponse)
+  async estimate(@CurrentUser() user: AuthUser) {
+    return ok(await this.invoices.estimate(user));
   }
 
   @Post('generate')
@@ -232,6 +255,19 @@ export class InvoicesController {
   @ApiOkEnvelope(AdminInvoiceResponse, { isPage: true })
   async all(@Query() query: ListInvoicesQuery) {
     return ok(await this.invoices.all(query));
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: withdraw an unpaid invoice, with the reason' })
+  @ApiOkEnvelope(AdminInvoiceResponse)
+  async cancel(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelInvoiceDto,
+  ) {
+    return ok(await this.invoices.cancel(user, id, dto.reason), t('billing.invoice_cancelled'));
   }
 
   @Get('export/csv')
@@ -263,14 +299,42 @@ export class InvoicesController {
 @ApiTags('Payments (VietQR)')
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly invoices: InvoicesService,
+  ) {}
 
-  @Get('sandbox')
+  @Get('options')
   @ApiBearerAuth()
   @RequirePermission('billing:read')
-  @ApiOkEnvelope(SandboxResponse)
-  sandbox() {
-    return ok({ enabled: this.payments.sandboxEnabled });
+  @ApiOperation({ summary: 'How invoices are issued and paid on this installation' })
+  @ApiOkEnvelope(BillingOptionsResponse)
+  options() {
+    const { canIssue, issuesMonthly: automatic } = this.invoices;
+    return ok({ ...this.payments.options, canIssue, automatic });
+  }
+
+  @Get('admin')
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: bank transfers, by default those that need a decision' })
+  @ApiOkEnvelope(AdminPaymentResponse, { isPage: true })
+  async review(@Query() query: ListPaymentsQuery) {
+    return ok(await this.payments.review(query));
+  }
+
+  @Post('admin/:id/resolve')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: count a transfer towards an invoice, or record its refund' })
+  @ApiOkEnvelope(AdminPaymentResponse)
+  async resolve(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResolvePaymentDto,
+  ) {
+    return ok(await this.payments.resolve(user, id, dto), t('billing.payment_saved'));
   }
 
   @Get('vietqr/:invoiceId')

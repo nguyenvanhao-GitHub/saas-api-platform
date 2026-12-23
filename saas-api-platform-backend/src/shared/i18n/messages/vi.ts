@@ -121,13 +121,18 @@ export const vi = {
   'billing.invoice_issued': 'Đã phát hành hóa đơn',
   'billing.nothing_to_invoice': 'Tháng trước không có phí phát sinh để lập hóa đơn',
   'billing.invoice_not_found': 'Không tìm thấy hóa đơn',
-  'billing.invoice_number_not_found': 'Không tìm thấy hóa đơn {invoiceNumber}',
   'billing.invoice_already_paid': 'Hóa đơn đã được thanh toán',
+  'billing.invoice_cancelled': 'Đã hủy hóa đơn',
+  'billing.invoice_not_pending': 'Chỉ hủy được hóa đơn chưa thanh toán',
+  'billing.invoice_not_payable': 'Hóa đơn này đã hủy nên không nhận thanh toán',
+  'billing.invoicing_off': 'Chức năng xuất hóa đơn đang tắt',
+  'billing.payment_not_found': 'Không tìm thấy giao dịch',
+  'billing.payment_resolved': 'Giao dịch này đã được xử lý',
+  'billing.payment_needs_invoice': 'Hãy nhập số hóa đơn mà khoản chuyển này trả cho',
+  'billing.payment_saved': 'Đã lưu cách xử lý giao dịch',
   'billing.pending_usage': 'Còn lượt gọi chưa đối soát',
-  'billing.sandbox_off': 'Chế độ sandbox đang tắt',
+  'billing.sandbox_off': 'Chức năng thanh toán đang tắt',
   'billing.sandbox_paid': 'Đã ghi nhận thanh toán (sandbox)',
-  'billing.memo_missing': 'Không tìm thấy mã hóa đơn trong nội dung chuyển khoản',
-  'billing.underpaid': 'Số tiền {amount} VND thấp hơn số phải trả {expected} VND',
   'billing.signature_invalid': 'Chữ ký webhook không hợp lệ',
 
   // Support tickets
@@ -157,15 +162,27 @@ export const vi = {
 
   // In-app notifications (stored as key + parameters, shown in the reader's language)
   'notification.subscribed.title': 'Đăng ký gói API thành công',
-  'notification.subscribed.content': 'Bạn đã kích hoạt gói {product} ({planType}).',
+  'notification.subscribed.content': 'Tổ chức của bạn đã dùng gói {product}.',
+  'notification.plan_switched.title': 'Đã đổi gói cước',
+  'notification.plan_switched.content':
+    'Đã đổi từ gói {previous} sang gói {product}. Hóa đơn tháng này tính mỗi gói theo thời gian sử dụng.',
   'notification.invoice_issued.title': 'Hóa đơn mới đã được phát hành',
   'notification.invoice_issued.content':
     'Hóa đơn {invoiceNumber} trị giá ${amount} (gồm VAT) sẵn sàng thanh toán.',
+  'notification.invoice_cancelled.title': 'Hóa đơn đã bị hủy',
+  'notification.invoice_cancelled.content':
+    'Hóa đơn {invoiceNumber} đã bị hủy, bạn không cần thanh toán. Lý do: {reason}',
   'notification.payment_received.title': 'Thanh toán thành công',
   'notification.payment_received.content': 'Hóa đơn {invoiceNumber} đã được thanh toán qua VietQR.',
   'notification.duplicate_payment.title': 'Nhận thêm một khoản chuyển',
   'notification.duplicate_payment.content':
     'Hóa đơn {invoiceNumber} đã được thanh toán trước đó. Khoản {amount} VND (mã {reference}) sẽ được hoàn lại.',
+  'notification.payment_mismatch.title': 'Khoản chuyển đang được kiểm tra',
+  'notification.payment_mismatch.content':
+    'Chúng tôi nhận được {amount} VND cho hóa đơn {invoiceNumber}, trong khi số tiền cần trả là {expected} VND. Chúng tôi sẽ kiểm tra và liên hệ với bạn.',
+  'notification.payment_review.title': 'Có khoản chuyển cần xử lý',
+  'notification.payment_review.content':
+    'Khoản chuyển {amount} VND (mã {reference}) không khớp với hóa đơn chưa thanh toán nào.',
   'notification.usage_alert.title': 'Đã dùng {percent}% hạn mức tháng',
   'notification.usage_alert.content':
     'Tổ chức đã dùng {used}/{quota} request miễn phí của tháng (ngưỡng cảnh báo {threshold}%). Phần vượt sẽ được tính phí.',

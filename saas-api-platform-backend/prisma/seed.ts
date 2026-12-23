@@ -198,37 +198,46 @@ async function main() {
     },
   ];
   for (const product of products) {
-    await prisma.apiProduct.upsert({
-      where: { code: product.code },
-      update: product,
-      create: product,
-    });
+    const { code } = product;
+    const existing = await prisma.apiProduct.findFirst({ where: { code, isDeleted: false } });
+    if (existing) await prisma.apiProduct.update({ where: { id: existing.id }, data: product });
+    else await prisma.apiProduct.create({ data: product });
   }
-  const growth = await prisma.apiProduct.findUniqueOrThrow({ where: { code: 'GROWTH' } });
+  const growth = await prisma.apiProduct.findFirstOrThrow({
+    where: { code: 'GROWTH', isDeleted: false },
+  });
   // Invoices cover the last closed month, so the demo plan has to be older than this month.
   const now = new Date();
   const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  await prisma.subscription.upsert({
-    where: { organizationId_productId: { organizationId: acme.id, productId: growth.id } },
-    update: { status: 'ACTIVE', isDeleted: false, createdAt: lastMonth },
-    create: {
-      organizationId: acme.id,
-      userId: dev.id,
-      productId: growth.id,
-      createdAt: lastMonth,
-    },
+  const held = await prisma.subscription.findFirst({
+    where: { organizationId: acme.id, status: 'ACTIVE', isDeleted: false },
   });
-  await prisma.coupon.upsert({
-    where: { code: 'WELCOME50' },
-    update: {},
-    create: {
-      code: 'WELCOME50',
-      discountType: 'PERCENTAGE',
-      discountValue: 50,
-      maxUses: 1000,
-      expiresAt: new Date('2027-12-31T23:59:59Z'),
-    },
-  });
+  if (held) {
+    await prisma.subscription.update({ where: { id: held.id }, data: { createdAt: lastMonth } });
+  } else {
+    await prisma.subscription.create({
+      data: {
+        organizationId: acme.id,
+        userId: dev.id,
+        productId: growth.id,
+        basePrice: growth.basePrice,
+        planType: growth.planType,
+        rateLimitPerMinute: growth.rateLimitPerMinute,
+        createdAt: lastMonth,
+      },
+    });
+  }
+  if (!(await prisma.coupon.findFirst({ where: { code: 'WELCOME50', isDeleted: false } }))) {
+    await prisma.coupon.create({
+      data: {
+        code: 'WELCOME50',
+        discountType: 'PERCENTAGE',
+        discountValue: 50,
+        maxUses: 1000,
+        expiresAt: new Date('2027-12-31T23:59:59Z'),
+      },
+    });
+  }
 
   console.log('Seed completed.');
   console.log(`  Gateway routes: /gw/acme/${fx.slug}/rates  and  /gw/acme/${crm.slug}/customers/1`);

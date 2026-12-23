@@ -63,6 +63,8 @@ export const envSchema = z
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
     PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('false'),
     PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
+    /** Issues every organization's invoice shortly after each month ends. */
+    INVOICING_ENABLED: z.enum(['true', 'false']).default('false'),
     USD_VND_RATE: z.coerce.number().positive().default(25450),
     VIETQR_BANK_ID: z.string().default('vietcombank'),
     VIETQR_BANK_NAME: z.string().default('Vietcombank'),

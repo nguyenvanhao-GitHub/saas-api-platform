@@ -1,13 +1,15 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import * as PDFDocument from 'pdfkit';
 import { inflateSync } from 'zlib';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
-import { closedBillingPeriod } from '../domain/pricing.rules';
-import { billingPeriodStart, csvCell, InvoicesService } from './invoices.service';
+import { billingPeriodStart, closedBillingPeriod } from '../domain/pricing.rules';
+import { csvCell, InvoicesService, newInvoiceNumber } from './invoices.service';
 
 const owner = {
   userId: 'u-1',
@@ -19,28 +21,39 @@ const owner = {
 
 function plan(planType: string, basePrice: number, createdAt: string, coupon = {}) {
   return {
-    id: `sub-${planType}`,
+    id: `sub-${createdAt}`,
+    status: 'ACTIVE',
     createdAt: new Date(createdAt),
+    cancelledAt: null as Date | null,
+    planType,
+    basePrice: new Prisma.Decimal(basePrice),
     couponCode: null,
     couponDiscountType: null,
     couponDiscountValue: null,
     ...coupon,
-    product: { planType, basePrice: new Prisma.Decimal(basePrice) },
+    product: { name: `Plan ${planType}` },
   };
 }
 
-function setup(subscriptions: ReturnType<typeof plan>[], requests: number) {
+/** `requests` are the delivered calls of the month, all within its first usage span. */
+function setup(
+  subscriptions: ReturnType<typeof plan>[],
+  requests: number,
+  settings: Record<string, string> = {},
+) {
   let invoice: Record<string, unknown> = {};
   const prisma = {
     $transaction: (work: (db: unknown) => unknown) => work(prisma),
     subscription: { findMany: jest.fn().mockResolvedValue(subscriptions) },
-    usageEvent: { count: jest.fn().mockResolvedValueOnce(0).mockResolvedValue(requests) },
+    usageEvent: { count: jest.fn().mockResolvedValue(0) },
+    $queryRaw: jest.fn().mockResolvedValue([{ span: 1, calls: requests }]),
     invoice: {
-      findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve((invoice = { id: 'inv-1', ...data, amount: Number(data.amount) })),
       ),
       update: jest.fn(async () => invoice),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: jest.fn(async () => invoice),
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([{ id: 'inv-9' }]),
       count: jest.fn().mockResolvedValue(21),
@@ -53,6 +66,7 @@ function setup(subscriptions: ReturnType<typeof plan>[], requests: number) {
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
     realtime as unknown as RealtimeGateway,
+    { get: (key: string, fallback?: string) => settings[key] ?? fallback } as ConfigService,
   );
   return { service, prisma, audit, realtime };
 }
@@ -72,7 +86,7 @@ function pdfStreams(pdf: Buffer): string[] {
 describe('InvoicesService', () => {
   it("bills the organization's plans and last month's gateway traffic, VAT included", async () => {
     const { service, prisma } = setup(
-      [plan('FIXED', 29, '2026-11-01'), plan('METERED', 49, '2026-11-02')],
+      [plan('FIXED', 29, '2025-01-01'), plan('METERED', 49, '2025-01-02')],
       3_000,
     );
     const period = closedBillingPeriod();
@@ -80,23 +94,17 @@ describe('InvoicesService', () => {
 
     // 29 + 49 + (3,000 - 1,000 free) x $0.005 = 88; + 10% VAT = 96.80
     expect(invoice).toMatchObject({ organizationId: 'org-1', userId: 'u-1', amount: 96.8 });
-    expect(prisma.usageEvent.count).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        state: 'DELIVERED',
-        occurredAt: { gte: period.start, lt: period.end },
-      },
-    });
     expect(prisma.invoice.create.mock.calls[0][0].data).toMatchObject({
       periodStart: period.start,
       periodEnd: period.end,
+      breakdown: { requests: 3_000, billableRequests: 3_000 },
     });
     // The running month stays open: its calls go on the next invoice.
     expect(period.end.getTime()).toBeLessThanOrEqual(billingPeriodStart().getTime());
   });
 
   it('tells the console that a notification is waiting once the invoice is saved', async () => {
-    const { service, realtime } = setup([plan('FIXED', 29, '2026-11-01')], 0);
+    const { service, realtime } = setup([plan('FIXED', 29, '2025-01-01')], 0);
     await service.generateFromUsage(owner);
     expect(realtime.emitNotification).toHaveBeenCalledWith('u-1', { event: 'invoice:issued' });
 
@@ -122,9 +130,9 @@ describe('InvoicesService', () => {
     );
   });
 
-  it('charges only plans held when the month closed', async () => {
-    const { service, prisma } = setup([plan('FIXED', 29, '2026-11-01')], 0);
-    const { end } = closedBillingPeriod();
+  it('charges every plan held during the month, also one that ended in it', async () => {
+    const { service, prisma } = setup([plan('FIXED', 29, '2025-01-01')], 0);
+    const { start, end } = closedBillingPeriod();
     await service.generateFromUsage(owner);
     expect(prisma.subscription.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -132,7 +140,7 @@ describe('InvoicesService', () => {
           organizationId: 'org-1',
           isDeleted: false,
           createdAt: { lt: end },
-          OR: [{ status: 'ACTIVE' }, { status: 'CANCELLED', cancelledAt: { gte: end } }],
+          OR: [{ status: 'ACTIVE' }, { status: 'CANCELLED', cancelledAt: { gt: start } }],
         },
       }),
     );
@@ -145,7 +153,7 @@ describe('InvoicesService', () => {
       couponDiscountValue: new Prisma.Decimal(50),
     };
     const { service, prisma } = setup(
-      [plan('FIXED', 29, '2026-11-01'), plan('METERED', 49, '2026-11-02', half)],
+      [plan('FIXED', 29, '2025-01-01'), plan('METERED', 49, '2025-01-02', half)],
       3_000,
     );
     const invoice = await service.generateFromUsage(owner);
@@ -161,28 +169,29 @@ describe('InvoicesService', () => {
   });
 
   it('charges usage once, on the first metered or tiered plan', async () => {
-    const { service } = setup(
-      [plan('METERED', 0, '2026-11-01'), plan('METERED', 0, '2026-11-02')],
+    const { service, prisma } = setup(
+      [plan('METERED', 0, '2025-01-01'), plan('METERED', 0, '2025-01-02')],
       2_000,
     );
     const invoice = await service.generateFromUsage(owner);
     // (2,000 - 1,000) x $0.005 = 5, once; + VAT = 5.50
     expect(invoice.amount).toBe(5.5);
+    expect(prisma.invoice.create).toHaveBeenCalledTimes(1);
   });
 
   it('does not issue invoices while a delivery is unresolved', async () => {
-    const { service, prisma } = setup([plan('METERED', 5, '2026-11-01')], 1001);
+    const { service, prisma } = setup([plan('METERED', 5, '2025-01-01')], 1001);
     prisma.usageEvent.count.mockReset().mockResolvedValueOnce(1);
     await expect(service.generateFromUsage(owner)).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.invoice.create).not.toHaveBeenCalled();
   });
 
   it('preserves the original snapshot on repeated requests', async () => {
-    const { service, prisma } = setup([plan('TIERED', 5, '2026-11-01')], 9999);
+    const { service, prisma } = setup([plan('TIERED', 5, '2025-01-01')], 9999);
     const first = await service.generateFromUsage(owner);
     expect(Number(first.amount)).toBe(55);
     expect(Number(first.amountVnd)).toBe(1399750);
-    prisma.invoice.findUnique.mockResolvedValueOnce(first);
+    prisma.invoice.findFirst.mockResolvedValueOnce(first);
     const again = await service.generateFromUsage(owner);
     expect(again).toEqual(first);
     expect(prisma.invoice.create).toHaveBeenCalledTimes(1);
@@ -190,8 +199,72 @@ describe('InvoicesService', () => {
   });
 
   it('refuses to issue an empty invoice', async () => {
-    const { service } = setup([plan('METERED', 0, '2026-11-01')], 500);
+    const { service } = setup([plan('METERED', 0, '2025-01-01')], 500);
     await expect(service.generateFromUsage(owner)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('issues in production only where invoicing was switched on', async () => {
+    const plans = [plan('FIXED', 29, '2025-01-01')];
+    const off = setup(plans, 0, { NODE_ENV: 'production' });
+    expect(off.service).toMatchObject({ canIssue: false, issuesMonthly: false });
+    await expect(off.service.generateFromUsage(owner)).rejects.toBeInstanceOf(BadRequestException);
+    const on = setup(plans, 0, { NODE_ENV: 'production', INVOICING_ENABLED: 'true' });
+    expect(on.service).toMatchObject({ canIssue: true, issuesMonthly: true });
+    await expect(on.service.generateFromUsage(owner)).resolves.toMatchObject({ amount: 31.9 });
+  });
+
+  it('estimates the running month without writing anything', async () => {
+    const { service, prisma } = setup([plan('METERED', 49, '2025-01-01')], 1_200);
+    const estimate = await service.estimate(owner, new Date('2026-12-10T08:00:00Z'));
+    // 49 + 200 x $0.005 = 50; + 10% VAT = 55
+    expect(estimate).toMatchObject({
+      periodStart: new Date('2026-12-01'),
+      periodEnd: new Date('2027-01-01'),
+      billableRequests: 1_200,
+      amountUsd: 55,
+      amountVnd: 1_399_750,
+    });
+    expect(prisma.invoice.create).not.toHaveBeenCalled();
+  });
+
+  describe('cancelling an invoice', () => {
+    const admin = { userId: 'a-1', orgId: 'org-admin', email: 'admin@test' } as AuthUser;
+    const unpaid = { id: 'inv-1', invoiceNumber: 'INV-1', organizationId: 'org-1', userId: 'u-1' };
+
+    it('keeps it with the reason and tells the customer', async () => {
+      const { service, prisma, audit, realtime } = setup([], 0);
+      prisma.invoice.findFirst.mockResolvedValue(unpaid);
+      await service.cancel(admin, 'inv-1', 'Wrong plan');
+      expect(prisma.invoice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inv-1', status: 'PENDING' },
+        data: { status: 'CANCELLED', cancelReason: 'Wrong plan', updatedBy: 'admin@test' },
+      });
+      expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
+        userId: 'u-1',
+        messageKey: 'invoice_cancelled',
+      });
+      // The entry belongs to the customer's trail, not to the administrator's organization.
+      expect(audit.record.mock.calls[0].slice(0, 2)).toMatchObject([
+        { orgId: 'org-1', email: 'admin@test' },
+        { action: 'INVOICE_CANCELLED', description: 'INV-1: Wrong plan' },
+      ]);
+      expect(realtime.emitNotification).toHaveBeenCalledWith('u-1', expect.anything());
+    });
+
+    it('refuses once it is paid', async () => {
+      const { service, prisma } = setup([], 0);
+      prisma.invoice.findFirst.mockResolvedValue(unpaid);
+      prisma.invoice.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.cancel(admin, 'inv-1', 'Too late')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(prisma.notification.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('numbers invoices by the UTC year, whatever the server time zone is', () => {
+    expect(newInvoiceNumber(new Date('2026-12-31T23:59:59Z'))).toMatch(/^INV-2026-\d{10}$/);
+    expect(newInvoiceNumber(new Date('2027-01-01T00:00:00Z'))).toMatch(/^INV-2027-\d{10}$/);
   });
 
   it('starts the billing period on the first day of the month (UTC)', () => {
@@ -236,6 +309,45 @@ describe('InvoicesService', () => {
     const map = pdfStreams(buffer).find((text) => text.includes('beginbfrange')) ?? '';
     for (const letter of 'ễăảĐạáô')
       expect(map).toContain(letter.charCodeAt(0).toString(16).padStart(4, '0'));
+  });
+
+  it('prints every line with its tiers, coupon, VAT and the amount to transfer', async () => {
+    const half = {
+      couponCode: 'WELCOME50',
+      couponDiscountType: 'PERCENTAGE',
+      couponDiscountValue: new Prisma.Decimal(50),
+    };
+    const issued = setup([plan('TIERED', 49, '2025-01-01', half)], 15_000);
+    await issued.service.generateFromUsage(owner);
+    const { data } = issued.prisma.invoice.create.mock.calls[0][0];
+    const text = jest.spyOn(PDFDocument.prototype, 'text');
+    issued.prisma.invoice.findFirst.mockResolvedValue({
+      ...data,
+      id: 'inv-1',
+      status: 'PENDING',
+      createdAt: new Date('2026-12-01T01:00:00Z'),
+      organization: { name: 'Acme', slug: 'acme' },
+      user: { fullName: 'Owner', email: 'owner@test' },
+    });
+    await issued.service.renderPdf(owner, 'inv-1');
+    const printed = text.mock.calls.map(([line]) => line);
+    text.mockRestore();
+    // 49 + 45 + 15 = 109, half off = 54.50, + 10% VAT = 59.95
+    expect(printed).toEqual(
+      expect.arrayContaining([
+        'Plan TIERED · TIERED',
+        '$49.00',
+        '   9,000 calls × $0.005 — Tier 2 (1,001 - 10,000)',
+        '$45.00',
+        '$15.00',
+        '   Coupon WELCOME50',
+        '-$54.50',
+        'VAT 10%',
+        '$5.45',
+        '$59.95',
+        '1,525,728 VND',
+      ]),
+    );
   });
 
   it('neutralises spreadsheet formulas in CSV cells', () => {

@@ -9,7 +9,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
-import { closedBillingPeriod, PricingRules } from '../domain/pricing.rules';
+import { PlanType, PricingRules, USAGE_TIERS, UsageTier } from '../domain/pricing.rules';
 import {
   CalculateQuoteDto,
   CreateCouponDto,
@@ -23,14 +23,17 @@ import { notificationContent } from '../../../shared/i18n/notifications';
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
-const NO_COUPON = { couponCode: null, couponDiscountType: null, couponDiscountValue: null };
 
 /** Plans (API products), subscriptions, coupons and price quotes. */
-export type ProductView = Omit<ApiProduct, 'basePrice'> & { basePrice: number };
+export type ProductView = Omit<ApiProduct, 'basePrice'> & {
+  basePrice: number;
+  usageTiers: readonly UsageTier[];
+};
 
 const toProductView = (product: ApiProduct): ProductView => ({
   ...product,
   basePrice: Number(product.basePrice),
+  usageTiers: USAGE_TIERS[product.planType as PlanType] ?? [],
 });
 
 const describeProduct = ({ code, planType, basePrice, rateLimitPerMinute }: ApiProduct) =>
@@ -65,13 +68,17 @@ export class CatalogService {
     return views;
   }
 
-  async getProduct(id: string): Promise<ApiProduct> {
+  async getProduct(id: string): Promise<ProductView> {
+    return toProductView(await this.findProduct(id));
+  }
+
+  private async findProduct(id: string): Promise<ApiProduct> {
     const product = await this.prisma.apiProduct.findFirst({ where: { id, isDeleted: false } });
     if (!product) throw new NotFoundException(t('billing.product_not_found'));
     return product;
   }
 
-  async createProduct(user: AuthUser, dto: UpsertProductDto): Promise<ApiProduct> {
+  async createProduct(user: AuthUser, dto: UpsertProductDto): Promise<ProductView> {
     const created = await this.prisma.apiProduct.create({
       data: {
         code: dto.code ?? `API_${Date.now()}`,
@@ -89,14 +96,16 @@ export class CatalogService {
       description: describeProduct(created),
     });
     await this.redis.delByPrefix('cache:products:');
-    return created;
+    return toProductView(created);
   }
 
-  async updateProduct(user: AuthUser, id: string, dto: UpsertProductDto): Promise<ApiProduct> {
-    const before = await this.getProduct(id);
+  /** Customers keep the terms they bought; the new ones apply to later purchases. */
+  async updateProduct(user: AuthUser, id: string, dto: UpsertProductDto): Promise<ProductView> {
+    const before = await this.findProduct(id);
     const updated = await this.prisma.apiProduct.update({
       where: { id },
       data: {
+        code: dto.code,
         name: dto.name,
         description: dto.description,
         basePrice: dto.basePrice,
@@ -111,8 +120,7 @@ export class CatalogService {
       description: `${describeProduct(before)} -> ${describeProduct(updated)}`,
     });
     await this.redis.delByPrefix('cache:products:');
-    await this.redis.delByPrefix('gw:route:');
-    return updated;
+    return toProductView(updated);
   }
 
   async deleteProduct(user: AuthUser, id: string): Promise<void> {
@@ -132,70 +140,60 @@ export class CatalogService {
   // ---- Subscriptions ------------------------------------------------------
 
   /**
-   * There is one row per organization and plan, and three ways to reach it:
-   * - the plan is active: nothing changes, so a double click is harmless;
-   * - it was cancelled after the last closed month: it resumes on its old terms,
-   *   because that month is still owed and must be invoiced as it was sold;
-   * - otherwise it is a new purchase. It starts today, so the months without it are
-   *   not invoiced, and a coupon can be redeemed for as long as the plan is kept.
+   * An organization has one plan at a time, and every purchase is a row of its own:
+   * - the plan is already active: nothing changes, so a double click is harmless;
+   * - another plan is active: it ends now and the new one starts now, and the invoice
+   *   of the month charges each for the time it was held;
+   * - a plan bought again starts with the price and coupon of today.
    */
   async subscribe(user: AuthUser, productId: string, couponCode?: string) {
-    const product = await this.getProduct(productId);
+    const product = await this.findProduct(productId);
     const include = { product: true, user: PUBLIC_USER } as const;
     // A plan belongs to the organization; the member who subscribed is recorded.
-    const saved = await this.prisma.$transaction(async (db) => {
-      // One plan change at a time per organization, or two clicks could use two coupons.
+    const { subscription, changed } = await this.prisma.$transaction(async (db) => {
+      // One plan change at a time per organization, or two clicks could buy two plans.
       await db.$queryRaw`SELECT id FROM organizations WHERE id = ${user.orgId}::uuid FOR NO KEY UPDATE`;
-      const where = { organizationId_productId: { organizationId: user.orgId, productId } };
-      const row = await db.subscription.findUnique({ where, include });
-      const current = row && !row.isDeleted ? row : null;
-      const { end } = closedBillingPeriod();
-      const owed = !!current?.cancelledAt && current.cancelledAt >= end && current.createdAt < end;
-      const keepsTerms = current && (current.status === 'ACTIVE' || owed);
-      if (keepsTerms && couponCode && couponCode !== current.couponCode) {
-        throw new BadRequestException(t('billing.coupon_new_plan_only'));
+      const active = await db.subscription.findMany({
+        where: { organizationId: user.orgId, status: 'ACTIVE', isDeleted: false },
+        include,
+        orderBy: { createdAt: 'asc' },
+      });
+      const same = active.find((sub) => sub.productId === productId);
+      if (same) {
+        if (couponCode && couponCode !== same.couponCode) {
+          throw new BadRequestException(t('billing.coupon_new_plan_only'));
+        }
+        return { subscription: same, changed: false };
       }
-      if (current?.status === 'ACTIVE') return current;
 
-      const terms = keepsTerms
-        ? {}
-        : {
-            createdAt: new Date(),
-            ...(couponCode ? await this.redeemCoupon(db, couponCode) : NO_COUPON),
-          };
-      const subscription = await db.subscription.upsert({
-        where,
-        update: {
-          ...terms,
-          status: 'ACTIVE',
-          cancelledAt: null,
-          isDeleted: false,
-          updatedBy: user.email,
-        },
-        create: {
-          ...terms,
+      const now = new Date();
+      for (const old of active) await this.endPlan(db, user, old.id, old.product.code, now);
+      const created = await db.subscription.create({
+        data: {
           organizationId: user.orgId,
           userId: user.userId,
           productId,
+          basePrice: product.basePrice,
+          planType: product.planType,
+          rateLimitPerMinute: product.rateLimitPerMinute,
+          ...(couponCode ? await this.redeemCoupon(db, couponCode) : {}),
+          createdAt: now,
           createdBy: user.email,
         },
         include,
       });
-      await db.notification.create({
-        data: {
-          userId: user.userId,
-          ...notificationContent('subscribed', {
+      const content = active.length
+        ? notificationContent('plan_switched', {
             product: product.name,
-            planType: product.planType,
-          }),
-          type: 'SUCCESS',
-        },
-      });
+            previous: active.map((old) => old.product.name).join(', '),
+          })
+        : notificationContent('subscribed', { product: product.name });
+      await db.notification.create({ data: { userId: user.userId, ...content, type: 'SUCCESS' } });
       await this.webhooks.publish(
         user.orgId,
         'subscription.created',
         {
-          subscriptionId: subscription.id,
+          subscriptionId: created.id,
           productCode: product.code,
           planType: product.planType,
         },
@@ -206,16 +204,43 @@ export class CatalogService {
         {
           action: 'SUBSCRIPTION_CREATED',
           resourceType: 'SUBSCRIPTION',
-          resourceId: subscription.id,
-          description: [product.code, subscription.couponCode].filter(Boolean).join(', coupon '),
+          resourceId: created.id,
+          description: [product.code, created.couponCode].filter(Boolean).join(', coupon '),
         },
         db,
       );
-      return subscription;
+      return { subscription: created, changed: true };
     });
-    await this.redis.delByPrefix('gw:route:');
-    this.realtime.emitNotification(user.userId, { event: 'subscription:created' });
-    return saved;
+    if (changed) {
+      await this.redis.delByPrefix('gw:route:');
+      this.realtime.emitNotification(user.userId, { event: 'subscription:created' });
+    }
+    return subscription;
+  }
+
+  /** Ends a plan once: ending it again must not move the date the invoices rely on. */
+  private async endPlan(
+    db: Prisma.TransactionClient,
+    user: AuthUser,
+    id: string,
+    productCode: string,
+    now = new Date(),
+  ): Promise<void> {
+    const { count } = await db.subscription.updateMany({
+      where: { id, organizationId: user.orgId, status: 'ACTIVE' },
+      data: { status: 'CANCELLED', cancelledAt: now, updatedBy: user.email },
+    });
+    if (count === 0) return;
+    await this.audit.record(
+      user,
+      {
+        action: 'SUBSCRIPTION_CANCELLED',
+        resourceType: 'SUBSCRIPTION',
+        resourceId: id,
+        description: productCode,
+      },
+      db,
+    );
   }
 
   mySubscriptions(user: AuthUser) {
@@ -232,25 +257,7 @@ export class CatalogService {
       include: { product: { select: { code: true } } },
     });
     if (!sub) throw new NotFoundException(t('billing.subscription_not_found'));
-    // Only an active plan can be cancelled: cancelling again must not move the date
-    // the invoices rely on.
-    await this.prisma.$transaction(async (db) => {
-      const { count } = await db.subscription.updateMany({
-        where: { id, organizationId: user.orgId, status: 'ACTIVE' },
-        data: { status: 'CANCELLED', cancelledAt: new Date(), updatedBy: user.email },
-      });
-      if (count === 0) return;
-      await this.audit.record(
-        user,
-        {
-          action: 'SUBSCRIPTION_CANCELLED',
-          resourceType: 'SUBSCRIPTION',
-          resourceId: id,
-          description: sub.product.code,
-        },
-        db,
-      );
-    });
+    await this.prisma.$transaction((db) => this.endPlan(db, user, id, sub.product.code));
     await this.redis.delByPrefix('gw:route:');
   }
 
@@ -324,7 +331,15 @@ export class CatalogService {
       couponDiscountType: coupon.discountType as 'PERCENTAGE' | 'FIXED_AMOUNT',
       couponDiscountValue: Number(coupon.discountValue),
     });
-    return { ...coupon, discountedAmount: result.discountUsd, finalPrice: result.totalUsd };
+    // Only what the buyer needs: how often a coupon was used is the platform's business.
+    return {
+      code: coupon.code,
+      discountType: coupon.discountType,
+      discountValue: Number(coupon.discountValue),
+      expiresAt: coupon.expiresAt,
+      discountedAmount: result.discountUsd,
+      finalPrice: result.totalUsd,
+    };
   }
 
   async quote(dto: CalculateQuoteDto) {

@@ -19,7 +19,14 @@ import { PlanType } from '../../../domain/pricing.rules';
 
 export const PLAN_TYPES: PlanType[] = ['FIXED', 'METERED', 'TIERED'];
 export const SUBSCRIPTION_STATUSES = ['ACTIVE', 'CANCELLED'] as const;
-export const INVOICE_STATUSES = ['PENDING', 'PAID', 'FAILED'] as const;
+export const INVOICE_STATUSES = ['PENDING', 'PAID', 'CANCELLED', 'FAILED'] as const;
+export const PAYMENT_STATUSES = [
+  'SUCCESS',
+  'DUPLICATE_PAYMENT',
+  'REVIEW_REQUIRED',
+  'APPLIED',
+  'REFUNDED',
+] as const;
 /** Far above any real plan, and small enough for every money column. */
 const MAX_USD = 1_000_000;
 const upper = ({ value }: { value: unknown }) =>
@@ -37,6 +44,49 @@ export class ListInvoicesQuery extends PaginationQueryDto {
   @Optional()
   @IsIn(INVOICE_STATUSES)
   status?: (typeof INVOICE_STATUSES)[number];
+}
+
+export class CancelInvoiceDto {
+  @ApiProperty({ example: 'Wrong plan', description: 'Shown to the customer' })
+  @IsString()
+  @Length(3, 255)
+  reason!: string;
+}
+
+export class ListPaymentsQuery extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    enum: ['OPEN', 'ALL'],
+    default: 'OPEN',
+    description: 'OPEN lists only transfers that still need a decision',
+  })
+  @Optional()
+  @IsIn(['OPEN', 'ALL'])
+  view: 'OPEN' | 'ALL' = 'OPEN';
+}
+
+export class ResolvePaymentDto {
+  @ApiProperty({
+    enum: ['APPLY', 'REFUND'],
+    description: 'APPLY marks the invoice paid; REFUND records that the money went back',
+  })
+  @IsIn(['APPLY', 'REFUND'])
+  action!: 'APPLY' | 'REFUND';
+
+  @ApiPropertyOptional({
+    example: 'INV-2026-1234567890',
+    description: 'Needed when the transfer named no invoice',
+  })
+  @Optional()
+  @Transform(upper)
+  @IsString()
+  @MaxLength(64)
+  invoiceNumber?: string;
+
+  @ApiPropertyOptional()
+  @Optional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
 }
 
 export class CalculateQuoteDto {

@@ -113,13 +113,18 @@ export const en: Messages = {
   'billing.invoice_issued': 'Invoice issued',
   'billing.nothing_to_invoice': 'Last month has no charges to invoice',
   'billing.invoice_not_found': 'Invoice not found',
-  'billing.invoice_number_not_found': 'Invoice {invoiceNumber} not found',
   'billing.invoice_already_paid': 'This invoice is already paid',
+  'billing.invoice_cancelled': 'Invoice cancelled',
+  'billing.invoice_not_pending': 'Only an unpaid invoice can be cancelled',
+  'billing.invoice_not_payable': 'This invoice was cancelled and cannot be paid',
+  'billing.invoicing_off': 'Invoicing is switched off',
+  'billing.payment_not_found': 'Payment not found',
+  'billing.payment_resolved': 'This payment has already been handled',
+  'billing.payment_needs_invoice': 'Enter the number of the invoice this transfer pays',
+  'billing.payment_saved': 'Payment decision saved',
   'billing.pending_usage': 'Usage reconciliation pending',
-  'billing.sandbox_off': 'Sandbox mode is off',
+  'billing.sandbox_off': 'Payments are switched off',
   'billing.sandbox_paid': 'Payment recorded (sandbox)',
-  'billing.memo_missing': 'No invoice number found in the transfer memo',
-  'billing.underpaid': 'The amount {amount} VND is less than the {expected} VND due',
   'billing.signature_invalid': 'Invalid webhook signature',
 
   'ticket.created': 'Support ticket created',
@@ -145,15 +150,27 @@ export const en: Messages = {
   'webhook.events_format': 'events is * or a comma-separated list of: {events}',
 
   'notification.subscribed.title': 'Subscribed to a plan',
-  'notification.subscribed.content': 'You activated the {product} plan ({planType}).',
+  'notification.subscribed.content': 'Your organization is now on the {product} plan.',
+  'notification.plan_switched.title': 'Plan changed',
+  'notification.plan_switched.content':
+    'You changed from {previous} to {product}. This month’s invoice charges each plan for the time it was held.',
   'notification.invoice_issued.title': 'New invoice issued',
   'notification.invoice_issued.content':
     'Invoice {invoiceNumber} for ${amount} (VAT included) is ready to pay.',
+  'notification.invoice_cancelled.title': 'Invoice cancelled',
+  'notification.invoice_cancelled.content':
+    'Invoice {invoiceNumber} was cancelled and does not need to be paid. Reason: {reason}',
   'notification.payment_received.title': 'Payment received',
   'notification.payment_received.content': 'Invoice {invoiceNumber} was paid by VietQR.',
   'notification.duplicate_payment.title': 'Extra transfer received',
   'notification.duplicate_payment.content':
     'Invoice {invoiceNumber} was already paid. The {amount} VND transfer (reference {reference}) will be refunded.',
+  'notification.payment_mismatch.title': 'Your transfer is being checked',
+  'notification.payment_mismatch.content':
+    'We received {amount} VND for invoice {invoiceNumber}, but {expected} VND was due. We will check it and contact you.',
+  'notification.payment_review.title': 'A transfer needs a decision',
+  'notification.payment_review.content':
+    'The {amount} VND transfer (reference {reference}) does not match an unpaid invoice.',
   'notification.usage_alert.title': '{percent}% of the monthly quota used',
   'notification.usage_alert.content':
     'The organization has used {used}/{quota} free requests this month (alert at {threshold}%). Requests beyond the quota are billed.',

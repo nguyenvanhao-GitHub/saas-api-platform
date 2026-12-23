@@ -77,7 +77,7 @@ export class GatewayConfigRepository {
               slug: true,
               subscriptions: {
                 where: { status: 'ACTIVE', isDeleted: false },
-                select: { product: { select: { rateLimitPerMinute: true } } },
+                select: { rateLimitPerMinute: true },
               },
             },
           },
@@ -88,7 +88,7 @@ export class GatewayConfigRepository {
         organizationId: api.organization.id,
         organizationSlug: api.organization.slug,
         planRpm: api.organization.subscriptions.length
-          ? Math.max(...api.organization.subscriptions.map((s) => s.product.rateLimitPerMinute))
+          ? Math.max(...api.organization.subscriptions.map((s) => s.rateLimitPerMinute))
           : undefined,
         api: {
           id: api.id,

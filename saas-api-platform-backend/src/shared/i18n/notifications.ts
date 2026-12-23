@@ -4,9 +4,13 @@ import { MessageParams, t } from './translate';
 /** In-app notifications that can be shown in the reader's language. */
 export type NotificationKey =
   | 'subscribed'
+  | 'plan_switched'
   | 'invoice_issued'
+  | 'invoice_cancelled'
   | 'payment_received'
   | 'duplicate_payment'
+  | 'payment_mismatch'
+  | 'payment_review'
   | 'usage_alert'
   | 'alert_test'
   | 'ticket_reply';
@@ -14,8 +18,11 @@ export type NotificationKey =
 /** The notifications that are also emailed, with the console page the email opens. */
 export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
   invoice_issued: '/invoices',
+  invoice_cancelled: '/invoices',
   payment_received: '/invoices',
   duplicate_payment: '/invoices',
+  payment_mismatch: '/invoices',
+  payment_review: '/admin/billing',
   usage_alert: '/alerts',
   ticket_reply: '/support-tickets',
 };

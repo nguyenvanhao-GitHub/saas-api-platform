@@ -114,13 +114,18 @@ export const ja: Messages = {
   'billing.invoice_issued': '請求書を発行しました',
   'billing.nothing_to_invoice': '先月分の請求対象となる料金はありません',
   'billing.invoice_not_found': '請求書が見つかりません',
-  'billing.invoice_number_not_found': '請求書{invoiceNumber}が見つかりません',
   'billing.invoice_already_paid': 'この請求書は支払い済みです',
+  'billing.invoice_cancelled': '請求書を取り消しました',
+  'billing.invoice_not_pending': '取り消せるのは未払いの請求書だけです',
+  'billing.invoice_not_payable': 'この請求書は取り消されているため支払えません',
+  'billing.invoicing_off': '請求書の発行は無効になっています',
+  'billing.payment_not_found': '取引が見つかりません',
+  'billing.payment_resolved': 'この取引は処理済みです',
+  'billing.payment_needs_invoice': 'この振込で支払う請求書の番号を入力してください',
+  'billing.payment_saved': '取引の処理を保存しました',
   'billing.pending_usage': '利用状況の確認中です',
-  'billing.sandbox_off': 'サンドボックスモードはオフです',
+  'billing.sandbox_off': '支払い機能は無効になっています',
   'billing.sandbox_paid': '支払いを記録しました（サンドボックス）',
-  'billing.memo_missing': '振込メモに請求書番号が見つかりません',
-  'billing.underpaid': '金額{amount} VNDが請求額{expected} VNDに足りません',
   'billing.signature_invalid': 'Webhookの署名が無効です',
 
   'ticket.created': 'サポートチケットを作成しました',
@@ -146,15 +151,27 @@ export const ja: Messages = {
   'webhook.events_format': 'eventsは*、または次のカンマ区切りリストです: {events}',
 
   'notification.subscribed.title': 'プランに登録しました',
-  'notification.subscribed.content': '{product}プラン（{planType}）を有効にしました。',
+  'notification.subscribed.content': '組織は{product}プランをご利用中です。',
+  'notification.plan_switched.title': 'プランを変更しました',
+  'notification.plan_switched.content':
+    '{previous}から{product}に変更しました。今月の請求書では、各プランを利用期間に応じて計算します。',
   'notification.invoice_issued.title': '新しい請求書が発行されました',
   'notification.invoice_issued.content':
     '請求書{invoiceNumber}（${amount}、VAT込み）のお支払いが可能です。',
+  'notification.invoice_cancelled.title': '請求書が取り消されました',
+  'notification.invoice_cancelled.content':
+    '請求書{invoiceNumber}は取り消されたため、お支払いは不要です。理由：{reason}',
   'notification.payment_received.title': 'お支払いを確認しました',
   'notification.payment_received.content': '請求書{invoiceNumber}はVietQRで支払われました。',
   'notification.duplicate_payment.title': '追加の振込を受け付けました',
   'notification.duplicate_payment.content':
     '請求書{invoiceNumber}は支払い済みです。{amount} VNDの振込（参照番号{reference}）は返金されます。',
+  'notification.payment_mismatch.title': 'お振込を確認しています',
+  'notification.payment_mismatch.content':
+    '請求書{invoiceNumber}に対して{amount} VNDを受け取りましたが、請求額は{expected} VNDです。確認のうえご連絡します。',
+  'notification.payment_review.title': '対応が必要な振込があります',
+  'notification.payment_review.content':
+    '{amount} VNDの振込（参照番号{reference}）は、未払いの請求書と一致しません。',
   'notification.usage_alert.title': '月間クォータの{percent}%を使用しました',
   'notification.usage_alert.content':
     '組織は今月の無料リクエスト{used}/{quota}件を使用しました（アラートしきい値{threshold}%）。超過分は課金されます。',

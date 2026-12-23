@@ -7,6 +7,9 @@ describe('VietQrRules', () => {
     expect(VietQrRules.extractInvoiceNumber('ck thanh toan inv-2026-12345 cam on')).toBe(
       'INV-2026-12345',
     );
+    // Banks drop or replace the dashes; the bank's own numbers follow after a space or dot.
+    for (const memo of ['INV20261234567890', 'inv 2026 1234567890 CT', 'INV.2026.1234567890.123'])
+      expect(VietQrRules.extractInvoiceNumber(memo)).toBe('INV-2026-1234567890');
     expect(VietQrRules.extractInvoiceNumber('chuyen tien an trua')).toBeNull();
   });
 

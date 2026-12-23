@@ -1,16 +1,60 @@
 import Decimal from 'decimal.js';
 
 // Round each tier, discount and tax to cents, then convert the final amount to VND.
-const cents = (value: Decimal) => value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+export const cents = (value: Decimal) => value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
 
 export type PlanType = 'FIXED' | 'METERED' | 'TIERED';
 
 /** Requests included each month in metered and tiered plans before overage starts. */
 export const INCLUDED_MONTHLY_REQUESTS = 1000;
 
+export interface UsageTier {
+  /** Stable name for translations; `label` is the English text printed on invoices. */
+  code: string;
+  label: string;
+  /** Last call of the month in this tier; null for the open-ended one. */
+  upTo: number | null;
+  unitPriceUsd: number;
+}
+
+/** Price of each call by its position in the month. Fixed plans include every call. */
+export const USAGE_TIERS: Record<PlanType, readonly UsageTier[]> = {
+  FIXED: [{ code: 'FIXED', label: 'Fixed Subscription Allowance', upTo: null, unitPriceUsd: 0 }],
+  METERED: [
+    {
+      code: 'METERED_INCLUDED',
+      label: 'Included Free Quota (0 - 1,000)',
+      upTo: INCLUDED_MONTHLY_REQUESTS,
+      unitPriceUsd: 0,
+    },
+    {
+      code: 'METERED_OVERAGE',
+      label: 'Standard Metered (> 1,000)',
+      upTo: null,
+      unitPriceUsd: 0.005,
+    },
+  ],
+  TIERED: [
+    {
+      code: 'TIERED_1',
+      label: 'Tier 1 (0 - 1,000)',
+      upTo: INCLUDED_MONTHLY_REQUESTS,
+      unitPriceUsd: 0,
+    },
+    { code: 'TIERED_2', label: 'Tier 2 (1,001 - 10,000)', upTo: 10_000, unitPriceUsd: 0.005 },
+    { code: 'TIERED_3', label: 'Tier 3 (10,001+)', upTo: null, unitPriceUsd: 0.003 },
+  ],
+};
+
 /** First instant of the current calendar month, UTC: the billing period start. */
 export function billingPeriodStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/** The calendar month (UTC) that contains `now`: [start, end). */
+export function currentBillingPeriod(now = new Date()): { start: Date; end: Date } {
+  const start = billingPeriodStart(now);
+  return { start, end: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1)) };
 }
 
 /**
@@ -30,6 +74,8 @@ export interface BillingQuoteInput {
   planType: PlanType;
   basePriceUsd: number;
   requestsUsed: number;
+  /** Calls already counted this month, when an earlier plan used part of the tiers. */
+  requestsBefore?: number;
   couponDiscountType?: 'PERCENTAGE' | 'FIXED_AMOUNT';
   couponDiscountValue?: number;
   vatRate?: number;
@@ -48,6 +94,14 @@ export function savedCoupon(subscription: {
   };
 }
 
+export interface TierLine {
+  code: string;
+  tier: string;
+  calls: number;
+  unitPriceUsd: number;
+  amountUsd: number;
+}
+
 export interface BillingQuoteResult {
   planType: PlanType;
   baseAmountUsd: number;
@@ -57,7 +111,24 @@ export interface BillingQuoteResult {
   vatUsd: number;
   totalUsd: number;
   totalVnd: number;
-  tierBreakdown: Array<{ tier: string; calls: number; unitPriceUsd: number; amountUsd: number }>;
+  tierBreakdown: TierLine[];
+}
+
+/** Splits calls number `before + 1` to `before + calls` of the month over the plan's tiers. */
+function tierLines(planType: PlanType, calls: number, before: number): TierLine[] {
+  let from = 0;
+  return USAGE_TIERS[planType].map(({ code, label, upTo, unitPriceUsd }) => {
+    const to = upTo ?? Infinity;
+    const inTier = Math.max(0, Math.min(before + calls, to) - Math.max(before, from));
+    from = to;
+    return {
+      code,
+      tier: label,
+      calls: inTier,
+      unitPriceUsd,
+      amountUsd: cents(new Decimal(inTier).times(unitPriceUsd)),
+    };
+  });
 }
 
 export class PricingRules {
@@ -67,46 +138,10 @@ export class PricingRules {
     const vatRate = input.vatRate ?? 0.1;
     const fx = input.vndExchangeRate ?? 25450;
 
-    let overage = 0;
-    const tierBreakdown: BillingQuoteResult['tierBreakdown'] = [];
-
-    if (input.planType === 'METERED') {
-      const billable = Math.max(0, calls - INCLUDED_MONTHLY_REQUESTS);
-      overage = cents(new Decimal(billable).times('0.005'));
-      tierBreakdown.push(
-        {
-          tier: 'Included Free Quota (0 - 1,000)',
-          calls: Math.min(calls, INCLUDED_MONTHLY_REQUESTS),
-          unitPriceUsd: 0,
-          amountUsd: 0,
-        },
-        {
-          tier: 'Standard Metered (> 1,000)',
-          calls: billable,
-          unitPriceUsd: 0.005,
-          amountUsd: overage,
-        },
-      );
-    } else if (input.planType === 'TIERED') {
-      const t1 = Math.min(calls, INCLUDED_MONTHLY_REQUESTS);
-      const t2 = Math.min(Math.max(0, calls - INCLUDED_MONTHLY_REQUESTS), 9000);
-      const t3 = Math.max(0, calls - 10000);
-      const amt2 = cents(new Decimal(t2).times('0.005'));
-      const amt3 = cents(new Decimal(t3).times('0.003'));
-      overage = cents(new Decimal(amt2).plus(amt3));
-      tierBreakdown.push(
-        { tier: 'Tier 1 (0 - 1,000)', calls: t1, unitPriceUsd: 0, amountUsd: 0 },
-        { tier: 'Tier 2 (1,001 - 10,000)', calls: t2, unitPriceUsd: 0.005, amountUsd: amt2 },
-        { tier: 'Tier 3 (10,001+)', calls: t3, unitPriceUsd: 0.003, amountUsd: amt3 },
-      );
-    } else {
-      tierBreakdown.push({
-        tier: 'Fixed Subscription Allowance',
-        calls,
-        unitPriceUsd: 0,
-        amountUsd: 0,
-      });
-    }
+    const tierBreakdown = tierLines(input.planType, calls, input.requestsBefore ?? 0);
+    const overage = tierBreakdown
+      .reduce((sum, line) => sum.plus(line.amountUsd), new Decimal(0))
+      .toNumber();
 
     const subtotalUsd = cents(new Decimal(base).plus(overage));
     const coupon = Math.max(0, input.couponDiscountValue ?? 0);

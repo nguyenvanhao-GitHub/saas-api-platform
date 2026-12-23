@@ -1,47 +1,49 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, UserRole } from '@prisma/client';
 import { randomInt } from 'crypto';
-import * as PDFDocument from 'pdfkit';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
+import { notificationContent } from '../../../shared/i18n/notifications';
+import { t } from '../../../shared/i18n/translate';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
-import { ListInvoicesQuery } from '../presentation/http/dto/billing.dto';
+import { Period, VAT_RATE } from '../domain/period-billing';
 import {
   billingPeriodStart,
   closedBillingPeriod,
-  PricingRules,
-  savedCoupon,
+  currentBillingPeriod,
 } from '../domain/pricing.rules';
-import { t } from '../../../shared/i18n/translate';
-import { notificationContent } from '../../../shared/i18n/notifications';
+import { ListInvoicesQuery } from '../presentation/http/dto/billing.dto';
+import { renderInvoicePdf } from './invoice-pdf';
+import { organizationBill } from './period-bill';
 
 const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
 const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
-/** PDF readers' built-in fonts have no Vietnamese letters, so invoices embed their own. */
-const PDF_FONT = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
-/** Prices on the public pricing page exclude VAT; invoices include it. */
-export const VAT_RATE = 0.1;
 
-export { billingPeriodStart };
-
-export function newInvoiceNumber(now = new Date()): string {
-  return `INV-${now.getFullYear()}-${Date.now().toString().slice(-7)}${randomInt(100, 999)}`;
+/** Who an invoice is issued for, and the name the audit log shows. */
+export interface InvoiceIssuer {
+  orgId: string;
+  userId: string;
+  email: string;
 }
 
-const utcDay = (date: Date) => date.toISOString().slice(0, 10);
+/** The month has no charges. The monthly job skips such an organization. */
+export class NothingToInvoice extends BadRequestException {
+  constructor() {
+    super(t('billing.nothing_to_invoice'));
+  }
+}
 
-/** Lines of an invoice that a coupon made cheaper. Older invoices have no discount. */
-function discountedItems(breakdown: Prisma.JsonValue) {
-  const { items = [] } = (breakdown ?? {}) as {
-    items?: { couponCode?: string | null; discount?: number }[];
-  };
-  return items.flatMap(({ couponCode, discount }) =>
-    couponCode && discount ? [{ couponCode, discount }] : [],
-  );
+export function newInvoiceNumber(now = new Date()): string {
+  return `INV-${now.getUTCFullYear()}-${now.getTime().toString().slice(-7)}${randomInt(100, 999)}`;
 }
 
 /** Escape a value for CSV and neutralise spreadsheet formula injection. */
@@ -72,87 +74,97 @@ export class InvoicesService {
       GROUP BY 1 ORDER BY 1`);
   }
 
-  // Bills the last month that has ended, never the running one: an invoice is
-  // unique per month, so calls made after an early invoice would never be billed.
-  // Sandbox only. A commercial invoice still needs price and plan history.
+  private get rate(): number {
+    return Number(this.config?.get('USD_VND_RATE', 25450) ?? 25450);
+  }
+
+  /** The invoice of the running month so far, if the plans stay as they are. */
+  async estimate(user: AuthUser, now = new Date()) {
+    const period = currentBillingPeriod(now);
+    const bill = await organizationBill(this.prisma, user.orgId, period, this.rate);
+    return {
+      periodStart: period.start,
+      periodEnd: period.end,
+      requests: bill.requests,
+      billableRequests: bill.billableRequests,
+      items: bill.items,
+      vat: VAT_RATE,
+      amountUsd: bill.amount.toNumber(),
+      amountVnd: bill.amountVnd.toNumber(),
+    };
+  }
+
+  /** Invoices for real customers start only once INVOICING_ENABLED says so. */
+  get canIssue(): boolean {
+    return this.config?.get('NODE_ENV') !== 'production' || this.issuesMonthly;
+  }
+
+  get issuesMonthly(): boolean {
+    return this.config?.get('INVOICING_ENABLED') === 'true';
+  }
+
+  /** Issued by hand, for the last month that has ended. */
   async generateFromUsage(user: AuthUser) {
-    if (this.config?.get('NODE_ENV') === 'production')
-      throw new BadRequestException(t('billing.sandbox_off'));
-    const { start: periodStart, end: periodEnd } = closedBillingPeriod();
-    const organizationId = user.orgId;
-    const where = { organizationId_periodStart: { organizationId, periodStart } };
-    const existing = await this.prisma.invoice.findUnique({
-      where,
-      include: { user: PUBLIC_USER },
-    });
+    if (!this.canIssue) throw new BadRequestException(t('billing.invoicing_off'));
+    return this.issue(user);
+  }
+
+  // Bills a month that has ended, never the running one: an organization gets one
+  // invoice per month, so calls made after an early invoice would never be billed.
+  async issue(issuer: InvoiceIssuer, period: Period = closedBillingPeriod()) {
+    const { start: periodStart, end: periodEnd } = period;
+    const organizationId = issuer.orgId;
+    const find = () =>
+      this.prisma.invoice.findFirst({
+        where: { organizationId, periodStart, status: { not: 'CANCELLED' } },
+        include: { user: PUBLIC_USER },
+      });
+    const existing = await find();
     if (existing) return existing;
     try {
       const issued = await this.prisma.$transaction(
         async (db) => {
-          const subscriptions = await db.subscription.findMany({
-            // Plans held when the month closed. Cancelling afterwards does not
-            // waive that month, and a plan bought afterwards is not charged for it.
+          const pending = await db.usageEvent.count({
             where: {
               organizationId,
-              isDeleted: false,
-              createdAt: { lt: periodEnd },
-              OR: [{ status: 'ACTIVE' }, { status: 'CANCELLED', cancelledAt: { gte: periodEnd } }],
+              occurredAt: { gte: periodStart, lt: periodEnd },
+              state: 'PENDING',
             },
-            include: { product: true },
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           });
-          const usage = { organizationId, occurredAt: { gte: periodStart, lt: periodEnd } };
-          if (await db.usageEvent.count({ where: { ...usage, state: 'PENDING' } }))
-            throw new BadRequestException(t('billing.pending_usage'));
-          const requests = await db.usageEvent.count({ where: { ...usage, state: 'DELIVERED' } });
-          const usagePlan = subscriptions.find((sub) => sub.product.planType !== 'FIXED');
-          const items = subscriptions.map((sub) => {
-            const { planType, basePrice } = sub.product;
-            const units = sub === usagePlan ? requests : 0;
-            const cost = PricingRules.calculate({
-              planType: planType as 'FIXED' | 'METERED' | 'TIERED',
-              basePriceUsd: Number(basePrice),
-              requestsUsed: units,
-              vatRate: 0,
-              ...savedCoupon(sub),
-            });
-            return {
-              subscriptionId: sub.id,
-              planType,
-              units,
-              basePrice: basePrice.toString(),
-              subtotal: cost.subtotalUsd,
-              couponCode: sub.couponCode,
-              discount: cost.discountUsd,
-              tiers: cost.tierBreakdown,
-            };
-          });
-          const amount = items
-            .reduce(
-              (sum, item) => sum.plus(item.subtotal).minus(item.discount),
-              new Prisma.Decimal(0),
-            )
-            .times(new Prisma.Decimal(1).plus(VAT_RATE))
-            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-          if (amount.lte(0)) throw new BadRequestException(t('billing.nothing_to_invoice'));
-          const rate = Number(this.config?.get('USD_VND_RATE', 25450) ?? 25450);
+          if (pending) throw new BadRequestException(t('billing.pending_usage'));
+          const rate = this.rate;
+          const { items, requests, billableRequests, amount, amountVnd } = await organizationBill(
+            db,
+            organizationId,
+            period,
+            rate,
+          );
+          if (amount.lte(0)) throw new NothingToInvoice();
           const invoiceNumber = newInvoiceNumber();
+          const breakdown = {
+            items,
+            requests,
+            billableRequests,
+            rate,
+            vat: VAT_RATE,
+            policy: 'delivered-2xx-prorated-v2',
+          };
           const invoice = await db.invoice.create({
             data: {
               invoiceNumber,
               organizationId,
-              userId: user.userId,
+              userId: issuer.userId,
               periodStart,
               periodEnd,
               amount,
-              amountVnd: amount.times(rate).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP),
-              breakdown: { items, requests, rate, vat: VAT_RATE, policy: 'delivered-2xx-v1' },
-              createdBy: user.email,
+              amountVnd,
+              breakdown: breakdown as unknown as Prisma.InputJsonObject,
+              createdBy: issuer.email,
             },
           });
           await db.notification.create({
             data: {
-              userId: user.userId,
+              userId: issuer.userId,
               ...notificationContent('invoice_issued', {
                 invoiceNumber,
                 amount: amount.toFixed(2),
@@ -161,7 +173,7 @@ export class InvoicesService {
             },
           });
           await this.audit.record(
-            user,
+            issuer,
             {
               action: 'INVOICE_ISSUED',
               resourceType: 'INVOICE',
@@ -178,18 +190,56 @@ export class InvoicesService {
         },
         { isolationLevel: 'RepeatableRead' },
       );
-      this.realtime.emitNotification(user.userId, { event: 'invoice:issued' });
+      this.realtime.emitNotification(issuer.userId, { event: 'invoice:issued' });
       return issued;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const winner = await this.prisma.invoice.findUnique({
-          where,
-          include: { user: PUBLIC_USER },
-        });
+        const winner = await find();
         if (winner) return winner;
       }
       throw error;
     }
+  }
+
+  /**
+   * Withdraws an unpaid invoice. It stays on record with the reason, and a corrected
+   * one can be issued for the same month.
+   */
+  async cancel(admin: AuthUser, id: string, reason: string) {
+    const invoice = await this.prisma.invoice.findFirst({ where: { id, isDeleted: false } });
+    if (!invoice) throw new NotFoundException(t('billing.invoice_not_found'));
+    const { invoiceNumber, organizationId } = invoice;
+    const cancelled = await this.prisma.$transaction(async (db) => {
+      // Conditional, so a transfer that arrives at the same moment wins or loses as a whole.
+      const { count } = await db.invoice.updateMany({
+        where: { id, status: 'PENDING' },
+        data: { status: 'CANCELLED', cancelReason: reason, updatedBy: admin.email },
+      });
+      if (count === 0) throw new ConflictException(t('billing.invoice_not_pending'));
+      await db.notification.create({
+        data: {
+          userId: invoice.userId,
+          ...notificationContent('invoice_cancelled', { invoiceNumber, reason }),
+          type: 'BILLING',
+        },
+      });
+      await this.audit.record(
+        { ...admin, orgId: organizationId },
+        {
+          action: 'INVOICE_CANCELLED',
+          resourceType: 'INVOICE',
+          resourceId: id,
+          description: `${invoiceNumber}: ${reason}`,
+        },
+        db,
+      );
+      return db.invoice.findUniqueOrThrow({
+        where: { id },
+        include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
+      });
+    });
+    this.realtime.emitNotification(invoice.userId, { event: 'invoice:cancelled', invoiceId: id });
+    return cancelled;
   }
 
   async mine(user: AuthUser, query: PaginationQueryDto) {
@@ -230,29 +280,7 @@ export class InvoicesService {
     if (!invoice || (invoice.organizationId !== user.orgId && user.role !== UserRole.ADMIN)) {
       throw new NotFoundException(t('billing.invoice_not_found'));
     }
-
-    const buffer = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 50, font: PDF_FONT });
-      const chunks: Buffer[] = [];
-      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      doc.fontSize(20).text('SAAS API PLATFORM — INVOICE', { align: 'center' }).moveDown();
-      doc.fontSize(12).text(`Invoice number: ${invoice.invoiceNumber}`);
-      doc.text(`Customer: ${invoice.organization.name} (${invoice.organization.slug})`);
-      doc.text(`Issued by: ${invoice.user.fullName} (${invoice.user.email})`);
-      doc.text(`Issued at: ${invoice.createdAt.toISOString()}`);
-      if (invoice.periodStart && invoice.periodEnd) {
-        const lastDay = new Date(invoice.periodEnd.getTime() - 1);
-        doc.text(`Billing period: ${utcDay(invoice.periodStart)} to ${utcDay(lastDay)} (UTC)`);
-      }
-      doc.text(`Status: ${invoice.status}`).moveDown();
-      for (const { couponCode, discount } of discountedItems(invoice.breakdown)) {
-        doc.text(`Coupon ${couponCode}: -$${discount.toFixed(2)} USD`);
-      }
-      doc.fontSize(16).text(`Total: $${Number(invoice.amount).toFixed(2)} USD (VAT included)`);
-      doc.end();
-    });
+    const buffer = await renderInvoicePdf(invoice);
     return { fileName: `invoice-${invoice.invoiceNumber}.pdf`, buffer };
   }
 
@@ -261,13 +289,15 @@ export class InvoicesService {
       where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
-    const lines = ['Invoice Number,Issue Date,Amount (USD),Status'];
+    const lines = ['Invoice Number,Month,Issue Date,Amount (USD),Amount (VND),Status'];
     for (const inv of invoices) {
       lines.push(
         [
           csvCell(inv.invoiceNumber),
+          csvCell(inv.periodStart?.toISOString().slice(0, 7) ?? ''),
           csvCell(inv.createdAt.toISOString()),
           Number(inv.amount).toFixed(2),
+          inv.amountVnd?.toFixed(0) ?? '',
           csvCell(inv.status),
         ].join(','),
       );

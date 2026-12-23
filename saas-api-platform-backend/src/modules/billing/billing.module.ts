@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 import { CatalogService } from './application/catalog.service';
 import { InvoicesService } from './application/invoices.service';
+import { MonthlyInvoicer } from './application/monthly-invoicer';
 import { PaymentsService } from './application/payments.service';
 import {
   BillingEngineController,
@@ -22,6 +23,6 @@ import {
     InvoicesController,
     PaymentsController,
   ],
-  providers: [CatalogService, InvoicesService, PaymentsService],
+  providers: [CatalogService, InvoicesService, MonthlyInvoicer, PaymentsService],
 })
 export class BillingModule {}

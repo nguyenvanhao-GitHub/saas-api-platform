@@ -112,13 +112,18 @@ export const ko: Messages = {
   'billing.invoice_issued': '청구서를 발행했습니다',
   'billing.nothing_to_invoice': '지난달에 청구할 요금이 없습니다',
   'billing.invoice_not_found': '청구서를 찾을 수 없습니다',
-  'billing.invoice_number_not_found': '청구서 {invoiceNumber}을(를) 찾을 수 없습니다',
   'billing.invoice_already_paid': '이미 결제된 청구서입니다',
+  'billing.invoice_cancelled': '청구서를 취소했습니다',
+  'billing.invoice_not_pending': '미결제 청구서만 취소할 수 있습니다',
+  'billing.invoice_not_payable': '취소된 청구서라 결제할 수 없습니다',
+  'billing.invoicing_off': '청구서 발행이 꺼져 있습니다',
+  'billing.payment_not_found': '거래를 찾을 수 없습니다',
+  'billing.payment_resolved': '이미 처리된 거래입니다',
+  'billing.payment_needs_invoice': '이 이체로 결제할 청구서 번호를 입력하세요',
+  'billing.payment_saved': '거래 처리 내용을 저장했습니다',
   'billing.pending_usage': '사용량 확인 중입니다',
-  'billing.sandbox_off': '샌드박스 모드가 꺼져 있습니다',
+  'billing.sandbox_off': '결제 기능이 꺼져 있습니다',
   'billing.sandbox_paid': '결제를 기록했습니다(샌드박스)',
-  'billing.memo_missing': '송금 메모에서 청구서 번호를 찾을 수 없습니다',
-  'billing.underpaid': '금액 {amount} VND가 청구 금액 {expected} VND보다 적습니다',
   'billing.signature_invalid': '웹훅 서명이 유효하지 않습니다',
 
   'ticket.created': '지원 티켓을 생성했습니다',
@@ -144,15 +149,27 @@ export const ko: Messages = {
   'webhook.events_format': 'events는 * 또는 다음 항목의 쉼표 구분 목록입니다: {events}',
 
   'notification.subscribed.title': '요금제 구독 완료',
-  'notification.subscribed.content': '{product} 요금제({planType})를 활성화했습니다.',
+  'notification.subscribed.content': '조직이 {product} 요금제를 사용합니다.',
+  'notification.plan_switched.title': '요금제를 변경했습니다',
+  'notification.plan_switched.content':
+    '{previous}에서 {product}(으)로 변경했습니다. 이번 달 청구서는 각 요금제를 사용한 기간만큼 계산합니다.',
   'notification.invoice_issued.title': '새 청구서가 발행되었습니다',
   'notification.invoice_issued.content':
     '청구서 {invoiceNumber}(${amount}, VAT 포함)를 결제할 수 있습니다.',
+  'notification.invoice_cancelled.title': '청구서가 취소되었습니다',
+  'notification.invoice_cancelled.content':
+    '청구서 {invoiceNumber}이(가) 취소되어 결제하지 않아도 됩니다. 사유: {reason}',
   'notification.payment_received.title': '결제가 완료되었습니다',
   'notification.payment_received.content': '청구서 {invoiceNumber}이(가) VietQR로 결제되었습니다.',
   'notification.duplicate_payment.title': '추가 송금이 접수되었습니다',
   'notification.duplicate_payment.content':
     '청구서 {invoiceNumber}은(는) 이미 결제되었습니다. {amount} VND 송금(참조 {reference})은 환불됩니다.',
+  'notification.payment_mismatch.title': '이체 내역을 확인하고 있습니다',
+  'notification.payment_mismatch.content':
+    '청구서 {invoiceNumber}에 대해 {amount} VND를 받았지만 청구 금액은 {expected} VND입니다. 확인 후 연락드리겠습니다.',
+  'notification.payment_review.title': '처리가 필요한 이체가 있습니다',
+  'notification.payment_review.content':
+    '{amount} VND 이체(참조 번호 {reference})와 일치하는 미결제 청구서가 없습니다.',
   'notification.usage_alert.title': '월간 할당량의 {percent}%를 사용했습니다',
   'notification.usage_alert.content':
     '조직이 이번 달 무료 요청 {used}/{quota}건을 사용했습니다(알림 기준 {threshold}%). 초과분은 과금됩니다.',

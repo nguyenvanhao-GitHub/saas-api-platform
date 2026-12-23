@@ -13,6 +13,7 @@ import { JwtStrategy } from './auth/jwt.strategy';
 import { BackgroundTasks } from './background/background-tasks.service';
 import { I18nService } from './i18n/i18n.service';
 import { PrismaService } from './prisma/prisma.service';
+import { NotifierService } from './realtime/notifier.service';
 import { RealtimeGateway } from './realtime/realtime.gateway';
 import { CacheRedisService, RedisService } from './redis/redis.service';
 
@@ -51,6 +52,7 @@ async function within(ms: number, name: string, work: Promise<unknown>): Promise
         config.get('REDIS_CACHE_HOST') ? new CacheRedisService(config) : main,
     },
     RealtimeGateway,
+    NotifierService,
     I18nService,
     AuditService,
     JwtStrategy,
@@ -61,6 +63,7 @@ async function within(ms: number, name: string, work: Promise<unknown>): Promise
     RedisService,
     CacheRedisService,
     RealtimeGateway,
+    NotifierService,
     I18nService,
     AuditService,
     BackgroundTasks,

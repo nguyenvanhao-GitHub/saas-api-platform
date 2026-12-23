@@ -87,7 +87,7 @@ describe('OpenAPI contract (e2e)', () => {
 
     for (const path of [
       '/api/v1/organizations',
-      '/api/v1/payments/sandbox',
+      '/api/v1/payments/options',
       '/api/v1/invoices/usage/daily',
     ])
       await call('get', path, path, token);
@@ -107,6 +107,17 @@ describe('OpenAPI contract (e2e)', () => {
       token,
     );
     await call('get', '/api/v1/invoices/me', '/api/v1/invoices/me', token);
+    await call('get', '/api/v1/invoices/estimate', '/api/v1/invoices/estimate', token);
+    await call('post', '/api/v1/coupons', '/api/v1/coupons', admin, {
+      code: 'CONTRACT',
+      discountType: 'PERCENTAGE',
+      discountValue: 10,
+    });
+    await call('get', '/api/v1/coupons', '/api/v1/coupons', admin);
+    await call('post', '/api/v1/coupons/validate', '/api/v1/coupons/validate', token, {
+      code: 'CONTRACT',
+      originalPrice: 10,
+    });
     const preview = await call(
       'get',
       '/api/v1/payments/vietqr/{invoiceId}',
@@ -123,6 +134,10 @@ describe('OpenAPI contract (e2e)', () => {
       '/api/v1/payments/sandbox/vietqr/' + invoice.body.data.id + '/simulate',
       token,
     );
+    await prisma.paymentTransaction.create({
+      data: { transactionReference: 'FT-UNKNOWN', amount: 1, status: 'REVIEW_REQUIRED' },
+    });
+    await call('get', '/api/v1/payments/admin', '/api/v1/payments/admin?view=ALL', admin);
     const key = await call('post', '/api/v1/api-keys', '/api/v1/api-keys', token, {
       keyName: 'contract',
     });
@@ -149,9 +164,17 @@ describe('OpenAPI contract (e2e)', () => {
   });
 });
 
-/** Points `#/components/...` references at the schema registered as "openapi". */
+/**
+ * Points `#/components/...` references at the schema registered as "openapi", and writes
+ * OpenAPI's `nullable` reference in a way a JSON Schema validator understands.
+ */
 function rewriteRefs<T>(schema: T): T {
   return JSON.parse(
     JSON.stringify(schema).replace(/"#\/components\//g, '"openapi#/components/'),
+    (_key, value) => {
+      if (!value?.nullable || !value.allOf) return value;
+      const { nullable: _nullable, allOf, ...rest } = value;
+      return { ...rest, anyOf: [{ allOf }, { type: 'null' }] };
+    },
   ) as T;
 }

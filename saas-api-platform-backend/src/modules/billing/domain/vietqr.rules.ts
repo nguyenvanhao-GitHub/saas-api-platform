@@ -1,13 +1,14 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 
-const INVOICE_CODE_PATTERN = /INV-\d{4}-\d+/;
+/** Many banks drop the dashes of a memo or replace them with spaces. */
+const INVOICE_CODE_PATTERN = /INV[\s.-]*(\d{4})[\s.-]*(\d{1,10})/;
 
 /** Pure rules for the VietQR bank-transfer flow. No I/O, fully unit-testable. */
 export const VietQrRules = {
   /** Bank apps often uppercase or append text to the memo; find the invoice code inside it. */
   extractInvoiceNumber(transferContent: string): string | null {
     const match = transferContent.toUpperCase().match(INVOICE_CODE_PATTERN);
-    return match ? match[0] : null;
+    return match ? `INV-${match[1]}-${match[2]}` : null;
   },
 
   /**

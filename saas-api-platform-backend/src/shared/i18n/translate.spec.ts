@@ -29,12 +29,11 @@ describe('API messages', () => {
   );
 
   it('answers in the language of the current request and fills parameters', () => {
-    expect(t('billing.invoice_number_not_found', { invoiceNumber: 'INV-1' })).toBe(
-      'Không tìm thấy hóa đơn INV-1',
+    const params = { title: 'x', invoiceNumber: 'INV-1', reason: 'y' };
+    expect(t('notification.invoice_cancelled.content', params)).toContain('Hóa đơn INV-1');
+    expect(inRequest('en', () => t('notification.invoice_cancelled.content', params))).toContain(
+      'Invoice INV-1 was cancelled',
     );
-    expect(
-      inRequest('en', () => t('billing.invoice_number_not_found', { invoiceNumber: 'INV-1' })),
-    ).toBe('Invoice INV-1 not found');
     expect(inRequest('ja', () => t('proxy.rate_limited'))).toBe('レート制限を超えました');
     expect(t('proxy.rate_limited', undefined, 'zh')).toBe('超出调用频率限制');
   });

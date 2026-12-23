@@ -24,7 +24,7 @@ export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(
-    actor: (Pick<AuthUser, 'userId' | 'email'> & { orgId?: string }) | null,
+    actor: Partial<Pick<AuthUser, 'userId' | 'email' | 'orgId'>> | null,
     entry: AuditEntry,
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {

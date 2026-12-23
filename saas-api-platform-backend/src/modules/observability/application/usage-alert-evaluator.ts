@@ -3,7 +3,12 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
-import { billingPeriodStart, INCLUDED_MONTHLY_REQUESTS } from '../../billing/domain/pricing.rules';
+import { organizationBill } from '../../billing/application/period-bill';
+import {
+  currentBillingPeriod,
+  INCLUDED_MONTHLY_REQUESTS,
+} from '../../billing/domain/pricing.rules';
+import { Period } from '../../billing/domain/period-billing';
 import { shouldNotify, usagePercent } from '../domain/usage-alert.rules';
 import { notificationContent } from '../../../shared/i18n/notifications';
 
@@ -41,7 +46,8 @@ export class UsageAlertEvaluator {
     // With several API instances, only one evaluates per tick.
     if (!(await this.redis.setIfAbsent(LOCK_KEY, String(now.getTime()), LOCK_SECONDS))) return 0;
 
-    const periodStart = billingPeriodStart(now);
+    const period = currentBillingPeriod(now);
+    const periodStart = period.start;
     // A new period re-arms rules that fired last month.
     await this.prisma.usageAlert.updateMany({
       where: { isTriggered: true, lastTriggeredAt: { lt: periodStart } },
@@ -60,7 +66,7 @@ export class UsageAlertEvaluator {
     for (const rule of rules) {
       let org = usage.get(rule.organizationId);
       if (!org) {
-        org = await this.organizationUsage(rule.organizationId, periodStart);
+        org = await this.organizationUsage(rule.organizationId, period);
         usage.set(rule.organizationId, org);
       }
       const check = {
@@ -101,20 +107,22 @@ export class UsageAlertEvaluator {
     return fired;
   }
 
-  private async organizationUsage(organizationId: string, periodStart: Date) {
-    const [meteredPlans, requests] = await Promise.all([
+  /** Counts the calls exactly as the invoice of this month will. */
+  private async organizationUsage(organizationId: string, period: Period) {
+    const [meteredPlans, bill] = await Promise.all([
       this.prisma.subscription.count({
         where: {
           organizationId,
           status: 'ACTIVE',
           isDeleted: false,
-          product: { planType: { in: ['METERED', 'TIERED'] } },
+          planType: { in: ['METERED', 'TIERED'] },
         },
       }),
-      this.prisma.usageEvent.count({
-        where: { organizationId, state: 'DELIVERED', occurredAt: { gte: periodStart } },
-      }),
+      organizationBill(this.prisma, organizationId, period, 1),
     ]);
-    return { requests, quota: meteredPlans > 0 ? INCLUDED_MONTHLY_REQUESTS : 0 };
+    return {
+      requests: bill.billableRequests,
+      quota: meteredPlans > 0 ? INCLUDED_MONTHLY_REQUESTS : 0,
+    };
   }
 }
