@@ -4,6 +4,7 @@ import {
   AuditLogService,
   NotificationsService,
 } from './application/alerts-notifications.service';
+import { WebhooksModule } from '../webhooks/webhooks.module';
 import { AnalyticsService } from './application/analytics.service';
 import { DashboardService } from './application/dashboard.service';
 import { LogRetention } from './application/log-retention.service';
@@ -19,6 +20,7 @@ import {
 import { TelemetryMongoService } from './telemetry/telemetry-mongo.service';
 
 @Module({
+  imports: [WebhooksModule],
   controllers: [
     AnalyticsController,
     TracesController,

@@ -24,7 +24,7 @@ https://example.com ─────► caddy ──► portal (Next.js) ──�
 
 ## Service credentials
 
-Generate independent random hexadecimal values for POSTGRES_PASSWORD, RUNTIME_DB_PASSWORD, REDIS_PASSWORD, MONGO_ROOT_PASSWORD, MONGO_APP_PASSWORD, JWT_SECRET and PAYMENT_WEBHOOK_SECRET. Use at least 32 random bytes for each. Avoid printing the rendered environment. Keep a restricted copy in the deployment secret store.
+Generate independent random hexadecimal values for POSTGRES_PASSWORD, RUNTIME_DB_PASSWORD, REDIS_PASSWORD, MONGO_ROOT_PASSWORD, MONGO_APP_PASSWORD, JWT_SECRET, PAYMENT_WEBHOOK_SECRET and DATA_ENCRYPTION_KEY (exactly 64 hexadecimal characters). Use at least 32 random bytes for each. Avoid printing the rendered environment. Keep a restricted copy in the deployment secret store.
 
 [Mongo initialization](../deploy/mongo-init.js) creates the telemetry account on an empty volume. For existing volumes, first back up and verify current users. Provision or rotate the telemetry account on the existing database using authenticated administrator access before switching the application URI. Merely changing the initialization variables does not rotate existing passwords. Schedule a maintenance window to rotate Redis credentials and reconnect the API. Confirm readiness, telemetry writes, webhook delivery and revocation before reopening traffic.
 

@@ -79,6 +79,7 @@ async function run() {
     REDIS_PORT: String(redis.port),
     JWT_SECRET: randomBytes(36).toString("hex"),
     PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString("hex"),
+    DATA_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     THROTTLE_ENABLED: "true",
     MAIL_PROVIDER: "disabled",
     LOCAL_MAILBOX: "false",

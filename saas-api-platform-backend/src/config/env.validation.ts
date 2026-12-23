@@ -60,6 +60,12 @@ export const envSchema = z
     /** A refresh token replayed within this window is a second tab, not theft. */
     JWT_REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(120).default(20),
 
+    /** Encrypts stored secrets (webhook signing). 32 random bytes in hex; `openssl rand -hex 32`. */
+    DATA_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^([a-f0-9]{64})?$/i, 'Expected 64 hex characters')
+      .optional(),
+
     PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-payment-webhook-secret'),
     PAYMENTS_SANDBOX: z.enum(['true', 'false']).default('false'),
     PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
@@ -125,6 +131,13 @@ export const envSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Production requires real secrets and disabled payments until provider approval',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.DATA_ENCRYPTION_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DATA_ENCRYPTION_KEY'],
+        message: 'DATA_ENCRYPTION_KEY must be set in production',
       });
     }
     if (env.NODE_ENV === 'production' && env.JWT_SECRET === DEV_JWT_SECRET) {

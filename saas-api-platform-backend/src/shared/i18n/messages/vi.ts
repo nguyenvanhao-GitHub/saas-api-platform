@@ -157,6 +157,11 @@ export const vi = {
   'webhook.created': 'Đăng ký webhook thành công',
   'webhook.secret_rotated': 'Đã đổi secret ký webhook',
   'webhook.test_sent': 'Đã gửi sự kiện kiểm thử',
+  'webhook.test_failed': 'Địa chỉ nhận không trả lời thành công',
+  'webhook.updated': 'Đã cập nhật webhook',
+  'webhook.paused': 'Hãy bật lại webhook trước khi gửi lại',
+  'webhook.replayed': 'Đang gửi lại các sự kiện',
+  'webhook.nothing_to_replay': 'Không có sự kiện nào cần gửi lại',
   'webhook.not_found': 'Webhook không tồn tại',
   'webhook.events_format': 'events là * hoặc danh sách phân cách bằng dấu phẩy gồm: {events}',
 
@@ -191,6 +196,9 @@ export const vi = {
     'Thông báo thử cho quy tắc cảnh báo {threshold}%. Cảnh báo được gửi trong ứng dụng.',
   'notification.ticket_reply.title': 'Yêu cầu {code} có phản hồi mới',
   'notification.ticket_reply.content': 'Bộ phận hỗ trợ đã trả lời yêu cầu "{title}".',
+  'notification.webhook_failed.title': 'Webhook không gửi được',
+  'notification.webhook_failed.content':
+    'Đã thử nhiều lần nhưng không gửi được sự kiện {event} tới {url}. Hãy kiểm tra địa chỉ nhận rồi gửi lại trong trang Webhook.',
 
   // Around the notification in its email copy
   'mail.open_console': 'Mở bảng điều khiển',

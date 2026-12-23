@@ -21,6 +21,7 @@ Object.assign(process.env, {
   REDIS_PORT: process.env.E2E_REDIS_PORT,
   JWT_SECRET: randomBytes(40).toString('hex'),
   PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString('hex'),
+  DATA_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
   PAYMENTS_SANDBOX: 'true',
   PAYMENTS_ENABLED: 'false',
   THROTTLE_ENABLED: 'false',

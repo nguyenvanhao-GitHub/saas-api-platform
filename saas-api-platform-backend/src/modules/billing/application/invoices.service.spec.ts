@@ -8,6 +8,7 @@ import { AuthUser } from '../../../shared/auth/auth-user';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { billingPeriodStart, closedBillingPeriod } from '../domain/pricing.rules';
 import { csvCell, InvoicesService, newInvoiceNumber } from './invoices.service';
 
@@ -62,13 +63,15 @@ function setup(
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const realtime = { emitNotification: jest.fn() };
+  const webhooks = { publish: jest.fn().mockResolvedValue(0) };
   const service = new InvoicesService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
     realtime as unknown as RealtimeGateway,
+    webhooks as unknown as WebhooksService,
     { get: (key: string, fallback?: string) => settings[key] ?? fallback } as ConfigService,
   );
-  return { service, prisma, audit, realtime };
+  return { service, prisma, audit, realtime, webhooks };
 }
 
 /** Text of every compressed stream in a PDF. */
@@ -104,8 +107,13 @@ describe('InvoicesService', () => {
   });
 
   it('tells the console that a notification is waiting once the invoice is saved', async () => {
-    const { service, realtime } = setup([plan('FIXED', 29, '2025-01-01')], 0);
+    const { service, realtime, webhooks } = setup([plan('FIXED', 29, '2025-01-01')], 0);
     await service.generateFromUsage(owner);
+    expect(webhooks.publish.mock.calls[0].slice(0, 3)).toEqual([
+      'org-1',
+      'invoice.issued',
+      expect.objectContaining({ invoiceId: 'inv-1', amountUsd: 31.9 }),
+    ]);
     expect(realtime.emitNotification).toHaveBeenCalledWith('u-1', { event: 'invoice:issued' });
 
     const failed = setup([], 0);
@@ -232,7 +240,7 @@ describe('InvoicesService', () => {
     const unpaid = { id: 'inv-1', invoiceNumber: 'INV-1', organizationId: 'org-1', userId: 'u-1' };
 
     it('keeps it with the reason and tells the customer', async () => {
-      const { service, prisma, audit, realtime } = setup([], 0);
+      const { service, prisma, audit, realtime, webhooks } = setup([], 0);
       prisma.invoice.findFirst.mockResolvedValue(unpaid);
       await service.cancel(admin, 'inv-1', 'Wrong plan');
       expect(prisma.invoice.updateMany).toHaveBeenCalledWith({
@@ -249,6 +257,7 @@ describe('InvoicesService', () => {
         { action: 'INVOICE_CANCELLED', description: 'INV-1: Wrong plan' },
       ]);
       expect(realtime.emitNotification).toHaveBeenCalledWith('u-1', expect.anything());
+      expect(webhooks.publish.mock.calls[0].slice(0, 2)).toEqual(['org-1', 'invoice.cancelled']);
     });
 
     it('refuses once it is paid', async () => {

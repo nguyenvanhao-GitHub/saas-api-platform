@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { organizationBill } from '../../billing/application/period-bill';
 import {
   currentBillingPeriod,
@@ -29,6 +30,7 @@ export class UsageAlertEvaluator {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly realtime: RealtimeGateway,
+    private readonly webhooks: WebhooksService,
   ) {}
 
   @Cron('*/5 * * * *', { name: 'usage-alerts' })
@@ -61,6 +63,8 @@ export class UsageAlertEvaluator {
       },
     });
     const usage = new Map<string, { requests: number; quota: number }>();
+    /** Several members may watch the same threshold; the webhook event goes out once. */
+    const published = new Set<string>();
     let fired = 0;
 
     for (const rule of rules) {
@@ -79,24 +83,30 @@ export class UsageAlertEvaluator {
       if (!shouldNotify(check)) continue;
 
       const percent = usagePercent(org.requests, org.quota);
-      await this.prisma.$transaction([
-        this.prisma.usageAlert.update({
+      const params = {
+        percent,
+        used: org.requests,
+        quota: org.quota,
+        threshold: rule.thresholdPercentage,
+      };
+      const event = `${rule.organizationId} ${rule.thresholdPercentage}`;
+      await this.prisma.$transaction(async (db) => {
+        await db.usageAlert.update({
           where: { id: rule.id },
           data: { isTriggered: true, lastTriggeredAt: now },
-        }),
-        this.prisma.notification.create({
+        });
+        await db.notification.create({
           data: {
             userId: rule.userId,
-            ...notificationContent('usage_alert', {
-              percent,
-              used: org.requests,
-              quota: org.quota,
-              threshold: rule.thresholdPercentage,
-            }),
+            ...notificationContent('usage_alert', params),
             type: 'WARNING',
           },
-        }),
-      ]);
+        });
+        if (!published.has(event)) {
+          await this.webhooks.publish(rule.organizationId, 'usage.alert', params, db);
+        }
+      });
+      published.add(event);
       this.realtime.emitNotification(rule.userId, {
         event: 'usage:alert',
         alertId: rule.id,

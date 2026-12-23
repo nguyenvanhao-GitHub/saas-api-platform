@@ -144,6 +144,11 @@ export const zh: Messages = {
   'webhook.created': 'Webhook 已注册',
   'webhook.secret_rotated': 'Webhook 签名密钥已轮换',
   'webhook.test_sent': '测试事件已发送',
+  'webhook.test_failed': '接收地址未返回成功响应',
+  'webhook.updated': 'Webhook 已更新',
+  'webhook.paused': '请先恢复 Webhook 再重新发送',
+  'webhook.replayed': '正在重新发送事件',
+  'webhook.nothing_to_replay': '没有需要重新发送的事件',
   'webhook.not_found': '未找到 Webhook',
   'webhook.events_format': 'events 为 * 或以下项目的逗号分隔列表：{events}',
 
@@ -174,6 +179,9 @@ export const zh: Messages = {
   'notification.alert_test.content': '这是 {threshold}% 告警规则的测试通知。告警会在应用内送达。',
   'notification.ticket_reply.title': '工单 {code} 有新回复',
   'notification.ticket_reply.content': '支持人员已回复您的工单“{title}”。',
+  'notification.webhook_failed.title': 'Webhook 无法送达',
+  'notification.webhook_failed.content':
+    '事件 {event} 多次尝试后仍无法送达 {url}。请检查接收地址，然后在 Webhook 页面重新发送。',
 
   // Around the notification in its email copy
   'mail.open_console': '打开控制台',

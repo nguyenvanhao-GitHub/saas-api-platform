@@ -145,6 +145,11 @@ export const ko: Messages = {
   'webhook.created': '웹훅을 등록했습니다',
   'webhook.secret_rotated': '웹훅 서명 시크릿을 교체했습니다',
   'webhook.test_sent': '테스트 이벤트를 보냈습니다',
+  'webhook.test_failed': '수신 주소가 정상적으로 응답하지 않았습니다',
+  'webhook.updated': '웹훅을 수정했습니다',
+  'webhook.paused': '다시 보내기 전에 웹훅을 재개하세요',
+  'webhook.replayed': '이벤트를 다시 보내고 있습니다',
+  'webhook.nothing_to_replay': '다시 보낼 이벤트가 없습니다',
   'webhook.not_found': '웹훅을 찾을 수 없습니다',
   'webhook.events_format': 'events는 * 또는 다음 항목의 쉼표 구분 목록입니다: {events}',
 
@@ -178,6 +183,9 @@ export const ko: Messages = {
     '{threshold}% 알림 규칙의 테스트 알림입니다. 알림은 앱 안에서 전달됩니다.',
   'notification.ticket_reply.title': '티켓 {code}에 새 답변이 있습니다',
   'notification.ticket_reply.content': '지원팀이 티켓 "{title}"에 답변했습니다.',
+  'notification.webhook_failed.title': '웹훅을 전달하지 못했습니다',
+  'notification.webhook_failed.content':
+    '이벤트 {event}을(를) {url}(으)로 여러 번 보냈지만 전달하지 못했습니다. 수신 주소를 확인한 뒤 웹훅 페이지에서 다시 보내세요.',
 
   // Around the notification in its email copy
   'mail.open_console': '콘솔 열기',

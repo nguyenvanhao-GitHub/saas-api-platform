@@ -356,7 +356,7 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         await prisma.webhookOutbox.createMany({
           data: [
             { ...event, eventType: `${name} sent`, sentAt: at, nextAttempt: at },
-            { ...event, eventType: `${name} failed`, attempts: 5, nextAttempt: at },
+            { ...event, eventType: `${name} failed`, failedAt: at, nextAttempt: at },
             { ...event, eventType: `${name} waiting`, attempts: 4, nextAttempt: at },
           ],
         });
@@ -1146,6 +1146,7 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         await waitFor(1);
         expect(JSON.parse(received[0].body)).toMatchObject({
           type: 'subscription.created',
+          createdAt: expect.stringMatching(/^\d{4}-.*Z$/),
           data: { productCode: 'HOOKS', planType: 'FIXED' },
         });
         expect(signedWith(received[0], secret)).toBe(true);
@@ -1171,7 +1172,8 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
             endpointId: id,
             eventType: 'subscription.created',
             payload: { example: true },
-            attempts: 5,
+            attempts: 8,
+            failedAt: new Date(),
           },
         });
         const auth = 'Bearer ' + token;

@@ -13,7 +13,8 @@ export type NotificationKey =
   | 'payment_review'
   | 'usage_alert'
   | 'alert_test'
-  | 'ticket_reply';
+  | 'ticket_reply'
+  | 'webhook_failed';
 
 /** The notifications that are also emailed, with the console page the email opens. */
 export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
@@ -25,6 +26,7 @@ export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
   payment_review: '/admin/billing',
   usage_alert: '/alerts',
   ticket_reply: '/support-tickets',
+  webhook_failed: '/webhooks',
 };
 
 /**

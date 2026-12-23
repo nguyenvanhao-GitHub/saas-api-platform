@@ -14,8 +14,8 @@ export class WebhookEndpointResponse {
   @ApiProperty({ example: 'invoice.paid,subscription.created' })
   events!: string;
 
-  @ApiProperty({ example: 'ACTIVE' })
-  status!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'PAUSED'] })
+  status!: 'ACTIVE' | 'PAUSED';
 
   @ApiProperty({
     example: 'whsec_3f9a••••',
@@ -28,6 +28,12 @@ export class WebhookEndpointResponse {
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
+}
+
+/** An endpoint in the list. */
+export class WebhookListItemResponse extends WebhookEndpointResponse {
+  @ApiProperty({ example: 0, description: 'Events that could not be delivered' })
+  failedEvents!: number;
 }
 
 /** Returned once, when an endpoint is created or its secret is rotated. */
@@ -72,7 +78,13 @@ export class WebhookDeliveryLogResponse {
 }
 
 export class FailedDeliveryResponse {
-  @ApiProperty() id!: string;
-  @ApiProperty() eventType!: string;
-  @ApiProperty() attempts!: number;
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'invoice.paid' }) eventType!: string;
+  @ApiProperty({ example: 8 }) attempts!: number;
+  @ApiProperty({ format: 'date-time', description: 'When the event happened' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time', description: 'When sending was given up' }) failedAt!: string;
+}
+
+export class ReplayResponse {
+  @ApiProperty({ example: 3, description: 'Events that will be sent again' }) count!: number;
 }

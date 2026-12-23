@@ -22,6 +22,7 @@ for (const key of [
   "REDIS_PASSWORD",
   "JWT_SECRET",
   "PAYMENT_WEBHOOK_SECRET",
+  "DATA_ENCRYPTION_KEY",
 ])
   env[key] = randomBytes(32).toString("hex");
 function docker(args, input, overrides = {}) {

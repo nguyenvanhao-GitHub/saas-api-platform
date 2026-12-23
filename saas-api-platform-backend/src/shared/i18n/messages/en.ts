@@ -146,6 +146,11 @@ export const en: Messages = {
   'webhook.created': 'Webhook registered',
   'webhook.secret_rotated': 'Webhook signing secret rotated',
   'webhook.test_sent': 'Test event sent',
+  'webhook.test_failed': 'The endpoint did not answer successfully',
+  'webhook.updated': 'Webhook updated',
+  'webhook.paused': 'Resume the webhook before sending events again',
+  'webhook.replayed': 'The events are being sent again',
+  'webhook.nothing_to_replay': 'There is no event to send again',
   'webhook.not_found': 'Webhook not found',
   'webhook.events_format': 'events is * or a comma-separated list of: {events}',
 
@@ -179,6 +184,9 @@ export const en: Messages = {
     'Test notification for the {threshold}% alert rule. Alerts are delivered in the app.',
   'notification.ticket_reply.title': 'New reply on ticket {code}',
   'notification.ticket_reply.content': 'Support replied to your ticket "{title}".',
+  'notification.webhook_failed.title': 'A webhook could not be delivered',
+  'notification.webhook_failed.content':
+    'The event {event} could not be delivered to {url} after several attempts. Check the endpoint, then send it again on the Webhooks page.',
 
   // Around the notification in its email copy
   'mail.open_console': 'Open the console',

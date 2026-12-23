@@ -1,6 +1,7 @@
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { UsageAlertEvaluator } from './usage-alert-evaluator';
 
 const NOW = new Date('2026-12-17T10:00:00Z');
@@ -72,7 +73,7 @@ function setup(options: {
       ]),
     },
     $queryRaw: jest.fn().mockResolvedValue([{ span: 1, calls: options.requests }]),
-    $transaction: jest.fn((ops: Array<Promise<unknown>>) => Promise.all(ops)),
+    $transaction: (work: (db: unknown) => unknown): unknown => work(prisma),
   };
   let held = options.locked ?? false;
   const redis = {
@@ -84,12 +85,14 @@ function setup(options: {
     release: () => (held = false),
   };
   const realtime = { emitNotification: jest.fn() };
+  const webhooks = { publish: jest.fn().mockResolvedValue(1) };
   const evaluator = new UsageAlertEvaluator(
     prisma as unknown as PrismaService,
     redis as unknown as RedisService,
     realtime as unknown as RealtimeGateway,
+    webhooks as unknown as WebhooksService,
   );
-  return { evaluator, prisma, redis, realtime, rules, notifications };
+  return { evaluator, prisma, redis, realtime, webhooks, rules, notifications };
 }
 
 const rule = (overrides: Partial<Rule> = {}): Rule => ({
@@ -147,11 +150,20 @@ describe('UsageAlertEvaluator', () => {
   });
 
   it('counts usage once per organization for several rules', async () => {
-    const { evaluator, prisma } = setup({
-      rules: [rule(), rule({ id: 'a-2', thresholdPercentage: 50, userId: 'u-2' })],
+    const { evaluator, prisma, webhooks } = setup({
+      rules: [
+        rule(),
+        rule({ id: 'a-2', thresholdPercentage: 50, userId: 'u-2' }),
+        rule({ id: 'a-3', userId: 'u-3' }),
+      ],
       requests: 900,
     });
-    await expect(evaluator.run(NOW)).resolves.toBe(2);
+    await expect(evaluator.run(NOW)).resolves.toBe(3);
+    // One event per threshold, however many members watch it.
+    expect(webhooks.publish.mock.calls.map(([, event, data]) => [event, data.threshold])).toEqual([
+      ['usage.alert', 80],
+      ['usage.alert', 50],
+    ]);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 

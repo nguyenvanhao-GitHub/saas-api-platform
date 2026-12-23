@@ -51,10 +51,10 @@ export class LogRetention {
         Prisma.sql`webhook_delivery_logs`,
         Prisma.sql`created_at < ${logs}`,
       ),
-      // Delivered, or given up after five attempts and not replayed since.
+      // Delivered, or given up and not replayed since.
       webhook_outbox: await this.purge(
         Prisma.sql`webhook_outbox`,
-        Prisma.sql`"sentAt" < ${logs} OR ("sentAt" IS NULL AND attempts >= 5 AND "nextAttempt" < ${logs})`,
+        Prisma.sql`"sentAt" < ${logs} OR "failedAt" < ${logs}`,
       ),
       notifications: await this.purge(
         Prisma.sql`notifications`,

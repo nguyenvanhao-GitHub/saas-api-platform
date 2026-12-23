@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
-import { Prisma, WebhookEndpoint } from '@prisma/client';
+import { Prisma, WebhookEndpoint, WebhookOutbox } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -10,65 +10,87 @@ import {
   parseHostList,
   UnsafeDestinationError,
 } from '../../../shared/net/safe-http';
+import { NotifierService } from '../../../shared/realtime/notifier.service';
 import { generateSecretKey } from '../../../shared/utils/crypto.util';
-import { subscribesTo, WebhookEvent } from '../domain/webhook-events';
+import { SecretBox } from '../../../shared/utils/secret-box';
+import { retryDelay, subscribesTo, WebhookEvent } from '../domain/webhook-events';
 import { WebhookDispatcher } from '../infrastructure/webhook-dispatcher';
-import { CreateWebhookDto } from '../presentation/http/dto/webhook.dto';
+import { CreateWebhookDto, UpdateWebhookDto } from '../presentation/http/dto/webhook.dto';
 import { t } from '../../../shared/i18n/translate';
 
 export type WebhookEndpointView = Omit<WebhookEndpoint, 'secretKey' | 'userId' | 'isDeleted'> & {
   secretPreview: string;
 };
 
-/**
- * The signing secret has to be stored readable (it signs every delivery), so
- * the API treats it like an API key: shown once, on creation or rotation, and
- * only a short prefix afterwards.
- */
-export function toWebhookView(endpoint: WebhookEndpoint): WebhookEndpointView {
-  const { secretKey, userId: _userId, isDeleted: _isDeleted, ...rest } = endpoint;
-  return { ...rest, secretPreview: `${secretKey.length <= 10 ? '' : secretKey.slice(0, 10)}••••` };
-}
+/** An endpoint that is paused keeps its events and looks again this much later. */
+const PAUSED_WAIT_MS = 5 * 60_000;
 
 @Injectable()
 export class WebhooksService {
   private readonly policy;
+  private readonly secrets: SecretBox;
   private readonly logger = new Logger(WebhooksService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly dispatcher: WebhookDispatcher,
     private readonly audit: AuditService,
+    private readonly notifier: NotifierService,
     config: ConfigService,
   ) {
+    this.secrets = new SecretBox(config.get<string>('DATA_ENCRYPTION_KEY'));
     this.policy = {
       allowPrivateHosts: parseHostList(config.get<string>('OUTBOUND_ALLOW_PRIVATE_HOSTS')),
       allowHttp: config.get<string>('NODE_ENV') !== 'production',
     };
   }
 
-  async list(user: AuthUser): Promise<WebhookEndpointView[]> {
+  /**
+   * The signing secret has to stay readable (it signs every delivery), so the API
+   * treats it like an API key: shown once, on creation or rotation, and only a short
+   * prefix afterwards.
+   */
+  private view(endpoint: WebhookEndpoint): WebhookEndpointView {
+    const { secretKey, userId: _userId, isDeleted: _isDeleted, ...rest } = endpoint;
+    const secret = this.secrets.open(secretKey);
+    return { ...rest, secretPreview: `${secret.length <= 10 ? '' : secret.slice(0, 10)}••••` };
+  }
+
+  /** Each endpoint with the number of its events that could not be delivered. */
+  async list(user: AuthUser): Promise<(WebhookEndpointView & { failedEvents: number })[]> {
     const endpoints = await this.prisma.webhookEndpoint.findMany({
       where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
     });
-    return endpoints.map(toWebhookView);
+    const failed = await this.prisma.webhookOutbox.groupBy({
+      by: ['endpointId'],
+      where: { endpointId: { in: endpoints.map(({ id }) => id) }, failedAt: { not: null } },
+      _count: true,
+    });
+    return endpoints.map((endpoint) => ({
+      ...this.view(endpoint),
+      failedEvents: failed.find(({ endpointId }) => endpointId === endpoint.id)?._count ?? 0,
+    }));
   }
 
-  async create(user: AuthUser, dto: CreateWebhookDto) {
+  private async assertReachable(targetUrl: string): Promise<void> {
     try {
-      await assertSafeUrl(dto.targetUrl, this.policy);
+      await assertSafeUrl(targetUrl, this.policy);
     } catch (error) {
       if (error instanceof UnsafeDestinationError) throw new BadRequestException(error.message);
       throw error;
     }
+  }
+
+  async create(user: AuthUser, dto: CreateWebhookDto) {
+    await this.assertReachable(dto.targetUrl);
     const secret = generateSecretKey('whsec_');
     const endpoint = await this.prisma.webhookEndpoint.create({
       data: {
         organizationId: user.orgId,
         userId: user.userId,
         targetUrl: dto.targetUrl,
-        secretKey: secret,
+        secretKey: this.secrets.seal(secret),
         events: dto.events,
         createdBy: user.email,
       },
@@ -79,7 +101,41 @@ export class WebhooksService {
       resourceId: endpoint.id,
       description: endpoint.targetUrl,
     });
-    return { ...toWebhookView(endpoint), secret };
+    return { ...this.view(endpoint), secret };
+  }
+
+  /**
+   * Changes the address or events, or pauses the endpoint. The secret stays, so the
+   * receiver keeps working. A paused endpoint gets no new events; those already waiting
+   * are sent once it is active again.
+   */
+  async update(user: AuthUser, id: string, dto: UpdateWebhookDto) {
+    const before = await this.findOwned(user, id);
+    if (dto.targetUrl) await this.assertReachable(dto.targetUrl);
+    const endpoint = await this.prisma.webhookEndpoint.update({
+      where: { id },
+      data: {
+        targetUrl: dto.targetUrl,
+        events: dto.events,
+        status: dto.isActive === undefined ? undefined : dto.isActive ? 'ACTIVE' : 'PAUSED',
+        updatedBy: user.email,
+      },
+    });
+    if (before.status !== 'ACTIVE' && endpoint.status === 'ACTIVE') {
+      await this.prisma.webhookOutbox.updateMany({
+        where: { endpointId: id, sentAt: null, failedAt: null },
+        data: { nextAttempt: new Date() },
+      });
+    }
+    const describe = ({ targetUrl, events, status }: WebhookEndpoint) =>
+      `${targetUrl} ${events} ${status}`;
+    await this.audit.record(user, {
+      action: 'WEBHOOK_UPDATED',
+      resourceType: 'WEBHOOK',
+      resourceId: id,
+      description: `${describe(before)} -> ${describe(endpoint)}`,
+    });
+    return this.view(endpoint);
   }
 
   /**
@@ -91,7 +147,7 @@ export class WebhooksService {
     const secret = generateSecretKey('whsec_');
     const endpoint = await this.prisma.webhookEndpoint.update({
       where: { id },
-      data: { secretKey: secret, updatedBy: user.email },
+      data: { secretKey: this.secrets.seal(secret), updatedBy: user.email },
     });
     await this.audit.record(user, {
       action: 'WEBHOOK_SECRET_ROTATED',
@@ -99,12 +155,16 @@ export class WebhooksService {
       resourceId: id,
       description: endpoint.targetUrl,
     });
-    return { ...toWebhookView(endpoint), secret };
+    return { ...this.view(endpoint), secret };
   }
 
   async remove(user: AuthUser, id: string): Promise<void> {
     const endpoint = await this.findOwned(user, id);
-    await this.prisma.webhookEndpoint.update({ where: { id }, data: { isDeleted: true } });
+    await this.prisma.$transaction([
+      this.prisma.webhookEndpoint.update({ where: { id }, data: { isDeleted: true } }),
+      // Nobody can receive, see or replay them any more.
+      this.prisma.webhookOutbox.deleteMany({ where: { endpointId: id, sentAt: null } }),
+    ]);
     await this.audit.record(user, {
       action: 'WEBHOOK_DELETED',
       resourceType: 'WEBHOOK',
@@ -146,7 +206,7 @@ export class WebhooksService {
   async flushOutbox() {
     const now = new Date();
     const due = await this.prisma.webhookOutbox.findMany({
-      where: { sentAt: null, nextAttempt: { lte: now }, attempts: { lt: 5 } },
+      where: { sentAt: null, failedAt: null, nextAttempt: { lte: now } },
       orderBy: { nextAttempt: 'asc' },
       take: 10,
     });
@@ -156,75 +216,106 @@ export class WebhooksService {
           where: {
             id: event.id,
             sentAt: null,
+            failedAt: null,
             nextAttempt: { lte: now },
             attempts: event.attempts,
           },
           data: { nextAttempt: new Date(Date.now() + 60000) },
         });
-        if (!lease.count) return;
-        const endpoint = await this.prisma.webhookEndpoint.findFirst({
-          where: { id: event.endpointId, isDeleted: false, status: 'ACTIVE' },
-        });
-        let sent = false;
-        if (endpoint && subscribesTo(endpoint.events, event.eventType as WebhookEvent)) {
-          try {
-            const result = await this.dispatcher.deliver(
-              {
-                eventId: event.id,
-                endpointId: event.endpointId,
-                eventType: event.eventType,
-                payload: event.payload as Record<string, unknown>,
-              },
-              event.attempts,
-            );
-            sent = result.success;
-          } catch {
-            this.logger.warn('Webhook delivery failed: ' + event.id);
-          }
-        }
-        const attempts = endpoint ? event.attempts + 1 : 5;
-        await this.prisma.webhookOutbox.updateMany({
-          where: { id: event.id, attempts: event.attempts, sentAt: null },
-          data: {
-            attempts,
-            sentAt: sent ? new Date() : null,
-            nextAttempt: new Date(Date.now() + 1000 * 2 ** attempts),
-          },
-        });
-        if (!sent && attempts >= 5) this.logger.error('Webhook needs review: ' + event.id);
+        if (lease.count) await this.attempt(event);
       }),
     );
   }
 
+  private async attempt(event: WebhookOutbox): Promise<void> {
+    const endpoint = await this.prisma.webhookEndpoint.findFirst({
+      where: { id: event.endpointId, isDeleted: false },
+    });
+    if (!endpoint) {
+      await this.prisma.webhookOutbox.deleteMany({ where: { id: event.id } });
+      return;
+    }
+    const save = (data: Prisma.WebhookOutboxUpdateManyMutationInput) =>
+      this.prisma.webhookOutbox.updateMany({
+        where: { id: event.id, attempts: event.attempts, sentAt: null },
+        data,
+      });
+    if (endpoint.status !== 'ACTIVE') {
+      await save({ nextAttempt: new Date(Date.now() + PAUSED_WAIT_MS) });
+      return;
+    }
+
+    let sent = false;
+    try {
+      const result = await this.dispatcher.deliver(
+        {
+          eventId: event.id,
+          occurredAt: event.createdAt,
+          endpointId: event.endpointId,
+          eventType: event.eventType,
+          payload: event.payload as Record<string, unknown>,
+        },
+        event.attempts,
+      );
+      sent = result.success;
+    } catch (error) {
+      this.logger.warn(`Webhook delivery ${event.id} failed: ${(error as Error).message}`);
+    }
+    const attempts = event.attempts + 1;
+    if (sent) {
+      await save({ attempts, sentAt: new Date() });
+      return;
+    }
+    const delay = retryDelay(attempts);
+    if (delay !== null) {
+      await save({ attempts, nextAttempt: new Date(Date.now() + delay) });
+      return;
+    }
+    // Only the first of a series is announced: the page lists the others.
+    const others = await this.prisma.webhookOutbox.count({
+      where: { endpointId: endpoint.id, failedAt: { not: null } },
+    });
+    await save({ attempts, failedAt: new Date() });
+    this.logger.error(`Webhook needs review: ${event.id}`);
+    if (others === 0) {
+      const params = { event: event.eventType, url: endpoint.targetUrl };
+      await this.notifier.store([endpoint.userId], 'webhook_failed', params, 'WARNING');
+      this.notifier.announce([endpoint.userId], { event: 'webhook:failed' });
+    }
+  }
+
+  /** Events that were given up, newest first. */
   async failed(user: AuthUser, endpointId: string) {
     await this.findOwned(user, endpointId);
     return this.prisma.webhookOutbox.findMany({
-      where: { endpointId, sentAt: null, attempts: { gte: 5 } },
-      select: { id: true, eventType: true, attempts: true },
+      where: { endpointId, failedAt: { not: null } },
+      select: { id: true, eventType: true, attempts: true, createdAt: true, failedAt: true },
       take: 100,
-      orderBy: { nextAttempt: 'desc' },
+      orderBy: { failedAt: 'desc' },
     });
   }
 
-  async replay(user: AuthUser, endpointId: string, eventId: string) {
+  /** Sends one event that was given up again, or all of them. Returns how many. */
+  async replay(user: AuthUser, endpointId: string, eventId?: string): Promise<number> {
     const endpoint = await this.findOwned(user, endpointId);
-    if (endpoint.status !== 'ACTIVE') throw new BadRequestException();
-    await this.prisma.$transaction(async (db) => {
-      const changed = await db.webhookOutbox.updateMany({
-        where: { id: eventId, endpointId, sentAt: null, attempts: { gte: 5 } },
-        data: { attempts: 0, nextAttempt: new Date() },
+    if (endpoint.status !== 'ACTIVE') throw new BadRequestException(t('webhook.paused'));
+    return this.prisma.$transaction(async (db) => {
+      const { count } = await db.webhookOutbox.updateMany({
+        where: { id: eventId, endpointId, failedAt: { not: null } },
+        data: { attempts: 0, failedAt: null, nextAttempt: new Date() },
       });
-      if (!changed.count) throw new NotFoundException();
+      if (count === 0) throw new NotFoundException(t('webhook.nothing_to_replay'));
       await this.audit.record(
         user,
         {
           action: 'WEBHOOK_REPLAY',
           resourceType: 'WEBHOOK',
           resourceId: endpointId,
-          description: eventId,
+          description: eventId ?? `${count} events`,
         },
         db,
       );
+      return count;
     });
   }
 
@@ -235,7 +326,7 @@ export class WebhooksService {
       {
         endpointId: endpoint.id,
         eventType: 'webhook.ping',
-        payload: { endpointId: endpoint.id, sentAt: new Date().toISOString() },
+        payload: { endpointId: endpoint.id },
       },
       0,
     );

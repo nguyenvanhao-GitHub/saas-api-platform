@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS = [
   'WEBHOOK_DELETED',
   'WEBHOOK_REPLAY',
   'WEBHOOK_SECRET_ROTATED',
+  'WEBHOOK_UPDATED',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

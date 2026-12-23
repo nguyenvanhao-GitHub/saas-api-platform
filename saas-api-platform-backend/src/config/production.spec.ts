@@ -9,6 +9,7 @@ describe('deployment boundaries', () => {
     DATABASE_URL: 'postgresql://localhost/service',
     JWT_SECRET: 'a'.repeat(40),
     PAYMENT_WEBHOOK_SECRET: 'b'.repeat(32),
+    DATA_ENCRYPTION_KEY: 'c'.repeat(64),
   };
   it('rejects unprovisioned platform administrators and malformed seed maps', () => {
     const config = {
@@ -23,6 +24,10 @@ describe('deployment boundaries', () => {
     expect(
       envSchema.safeParse({ ...env, OUTBOUND_ALLOW_PRIVATE_HOSTS: 'sample-upstream' }).success,
     ).toBe(false);
+  });
+  it('requires a key for stored secrets', () => {
+    for (const key of [undefined, '', 'short', 'z'.repeat(64)])
+      expect(envSchema.safeParse({ ...env, DATA_ENCRYPTION_KEY: key }).success).toBe(false);
   });
   it('defaults to payment off', () =>
     expect(envSchema.parse(env)).toMatchObject({

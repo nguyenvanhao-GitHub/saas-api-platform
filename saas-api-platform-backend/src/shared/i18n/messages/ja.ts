@@ -147,6 +147,11 @@ export const ja: Messages = {
   'webhook.created': 'Webhookを登録しました',
   'webhook.secret_rotated': 'Webhookの署名シークレットを更新しました',
   'webhook.test_sent': 'テストイベントを送信しました',
+  'webhook.test_failed': '送信先から成功の応答がありませんでした',
+  'webhook.updated': 'Webhookを更新しました',
+  'webhook.paused': '再送する前にWebhookを再開してください',
+  'webhook.replayed': 'イベントを再送しています',
+  'webhook.nothing_to_replay': '再送するイベントはありません',
   'webhook.not_found': 'Webhookが見つかりません',
   'webhook.events_format': 'eventsは*、または次のカンマ区切りリストです: {events}',
 
@@ -180,6 +185,9 @@ export const ja: Messages = {
     '{threshold}%アラートルールのテスト通知です。アラートはアプリ内に届きます。',
   'notification.ticket_reply.title': 'チケット{code}に新しい返信があります',
   'notification.ticket_reply.content': 'サポートがチケット「{title}」に返信しました。',
+  'notification.webhook_failed.title': 'Webhookを配信できませんでした',
+  'notification.webhook_failed.content':
+    'イベント{event}を{url}へ何度か送信しましたが、配信できませんでした。送信先を確認し、Webhookページから再送してください。',
 
   // Around the notification in its email copy
   'mail.open_console': 'コンソールを開く',

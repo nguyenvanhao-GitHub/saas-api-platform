@@ -8,7 +8,7 @@ WITH checks AS (
  SELECT
   -- The reconciler closes a call after 15 minutes; it runs every five.
   (SELECT count(*) FROM usage_events WHERE state='PENDING' AND "occurredAt"<now()-interval '25 minutes') AS stale_usage,
-  (SELECT count(*) FROM webhook_outbox WHERE "sentAt" IS NULL AND attempts>=5) AS failed_webhooks,
+  (SELECT count(*) FROM webhook_outbox WHERE "failedAt" IS NOT NULL) AS failed_webhooks,
   (SELECT count(*) FROM payment_transactions WHERE NOT is_deleted
     AND status IN ('DUPLICATE_PAYMENT','REVIEW_REQUIRED')) AS transfers_to_review
 )

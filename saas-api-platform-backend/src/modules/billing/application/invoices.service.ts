@@ -21,6 +21,7 @@ import {
   closedBillingPeriod,
   currentBillingPeriod,
 } from '../domain/pricing.rules';
+import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { ListInvoicesQuery } from '../presentation/http/dto/billing.dto';
 import { renderInvoicePdf } from './invoice-pdf';
 import { organizationBill } from './period-bill';
@@ -59,6 +60,7 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeGateway,
+    private readonly webhooks: WebhooksService,
     private readonly config?: ConfigService,
   ) {}
 
@@ -182,6 +184,19 @@ export class InvoicesService {
             },
             db,
           );
+          await this.webhooks.publish(
+            organizationId,
+            'invoice.issued',
+            {
+              invoiceId: invoice.id,
+              invoiceNumber,
+              periodStart,
+              periodEnd,
+              amountUsd: amount.toNumber(),
+              amountVnd: amountVnd.toNumber(),
+            },
+            db,
+          );
           return db.invoice.update({
             include: { user: PUBLIC_USER },
             where: { id: invoice.id },
@@ -233,6 +248,8 @@ export class InvoicesService {
         },
         db,
       );
+      const data = { invoiceId: id, invoiceNumber, reason };
+      await this.webhooks.publish(organizationId, 'invoice.cancelled', data, db);
       return db.invoice.findUniqueOrThrow({
         where: { id },
         include: { user: PUBLIC_USER, organization: ORG_SUMMARY },

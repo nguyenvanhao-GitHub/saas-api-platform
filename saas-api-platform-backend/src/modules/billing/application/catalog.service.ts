@@ -241,6 +241,8 @@ export class CatalogService {
       },
       db,
     );
+    const data = { subscriptionId: id, productCode };
+    await this.webhooks.publish(user.orgId, 'subscription.cancelled', data, db);
   }
 
   mySubscriptions(user: AuthUser) {

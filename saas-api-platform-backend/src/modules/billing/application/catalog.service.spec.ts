@@ -204,7 +204,7 @@ describe('CatalogService', () => {
 
     it('ends the plan held until now at the moment the new one starts', async () => {
       const old = { id: 'sub-1', productId: 'prod-0', product: { code: 'BASIC', name: 'Basic' } };
-      const { service, prisma, audit } = setup({ active: [old] });
+      const { service, prisma, audit, webhooks } = setup({ active: [old] });
       await service.subscribe(user, 'prod-1');
       const [{ where, data }] = prisma.subscription.updateMany.mock.calls[0];
       expect(where).toEqual({ id: 'sub-1', organizationId: 'org-1', status: 'ACTIVE' });
@@ -215,6 +215,10 @@ describe('CatalogService', () => {
       expect(audit.record.mock.calls.map(([, entry]) => entry.action)).toEqual([
         'SUBSCRIPTION_CANCELLED',
         'SUBSCRIPTION_CREATED',
+      ]);
+      expect(webhooks.publish.mock.calls.map(([, event]) => event)).toEqual([
+        'subscription.cancelled',
+        'subscription.created',
       ]);
       expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({
         messageKey: 'plan_switched',

@@ -175,7 +175,8 @@ model WebhookEndpoint {
   organizationId String   @map("organization_id") @db.Uuid
   userId         String   @map("user_id") @db.Uuid
   targetUrl      String   @map("target_url") @db.VarChar(255)
-  secretKey      String   @map("secret_key") @db.VarChar(64)
+  /// Encrypted with DATA_ENCRYPTION_KEY (see shared/utils/secret-box.ts).
+  secretKey      String   @map("secret_key") @db.VarChar(255)
   events         String   @default("invoice.paid,subscription.created") @db.VarChar(255)
   status         String   @default("ACTIVE") @db.VarChar(32)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -575,15 +576,19 @@ model UsageEvent {
   @@map("usage_events")
 }
 
+/// Events to deliver. Each ends with sentAt (delivered) or failedAt (given up, can be replayed).
 model WebhookOutbox {
   id          String    @id @default(uuid()) @db.Uuid
   endpointId  String    @db.Uuid
   eventType   String
   payload     Json
   attempts    Int       @default(0)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
   nextAttempt DateTime  @default(now()) @db.Timestamptz(6)
   sentAt      DateTime? @db.Timestamptz(6)
+  failedAt    DateTime? @db.Timestamptz(6)
 
   @@index([sentAt, nextAttempt])
+  @@index([endpointId, failedAt])
   @@map("webhook_outbox")
 }
