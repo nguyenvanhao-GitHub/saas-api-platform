@@ -509,6 +509,109 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
       expect(bell.body.data.content[0]).not.toHaveProperty('emailNextAt');
     });
 
+    it('is shared with the owner, and tells each side when the other acts', async () => {
+      const owner = await registerAndLogin(app, 'owner@test.local');
+      const { organizationId } = await prisma.teamMember.findFirstOrThrow({
+        where: { user: { email: 'owner@test.local' } },
+      });
+      await registerAndLogin(app, 'dev@test.local');
+      const dev = await prisma.user.findUniqueOrThrow({ where: { email: 'dev@test.local' } });
+      await prisma.teamMember.create({
+        data: {
+          organizationId,
+          userId: dev.id,
+          invitedEmail: dev.email,
+          role: 'DEVELOPER',
+          status: 'ACTIVE',
+        },
+      });
+      const login = await http
+        .post('/api/v1/auth/login')
+        .send({ email: dev.email, password: 'Secret123' })
+        .expect(200);
+      const session = await http
+        .post('/api/v1/auth/switch-organization')
+        .set('Authorization', `Bearer ${login.body.data.accessToken}`)
+        .set('Cookie', String(login.headers['set-cookie']).split(';')[0])
+        .send({ organizationId })
+        .expect(200);
+      const member = session.body.data.accessToken;
+      const admin = await createAdminAndLogin(app, prisma);
+      const call = (token: string, method: 'get' | 'post' | 'patch', path: string, body?: object) =>
+        http[method](`/api/v1/${path}`)
+          .set('Authorization', `Bearer ${token}`)
+          .set('Accept-Language', 'en')
+          .send(body);
+      const bell = async (token: string) => {
+        const { body } = await call(token, 'get', 'notifications/me').expect(200);
+        return body.data.content.map((n: { title: string }) => n.title.replace(/ITSM\S+/, 'X'));
+      };
+
+      const opened = await call(member, 'post', 'support-tickets', {
+        title: 'Key rejected',
+        description: 'Since this morning',
+      }).expect(201);
+      const id = opened.body.data.id;
+      expect(await bell(admin)).toEqual(['New support ticket X']);
+      const seenByOwner = await call(owner, 'get', 'support-tickets').expect(200);
+      expect(seenByOwner.body.data.content[0]).toMatchObject({
+        requesterEmail: 'dev@test.local',
+        nextStatuses: [],
+      });
+
+      await call(admin, 'post', `support-tickets/${id}/comments`, { body: 'Try now' }).expect(201);
+      const status = { status: 'RESOLVED' };
+      await call(admin, 'patch', `support-tickets/${id}/transition`, status).expect(200);
+      expect(await bell(member)).toEqual(['Ticket X is resolved', 'New reply on ticket X']);
+      await call(owner, 'post', `support-tickets/${id}/comments`, { body: 'Still' }).expect(201);
+      expect((await bell(admin))[0]).toBe('The customer replied on ticket X');
+      const reopened = await call(admin, 'get', 'support-tickets?status=IN_PROGRESS').expect(200);
+      expect(reopened.body.data.content[0]).toMatchObject({
+        id,
+        resolvedAt: null,
+        organizationName: expect.any(String),
+        assigneeEmail: 'admin@test.local',
+      });
+
+      // The author has left: the answer goes to the owner.
+      await prisma.teamMember.deleteMany({ where: { organizationId, userId: dev.id } });
+      await call(admin, 'post', `support-tickets/${id}/comments`, { body: 'Fixed' }).expect(201);
+      expect((await bell(owner))[0]).toBe('New reply on ticket X');
+    });
+
+    it('applies simultaneous changes one after the other', async () => {
+      const customer = await registerAndLogin(app, 'customer@test.local');
+      const admin = await createAdminAndLogin(app, prisma);
+      const post = (path: string, token: string, body: object) =>
+        http
+          .post(`/api/v1/support-tickets${path}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send(body);
+      const ticket = await post('', customer, { title: 't', description: 'd' }).expect(201);
+      const { id } = ticket.body.data;
+      const move = (status: string) =>
+        http
+          .patch(`/api/v1/support-tickets/${id}/transition`)
+          .set('Authorization', `Bearer ${admin}`)
+          .send({ status });
+      await move('RESOLVED').expect(200);
+      await Promise.all([
+        move('CLOSED'),
+        post(`/${id}/comments`, customer, { body: 'one' }).expect(201),
+        move('CLOSED'),
+        post(`/${id}/comments`, customer, { body: 'two' }).expect(201),
+      ]);
+      // Each step in the trail starts where the one before it ended.
+      const trail = await prisma.auditLog.findMany({
+        where: { action: 'TICKET_STATUS_CHANGED', resourceId: id },
+        orderBy: { createdAt: 'asc' },
+      });
+      const steps = trail.map(({ description }) => description!.split(': ')[1].split(' -> '));
+      steps.slice(1).forEach(([from], i) => expect(from).toBe(steps[i][1]));
+      const { status } = await prisma.supportTicket.findUniqueOrThrow({ where: { id } });
+      expect(steps.at(-1)![1]).toBe(status);
+    });
+
     it('shows late tickets as late, and answers a title that is too long with 400', async () => {
       const customer = await registerAndLogin(app, 'customer@test.local');
       const open = (title: string) =>

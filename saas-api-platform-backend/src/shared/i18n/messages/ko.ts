@@ -130,6 +130,12 @@ export const ko: Messages = {
   'ticket.transitioned': '티켓 상태를 업데이트했습니다',
   'ticket.not_found': '지원 티켓을 찾을 수 없습니다',
   'ticket.invalid_transition': '티켓을 {from}에서 {to}(으)로 변경할 수 없습니다',
+  'ticket.assignee_not_staff': '담당자는 활성 상태의 관리자여야 합니다',
+  'ticket.status.OPEN': '접수됨',
+  'ticket.status.IN_PROGRESS': '처리 중',
+  'ticket.status.WAITING_CUSTOMER': '고객 답변 대기',
+  'ticket.status.RESOLVED': '해결됨',
+  'ticket.status.CLOSED': '종료됨',
 
   'obs.trace_not_found': '트레이스 {traceId}을(를) 찾을 수 없습니다',
   'obs.stage_auth': '라우팅, IP 방화벽, API 키',
@@ -183,6 +189,23 @@ export const ko: Messages = {
     '{threshold}% 알림 규칙의 테스트 알림입니다. 알림은 앱 안에서 전달됩니다.',
   'notification.ticket_reply.title': '티켓 {code}에 새 답변이 있습니다',
   'notification.ticket_reply.content': '지원팀이 티켓 "{title}"에 답변했습니다.',
+  'notification.ticket_opened.title': '새 지원 요청 {code}',
+  'notification.ticket_opened.content': '{organization}에서 "{title}" 요청을 보냈습니다.',
+  'notification.ticket_customer_reply.title': '고객이 요청 {code}에 답변했습니다',
+  'notification.ticket_customer_reply.content': '"{title}" 요청에 새로운 고객 답변이 있습니다.',
+  'notification.ticket_in_progress.title': '요청 {code} 처리를 시작했습니다',
+  'notification.ticket_in_progress.content': '지원팀이 "{title}" 요청을 처리하고 있습니다.',
+  'notification.ticket_waiting.title': '요청 {code}에 답변이 필요합니다',
+  'notification.ticket_waiting.content':
+    '"{title}" 요청을 계속 처리하려면 고객님의 정보가 필요합니다.',
+  'notification.ticket_resolved.title': '요청 {code}이(가) 해결되었습니다',
+  'notification.ticket_resolved.content':
+    '"{title}" 요청이 해결되었습니다. 문제가 계속되면 요청에 답변하여 다시 열 수 있습니다.',
+  'notification.ticket_closed.title': '요청 {code}이(가) 종료되었습니다',
+  'notification.ticket_closed.content':
+    '"{title}" 요청이 종료되었습니다. 답변하면 다시 열 수 있습니다.',
+  'notification.ticket_reopened.title': '요청 {code}이(가) 다시 열렸습니다',
+  'notification.ticket_reopened.content': '"{title}" 요청이 다시 열려 계속 처리됩니다.',
   'notification.webhook_failed.title': '웹훅을 전달하지 못했습니다',
   'notification.webhook_failed.content':
     '이벤트 {event}을(를) {url}(으)로 여러 번 보냈지만 전달하지 못했습니다. 수신 주소를 확인한 뒤 웹훅 페이지에서 다시 보내세요.',

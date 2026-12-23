@@ -1,5 +1,13 @@
-export type TicketPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+export const TICKET_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
+export const TICKET_STATUSES = [
+  'OPEN',
+  'IN_PROGRESS',
+  'WAITING_CUSTOMER',
+  'RESOLVED',
+  'CLOSED',
+] as const;
+export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
 export interface SupportTicketCommentEntity {
   id: string;
@@ -14,7 +22,9 @@ export interface SupportTicketCommentEntity {
 export interface SupportTicketEntity {
   id: string;
   code: string;
+  /** The person who opened it. */
   userId: string;
+  organizationId: string | null;
   title: string;
   description: string;
   category: string;
@@ -25,8 +35,11 @@ export interface SupportTicketEntity {
   slaResolutionDueAt: Date;
   firstRespondedAt: Date | null;
   resolvedAt: Date | null;
+  waitingSince: Date | null;
   slaBreached: boolean;
   createdAt: Date;
   updatedAt: Date;
   comments?: SupportTicketCommentEntity[];
+  user?: { email: string; fullName: string };
+  organization?: { name: string } | null;
 }

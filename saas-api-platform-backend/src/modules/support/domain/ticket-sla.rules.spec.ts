@@ -28,6 +28,7 @@ describe('TicketSlaRules (Domain)', () => {
         ...deadlines,
         firstRespondedAt: null,
         resolvedAt: null,
+        waitingSince: null,
       },
       new Date('2026-12-14T08:10:00.000Z'),
     );
@@ -39,6 +40,7 @@ describe('TicketSlaRules (Domain)', () => {
         ...deadlines,
         firstRespondedAt: null,
         resolvedAt: null,
+        waitingSince: null,
       },
       new Date('2026-12-14T08:20:00.000Z'),
     );
@@ -50,6 +52,7 @@ describe('TicketSlaRules (Domain)', () => {
         ...deadlines,
         firstRespondedAt: new Date('2026-12-14T08:05:00.000Z'),
         resolvedAt: null,
+        waitingSince: null,
       },
       new Date('2026-12-14T10:30:00.000Z'),
     );
@@ -65,7 +68,13 @@ describe('TicketSlaRules (Domain)', () => {
     const answeredLate = new Date(createdAt.getTime() + 20 * 60_000);
     expect(
       TicketSlaRules.evaluateSlaBreach(
-        { status: 'IN_PROGRESS', ...deadlines, firstRespondedAt: answeredLate, resolvedAt: null },
+        {
+          status: 'IN_PROGRESS',
+          ...deadlines,
+          firstRespondedAt: answeredLate,
+          resolvedAt: null,
+          waitingSince: null,
+        },
         answeredLate,
       ),
     ).toEqual({ breached: true, reason: 'RESPONSE_SLA' });

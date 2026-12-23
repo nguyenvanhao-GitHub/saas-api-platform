@@ -388,6 +388,7 @@ model Organization {
   payments         PaymentTransaction[]
   webhookEndpoints WebhookEndpoint[]
   usageAlerts      UsageAlert[]
+  supportTickets   SupportTicket[]
 
   @@map("organizations")
 }
@@ -508,6 +509,8 @@ model SupportTicket {
   id                 String         @id @default(uuid()) @db.Uuid
   code               String         @unique @db.VarChar(32)
   userId             String         @map("user_id") @db.Uuid
+  /// The organization the ticket is about; null only for tickets from before this was kept.
+  organizationId     String?        @map("organization_id") @db.Uuid
   title              String         @db.VarChar(200)
   description        String         @db.Text
   category           String         @default("API_GATEWAY") @db.VarChar(64)
@@ -518,16 +521,20 @@ model SupportTicket {
   slaResolutionDueAt DateTime       @map("sla_resolution_due_at") @db.Timestamptz(6)
   firstRespondedAt   DateTime?      @map("first_responded_at") @db.Timestamptz(6)
   resolvedAt         DateTime?      @map("resolved_at") @db.Timestamptz(6)
+  /// Set while the ticket waits for the customer: that time moves the deadline.
+  waitingSince       DateTime?      @map("waiting_since") @db.Timestamptz(6)
   slaBreached        Boolean        @default(false) @map("sla_breached")
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   isDeleted          Boolean        @default(false) @map("is_deleted")
 
-  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  comments SupportTicketComment[]
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization?          @relation(fields: [organizationId], references: [id])
+  comments     SupportTicketComment[]
 
   @@index([status, priority, createdAt(sort: Desc)], map: "idx_support_tickets_status_prio")
   @@index([userId, createdAt(sort: Desc)], map: "idx_support_tickets_user")
+  @@index([organizationId, createdAt(sort: Desc)], map: "idx_support_tickets_org")
   @@map("support_tickets")
 }
 

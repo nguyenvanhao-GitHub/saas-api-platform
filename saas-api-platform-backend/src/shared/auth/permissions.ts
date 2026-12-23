@@ -20,6 +20,8 @@ export const ORG_PERMISSIONS = [
   'ticket:read',
   'ticket:create',
   'ticket:comment',
+  // Every ticket of the organization, not only one's own.
+  'ticket:manage',
   'billing:calculate',
   'billing:read',
   'billing:manage',

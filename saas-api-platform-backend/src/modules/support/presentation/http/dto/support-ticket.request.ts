@@ -2,10 +2,18 @@ import { PaginationQueryDto } from '../../../../../shared/http/pagination.dto';
 import { Optional } from '../../../../../shared/http/validation';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { TicketPriority, TicketStatus } from '../../../domain/support-ticket.entity';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+  TicketPriority,
+  TicketStatus,
+} from '../../../domain/support-ticket.entity';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+const lowercase = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export class CreateSupportTicketRequest {
   @ApiProperty({ example: 'API Gateway returns 429 during peak load' })
@@ -28,22 +36,26 @@ export class CreateSupportTicketRequest {
   @MaxLength(64)
   category?: string;
 
-  @ApiPropertyOptional({ enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  @ApiPropertyOptional({ enum: TICKET_PRIORITIES })
   @Optional()
-  @IsIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  @IsIn(TICKET_PRIORITIES)
   priority?: TicketPriority;
 }
 
 export class TransitionTicketStatusRequest {
   @ApiProperty({
-    enum: ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'],
+    enum: TICKET_STATUSES,
   })
-  @IsIn(['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'])
+  @IsIn(TICKET_STATUSES)
   status: TicketStatus;
 
-  @ApiPropertyOptional({ example: 'admin@saas-platform.com' })
+  @ApiPropertyOptional({
+    example: 'admin@saas-platform.com',
+    description: 'An administrator to hand the ticket to; by default who moves it first keeps it',
+  })
   @Optional()
-  @IsString()
+  @Transform(lowercase)
+  @IsEmail()
   @MaxLength(64)
   assigneeEmail?: string;
 }
@@ -63,13 +75,13 @@ export class AddTicketCommentRequest {
 }
 
 export class ListSupportTicketsQuery extends PaginationQueryDto {
-  @ApiPropertyOptional({ enum: ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'] })
+  @ApiPropertyOptional({ enum: TICKET_STATUSES })
   @Optional()
-  @IsIn(['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'])
+  @IsIn(TICKET_STATUSES)
   status?: TicketStatus;
 
-  @ApiPropertyOptional({ enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  @ApiPropertyOptional({ enum: TICKET_PRIORITIES })
   @Optional()
-  @IsIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  @IsIn(TICKET_PRIORITIES)
   priority?: TicketPriority;
 }

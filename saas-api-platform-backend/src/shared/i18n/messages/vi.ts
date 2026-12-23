@@ -140,6 +140,12 @@ export const vi = {
   'ticket.transitioned': 'Cập nhật trạng thái ticket thành công',
   'ticket.not_found': 'Không tìm thấy ticket hỗ trợ',
   'ticket.invalid_transition': 'Không thể chuyển ticket từ {from} sang {to}',
+  'ticket.assignee_not_staff': 'Người xử lý phải là quản trị viên đang hoạt động',
+  'ticket.status.OPEN': 'Mới',
+  'ticket.status.IN_PROGRESS': 'Đang xử lý',
+  'ticket.status.WAITING_CUSTOMER': 'Chờ khách hàng',
+  'ticket.status.RESOLVED': 'Đã giải quyết',
+  'ticket.status.CLOSED': 'Đã đóng',
 
   // Observability
   'obs.trace_not_found': 'Không tìm thấy trace {traceId}',
@@ -196,6 +202,23 @@ export const vi = {
     'Thông báo thử cho quy tắc cảnh báo {threshold}%. Cảnh báo được gửi trong ứng dụng.',
   'notification.ticket_reply.title': 'Yêu cầu {code} có phản hồi mới',
   'notification.ticket_reply.content': 'Bộ phận hỗ trợ đã trả lời yêu cầu "{title}".',
+  'notification.ticket_opened.title': 'Yêu cầu hỗ trợ mới {code}',
+  'notification.ticket_opened.content': '{organization} vừa gửi yêu cầu "{title}".',
+  'notification.ticket_customer_reply.title': 'Khách hàng trả lời yêu cầu {code}',
+  'notification.ticket_customer_reply.content':
+    'Có phản hồi mới từ khách hàng trong yêu cầu "{title}".',
+  'notification.ticket_in_progress.title': 'Yêu cầu {code} đang được xử lý',
+  'notification.ticket_in_progress.content': 'Bộ phận hỗ trợ đang xử lý yêu cầu "{title}".',
+  'notification.ticket_waiting.title': 'Yêu cầu {code} cần bạn trả lời',
+  'notification.ticket_waiting.content':
+    'Bộ phận hỗ trợ đang chờ thông tin từ bạn để xử lý tiếp yêu cầu "{title}".',
+  'notification.ticket_resolved.title': 'Yêu cầu {code} đã được giải quyết',
+  'notification.ticket_resolved.content':
+    'Yêu cầu "{title}" đã được giải quyết. Nếu vẫn còn vấn đề, hãy trả lời ngay trong yêu cầu để mở lại.',
+  'notification.ticket_closed.title': 'Yêu cầu {code} đã đóng',
+  'notification.ticket_closed.content': 'Yêu cầu "{title}" đã đóng. Bạn có thể trả lời để mở lại.',
+  'notification.ticket_reopened.title': 'Yêu cầu {code} đã được mở lại',
+  'notification.ticket_reopened.content': 'Yêu cầu "{title}" đã được mở lại để xử lý tiếp.',
   'notification.webhook_failed.title': 'Webhook không gửi được',
   'notification.webhook_failed.content':
     'Đã thử nhiều lần nhưng không gửi được sự kiện {event} tới {url}. Hãy kiểm tra địa chỉ nhận rồi gửi lại trong trang Webhook.',

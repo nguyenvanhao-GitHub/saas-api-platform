@@ -1,15 +1,22 @@
+import { AuthUser } from '../../../../shared/auth/auth-user';
+import { NotificationKey } from '../../../../shared/i18n/notifications';
 import {
   SupportTicketCommentEntity,
   SupportTicketEntity,
   TicketPriority,
   TicketStatus,
 } from '../../domain/support-ticket.entity';
+import { TicketMove } from '../../domain/ticket-sla.rules';
 
 export const SUPPORT_TICKET_REPOSITORY = Symbol('SUPPORT_TICKET_REPOSITORY');
+
+/** Which tickets somebody may see: staff all of them, customers those of their organization. */
+export type TicketScope = 'ALL' | { organizationId: string; userId?: string };
 
 export interface CreateSupportTicketRecord {
   code: string;
   userId: string;
+  organizationId: string;
   title: string;
   description: string;
   category: string;
@@ -19,7 +26,7 @@ export interface CreateSupportTicketRecord {
 }
 
 export interface ListSupportTicketsFilter {
-  userId?: string;
+  scope: TicketScope;
   status?: TicketStatus;
   priority?: TicketPriority;
   /** Staff only. Internal notes must never reach the customer who opened the ticket. */
@@ -28,32 +35,45 @@ export interface ListSupportTicketsFilter {
   size: number;
 }
 
+/** Who hears of a change: the customer who asked, or the people who answer. */
+export interface TicketNotice {
+  to: 'CUSTOMER' | 'STAFF';
+  key: NotificationKey;
+}
+
+export interface TicketChange {
+  patch?: Partial<TicketMove> & { assigneeEmail?: string };
+  comment?: Omit<SupportTicketCommentEntity, 'id' | 'ticketId' | 'createdAt'>;
+  notices?: TicketNotice[];
+  /** Set for a move worth keeping in the audit trail. */
+  audit?: { description: string };
+}
+
+export interface TicketChanged {
+  ticket: SupportTicketEntity;
+  comment: SupportTicketCommentEntity | null;
+  /** The users a notification was stored for. */
+  notified: string[];
+}
+
 export interface SupportTicketRepositoryPort {
-  create(record: CreateSupportTicketRecord): Promise<SupportTicketEntity>;
-  findById(id: string): Promise<SupportTicketEntity | null>;
+  /** Stores the ticket and tells the staff, together or not at all. */
+  create(
+    record: CreateSupportTicketRecord,
+  ): Promise<{ ticket: SupportTicketEntity; notified: string[] }>;
+  /**
+   * Locks the ticket and applies what `decide` makes of it, together with the
+   * notifications and the audit entry. Null when `scope` has no such ticket.
+   */
+  change(
+    id: string,
+    scope: TicketScope,
+    actor: AuthUser,
+    decide: (ticket: SupportTicketEntity) => TicketChange,
+  ): Promise<TicketChanged | null>;
   findPaginated(
     filter: ListSupportTicketsFilter,
   ): Promise<{ items: SupportTicketEntity[]; total: number }>;
-  updateTransition(
-    id: string,
-    patch: {
-      status: TicketStatus;
-      assigneeEmail?: string | null;
-      firstRespondedAt?: Date;
-      resolvedAt?: Date | null;
-      slaBreached: boolean;
-    },
-  ): Promise<SupportTicketEntity>;
-  /** `notify` is told about the reply together with it, or not at all. */
-  addComment(
-    data: {
-      ticketId: string;
-      authorEmail: string;
-      authorRole: string;
-      body: string;
-      isInternal: boolean;
-    },
-    notify?: { userId: string; code: string; title: string },
-  ): Promise<SupportTicketCommentEntity>;
-  getSummaryByStatus(userId?: string): Promise<Record<string, number>>;
+  getSummaryByStatus(scope: TicketScope): Promise<Record<string, number>>;
+  isStaff(email: string): Promise<boolean>;
 }

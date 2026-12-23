@@ -13,7 +13,14 @@ export type NotificationKey =
   | 'payment_review'
   | 'usage_alert'
   | 'alert_test'
+  | 'ticket_opened'
+  | 'ticket_customer_reply'
   | 'ticket_reply'
+  | 'ticket_in_progress'
+  | 'ticket_waiting'
+  | 'ticket_resolved'
+  | 'ticket_closed'
+  | 'ticket_reopened'
   | 'webhook_failed';
 
 /** The notifications that are also emailed, with the console page the email opens. */
@@ -25,7 +32,12 @@ export const EMAIL_PAGES: Partial<Record<NotificationKey, string>> = {
   payment_mismatch: '/invoices',
   payment_review: '/admin/billing',
   usage_alert: '/alerts',
+  ticket_opened: '/support-tickets',
+  ticket_customer_reply: '/support-tickets',
   ticket_reply: '/support-tickets',
+  ticket_waiting: '/support-tickets',
+  ticket_resolved: '/support-tickets',
+  ticket_closed: '/support-tickets',
   webhook_failed: '/webhooks',
 };
 
