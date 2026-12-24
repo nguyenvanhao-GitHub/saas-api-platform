@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
@@ -37,6 +37,8 @@ describe('OrgSwitcherComponent', () => {
     isAuthenticated: () => true,
     isAdmin: () => false,
     can: (permission: string) => permissions().has(permission),
+    listOrganizations: (): Observable<object[]> => of([]),
+    createOrganization: jest.fn(),
     switchOrganization: (id: string) => {
       organization.set({ id, name: 'B', role: 'VIEWER' });
       return of({});
@@ -51,7 +53,7 @@ describe('OrgSwitcherComponent', () => {
       providers: [
         provideRouter(withFakePages(routes)),
         { provide: AuthService, useValue: auth },
-        { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn() } },
+        { provide: ToastService, useValue: { success: jest.fn(), failure: jest.fn() } },
         { provide: TranslationService, useValue: { t: (key: string) => key } },
       ],
     });
@@ -82,5 +84,49 @@ describe('OrgSwitcherComponent', () => {
     expect(await switchOn('/api-keys')).toBe('/dashboard');
     expect(opened).toEqual(['org-a', 'org-b']);
     auth.switchOrganization = switchOrganization;
+  });
+
+  it('offers to try again when the list cannot be loaded, and closes with Escape', () => {
+    const fixture = TestBed.createComponent(OrgSwitcherComponent);
+    const page: HTMLElement = fixture.nativeElement;
+    document.body.append(page);
+    const button = page.querySelector('button')!;
+    auth.listOrganizations = () => throwError(() => ({ status: 503 }));
+    fixture.detectChanges();
+    button.click();
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    auth.listOrganizations = () => of([{ id: 'org-b', name: 'Beta', role: 'VIEWER' }]);
+    page.querySelector<HTMLButtonElement>('[data-testid=load-failed] button')!.click();
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Beta');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(page.textContent).not.toContain('Beta');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('creates an organization and goes on in it', async () => {
+    auth.createOrganization.mockReturnValue(auth.switchOrganization('org-c'));
+    const fixture = TestBed.createComponent(OrgSwitcherComponent);
+    const page: HTMLElement = fixture.nativeElement;
+    const click = (label: string) => {
+      const buttons = [...page.querySelectorAll('button')];
+      buttons.find((b) => b.textContent!.includes(label))!.click();
+      fixture.detectChanges();
+    };
+    fixture.detectChanges();
+    page.querySelector('button')!.click();
+    fixture.detectChanges();
+    click('org.new');
+    const field = page.querySelector<HTMLInputElement>('[name=name]')!;
+    click('org.create');
+    expect(auth.createOrganization).not.toHaveBeenCalled();
+    field.value = ' Acme Payments ';
+    field.dispatchEvent(new Event('input'));
+    click('org.create');
+    expect(auth.createOrganization).toHaveBeenCalledWith('Acme Payments');
+    expect(TestBed.inject(ToastService).success).toHaveBeenCalledWith('org.created');
   });
 });

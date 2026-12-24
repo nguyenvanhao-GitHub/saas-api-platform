@@ -6,7 +6,7 @@ import ja from '../i18n/ja.json';
 import ko from '../i18n/ko.json';
 import vi from '../i18n/vi.json';
 import zh from '../i18n/zh.json';
-import { AUDIT_ACTIONS } from '../models';
+import { AUDIT_ACTIONS, WEBHOOK_EVENTS } from '../models';
 import { initialLanguage, Language, LANGUAGES, TranslationService } from './translation.service';
 
 const DICTIONARIES: Record<Language, Record<string, string>> = { vi, en, ja, ko, zh };
@@ -72,11 +72,16 @@ describe('TranslationService', () => {
       plan: ['FIXED', 'METERED', 'TIERED'],
       account_status: ['ACTIVE', 'LOCKED'],
       member_status: ['ACTIVE', 'PENDING', 'REVOKED'],
-      invoice_status: ['PENDING', 'PAID', 'FAILED'],
+      invoice_status: ['PENDING', 'PAID', 'FAILED', 'CANCELLED'],
+      payment_status: ['SUCCESS', 'DUPLICATE_PAYMENT', 'REVIEW_REQUIRED', 'APPLIED', 'REFUNDED'],
+      tier: ['FIXED', 'METERED_INCLUDED', 'METERED_OVERAGE', 'TIERED_1', 'TIERED_2', 'TIERED_3'],
       plan_status: ['ACTIVE', 'CANCELLED'],
       priority: ['URGENT', 'HIGH', 'MEDIUM', 'LOW'],
       rule: ['DENY', 'ALLOW'],
-      webhook_status: ['ACTIVE'],
+      webhook_status: ['ACTIVE', 'PAUSED'],
+      webhook_event: [...WEBHOOK_EVENTS],
+      role_hint: ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'],
+      'support.sla': ['URGENT', 'HIGH', 'MEDIUM', 'LOW'],
       health: ['OPERATIONAL', 'DEGRADED', 'DOWN'],
       ticket_category: ['API_GATEWAY', 'BILLING', 'ACCOUNT', 'OTHER'],
       audit_action: AUDIT_ACTIONS,

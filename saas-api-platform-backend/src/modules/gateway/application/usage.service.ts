@@ -52,7 +52,12 @@ export class UsageService {
         GROUP BY u.slug, u.name
         ORDER BY calls DESC`),
       this.prisma.apiKey.count({
-        where: { organizationId: user.orgId, isDeleted: false, isActive: true },
+        where: {
+          organizationId: user.orgId,
+          isDeleted: false,
+          isActive: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
       }),
       this.prisma.upstreamApi.count({ where: { organizationId: user.orgId, isDeleted: false } }),
     ]);

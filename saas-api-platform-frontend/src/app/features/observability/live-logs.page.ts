@@ -1,6 +1,8 @@
-import { Component, OnInit, OnDestroy, signal, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { TranslationService } from '../../core/services/translation.service';
 import {
   LiveGatewayLogEvent,
@@ -10,7 +12,7 @@ import {
 @Component({
   selector: 'app-live-logs',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -53,6 +55,15 @@ import {
         </div>
       </div>
 
+      <input
+        type="search"
+        [ngModel]="filter()"
+        (ngModelChange)="filter.set($event)"
+        [placeholder]="t('logs.filter')"
+        [attr.aria-label]="t('logs.filter')"
+        class="w-full sm:max-w-md px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+      />
+
       <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
         <div
           class="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800"
@@ -65,22 +76,24 @@ import {
               >nestjs-gateway-live-tail --socket-io</span
             >
           </div>
-          <span class="text-[11px] font-mono text-slate-500">{{
-            t('logs.events_logged', { n: logs().length })
+          <span class="text-[11px] font-mono text-slate-400">{{
+            t('logs.events_logged', { n: visible().length })
           }}</span>
         </div>
 
         <div class="p-4 font-mono text-xs space-y-2 max-h-[550px] overflow-y-auto">
           @if (logs().length === 0) {
-            <div class="py-10 text-center text-slate-500">
+            <div class="py-10 text-center text-slate-400">
               {{ realtime.connected() ? t('logs.waiting') : t('logs.disconnected') }}
             </div>
+          } @else if (visible().length === 0) {
+            <div class="py-10 text-center text-slate-400">{{ t('logs.none_match') }}</div>
           }
-          @for (log of logs(); track log) {
+          @for (log of visible(); track log) {
             <div
               class="flex items-center gap-3 py-1 border-b border-slate-900/60 hover:bg-slate-900/40 px-2 rounded transition-colors"
             >
-              <span class="text-slate-500 text-[11px]">{{ log.timestamp | date: 'HH:mm:ss' }}</span>
+              <span class="text-slate-400 text-[11px]">{{ log.timestamp | date: 'HH:mm:ss' }}</span>
               <span
                 class="px-1.5 py-0.5 rounded text-[10px] font-bold"
                 [ngClass]="
@@ -94,6 +107,11 @@ import {
                 {{ log.level }}
               </span>
               <span class="font-bold text-slate-300 w-12">{{ log.method }}</span>
+              @if (everyOrganization()) {
+                <span class="text-slate-300 w-24 truncate" [title]="log.organization">{{
+                  log.organization
+                }}</span>
+              }
               <span class="text-slate-400 w-20 truncate">{{ log.api }}</span>
               <span class="text-brand-400 flex-1 truncate">{{ log.path }}</span>
               <span
@@ -102,7 +120,7 @@ import {
                 >{{ log.status }}</span
               >
               <span class="text-amber-400 text-[11px]">{{ log.latencyMs }}ms</span>
-              <span class="text-slate-600 text-[11px]">{{ log.ip }}</span>
+              <span class="text-slate-400 text-[11px]">{{ log.ip }}</span>
             </div>
           }
         </div>
@@ -112,10 +130,21 @@ import {
 })
 export class LiveLogsComponent implements OnInit, OnDestroy {
   private trans = inject(TranslationService);
+  private auth = inject(AuthService);
   public realtime = inject(RealtimeSocketService);
 
   logs = signal<LiveGatewayLogEvent[]>([]);
   isStreaming = signal<boolean>(true);
+  /** Platform administrators see the traffic of all organizations in one list. */
+  protected readonly everyOrganization = computed(() => this.auth.can('platform:admin'));
+  protected readonly filter = signal('');
+  protected readonly visible = computed(() => {
+    const text = this.filter().trim().toLowerCase();
+    if (!text) return this.logs();
+    return this.logs().filter(({ organization, api, method, path, status, ip }) =>
+      [organization, api, method, path, status, ip].join(' ').toLowerCase().includes(text),
+    );
+  });
   private sub?: Subscription;
 
   t(key: string, params?: Record<string, string | number>): string {

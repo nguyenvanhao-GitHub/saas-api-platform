@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ToastService } from '../services/toast.service';
 import { Language, TranslationService } from '../services/translation.service';
 
 /** Language menu used in the header, the sign-in pages and the public status page. */
@@ -49,13 +50,21 @@ import { Language, TranslationService } from '../services/translation.service';
 })
 export class LanguagePickerComponent {
   readonly i18n = inject(TranslationService);
+  private readonly toast = inject(ToastService);
   /** Tighter padding for narrow headers. */
   readonly compact = input(false);
   readonly currentLabel = computed(
     () => this.i18n.languages.find((l) => l.code === this.i18n.currentLang())?.label ?? '',
   );
 
-  choose(event: Event): void {
-    void this.i18n.setLanguage((event.target as HTMLSelectElement).value as Language);
+  async choose(event: Event): Promise<void> {
+    const menu = event.target as HTMLSelectElement;
+    try {
+      await this.i18n.setLanguage(menu.value as Language);
+    } catch {
+      // The texts could not be loaded; the page stays in its language, and so does the menu.
+      menu.value = this.i18n.currentLang();
+      this.toast.error(this.i18n.t('lang.failed'));
+    }
   }
 }

@@ -1,21 +1,22 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-
-import { FormsModule } from '@angular/forms';
-import { TeamService } from '../../../core/services/team.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { TranslationService } from '../../../core/services/translation.service';
-import { MemberRole, Organization } from '../../../core/models';
-import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
-
-import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule, NgModel } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { DialogComponent } from '../../../core/components/dialog.component';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
+import { MemberRole, Team, TeamMember } from '../../../core/models';
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+import { LocalizedNumberPipe } from '../../../core/pipes/localized-number.pipe';
+import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
-import { loader } from '../../../core/utils/loader';
+import { TeamService } from '../../../core/services/team.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { TranslationService } from '../../../core/services/translation.service';
 import { Action } from '../../../core/utils/action';
+import { loader } from '../../../core/utils/loader';
 
+/** The active organization: its name, its people and what each of them may do. */
 @Component({
   selector: 'app-teams',
   standalone: true,
@@ -26,10 +27,10 @@ import { Action } from '../../../core/utils/action';
     HasPermissionDirective,
     LoadStateComponent,
     LocalizedDatePipe,
+    LocalizedNumberPipe,
   ],
   template: `
     <div class="space-y-8">
-      <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('teams.title') }}</h1>
@@ -38,42 +39,97 @@ import { Action } from '../../../core/utils/action';
 
         <button
           *appHasPermission="'member:manage'"
+          type="button"
           (click)="showInviteModal.set(true)"
-          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center gap-2"
+          class="btn-main shrink-0 whitespace-nowrap"
         >
           {{ t('teams.invite_btn') }}
         </button>
       </div>
 
-      <!-- Organization Info Banner -->
-      @if (org()) {
+      @if (org(); as team) {
         <div
           class="glass-panel p-6 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-4 min-w-0">
             <div
-              class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center font-bold text-white text-lg shadow-lg shadow-brand-500/20"
+              aria-hidden="true"
+              class="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center font-bold text-white text-lg shadow-lg shadow-brand-500/20"
             >
-              {{ org()?.name?.charAt(0) || 'O' }}
+              {{ team.name.charAt(0) }}
             </div>
-            <div>
-              <h3 class="text-base font-bold text-white">{{ org()?.name }}</h3>
-              <p class="text-xs text-slate-400 font-mono">
-                {{ t('teams.slug') }} <span class="text-brand-400">{{ org()?.slug }}</span>
+            <div class="min-w-0">
+              <h2 class="text-base font-bold text-white break-words">{{ team.name }}</h2>
+              <p class="text-xs text-slate-400 font-mono break-all">
+                {{ t('teams.slug') }} <span class="text-brand-400">{{ team.slug }}</span>
               </p>
             </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span
               class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-mono text-xs font-semibold"
             >
-              {{ t('teams.member_count', { n: org()?.members?.length || 0 }) }}
+              {{ t('teams.member_count', { n: (team.members.length | appNumber) }) }}
             </span>
+            <button
+              *appHasPermission="'org:update'"
+              type="button"
+              (click)="newName = team.name; renaming.set(true)"
+              class="btn-quiet"
+            >
+              {{ t('teams.rename') }}
+            </button>
+            @if (!isOwner()) {
+              <button
+                type="button"
+                (click)="leave(team)"
+                [disabled]="changing.busy()"
+                class="btn-danger"
+              >
+                {{ t('teams.leave') }}
+              </button>
+            }
           </div>
         </div>
       }
 
-      <!-- Invite Modal -->
+      @if (renaming()) {
+        <app-dialog
+          [heading]="t('teams.rename')"
+          (closed)="renaming.set(false)"
+          width="28rem"
+          [busy]="saving.busy()"
+        >
+          <form ngNativeValidate (ngSubmit)="rename()" class="space-y-4">
+            <label class="field-label">
+              {{ t('org.name') }}
+              <input
+                name="name"
+                required
+                minlength="2"
+                maxlength="120"
+                [(ngModel)]="newName"
+                class="field"
+              />
+              <span class="block text-slate-400 font-normal">{{ t('teams.rename_hint') }}</span>
+            </label>
+            <div class="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                (click)="renaming.set(false)"
+                [disabled]="saving.busy()"
+                class="btn-plain"
+              >
+                {{ t('btn.cancel') }}
+              </button>
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ t('btn.save') }}
+              </button>
+            </div>
+          </form>
+        </app-dialog>
+      }
+
       @if (showInviteModal()) {
         <app-dialog
           [heading]="t('teams.invite_btn')"
@@ -81,55 +137,47 @@ import { Action } from '../../../core/utils/action';
           width="28rem"
           [busy]="saving.busy()"
         >
-          <div>
-            <label
-              for="invite-inviteEmail"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('teams.field_email') }}</label
-            >
-            <input
-              id="invite-inviteEmail"
-              [(ngModel)]="inviteEmail"
-              placeholder="colleague@company.com"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-            />
-          </div>
-          <div>
-            <label
-              for="invite-inviteRole"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('teams.field_role') }}</label
-            >
-            <select
-              id="invite-inviteRole"
-              [(ngModel)]="inviteRole"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-            >
-              <option value="ADMIN">{{ t('teams.role_admin') }}</option>
-              <option value="DEVELOPER">{{ t('teams.role_developer') }}</option>
-              <option value="SUPPORT">{{ t('teams.role_support') }}</option>
-              <option value="VIEWER">{{ t('teams.role_viewer') }}</option>
-            </select>
-          </div>
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-            <button
-              (click)="showInviteModal.set(false)"
-              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
-            >
-              {{ t('btn.cancel') }}
-            </button>
-            <button
-              (click)="sendInvite()"
-              [disabled]="saving.busy()"
-              class="disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
-            >
-              {{ t('teams.btn_send_invite') }}
-            </button>
-          </div>
+          <form ngNativeValidate (ngSubmit)="sendInvite()" class="space-y-4">
+            <label class="field-label">
+              {{ t('teams.field_email') }}
+              <input
+                type="email"
+                name="email"
+                required
+                maxlength="64"
+                autocomplete="off"
+                [(ngModel)]="inviteEmail"
+                placeholder="colleague@company.com"
+                class="field"
+              />
+            </label>
+            <label class="field-label">
+              {{ t('teams.field_role') }}
+              <select name="role" [(ngModel)]="inviteRole" class="field">
+                @for (role of assignableRoles; track role) {
+                  <option [value]="role">
+                    {{ t('role.' + role) }} – {{ t('role_hint.' + role) }}
+                  </option>
+                }
+              </select>
+            </label>
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                type="button"
+                (click)="showInviteModal.set(false)"
+                [disabled]="saving.busy()"
+                class="btn-plain"
+              >
+                {{ t('btn.cancel') }}
+              </button>
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ t('teams.btn_send_invite') }}
+              </button>
+            </div>
+          </form>
         </app-dialog>
       }
 
-      <!-- Members Table -->
       <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
         <app-load-state [of]="orgLoad" (retry)="loadOrg()">
           <div appCardTable class="overflow-x-auto">
@@ -151,29 +199,32 @@ import { Action } from '../../../core/utils/action';
                     <td class="py-4 px-6 font-semibold text-white">
                       <div class="flex items-center gap-3">
                         <div
-                          class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300 text-xs font-mono"
+                          aria-hidden="true"
+                          class="w-8 h-8 shrink-0 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300 text-xs font-mono"
                         >
                           {{ (m.user?.fullName || m.invitedEmail).charAt(0).toUpperCase() }}
                         </div>
-                        <div>
-                          <span class="block">{{
-                            m.user?.fullName || t('teams.not_registered')
-                          }}</span>
-                          <span class="block text-[11px] font-mono text-slate-400">{{
-                            m.user?.email || m.invitedEmail
+                        <div class="min-w-0">
+                          <span class="block"
+                            >{{ m.user?.fullName || t('teams.not_registered') }}
+                            @if (isMe(m)) {
+                              <span class="font-normal text-slate-400">{{ t('teams.you') }}</span>
+                            }
+                          </span>
+                          <span class="block text-[11px] font-mono text-slate-400 break-all">{{
+                            emailOf(m)
                           }}</span>
                         </div>
                       </div>
                     </td>
                     <td class="py-4 px-6">
-                      @if (canManage() && m.role !== 'OWNER') {
+                      @if (canChange(m)) {
                         <select
+                          #menu="ngModel"
                           [ngModel]="m.role"
                           [disabled]="changing.busy()"
-                          [attr.aria-label]="
-                            t('teams.role_of', { email: m.user?.email || m.invitedEmail })
-                          "
-                          (ngModelChange)="changeRole(m.id, $event)"
+                          [attr.aria-label]="t('teams.role_of', { email: emailOf(m) })"
+                          (ngModelChange)="changeRole(m, $event, menu)"
                           class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white"
                         >
                           @for (role of assignableRoles; track role) {
@@ -210,34 +261,39 @@ import { Action } from '../../../core/utils/action';
                     <td class="py-4 px-6 text-slate-400 font-mono text-[11px]">
                       {{ m.createdAt | appDate: 'mediumDate' }}
                     </td>
-                    <td class="py-4 px-6 text-right">
-                      @if (m.role !== 'OWNER' && canManage()) {
-                        <button
-                          (click)="removeMember(m.id)"
-                          [disabled]="changing.busy()"
-                          [attr.aria-label]="t('teams.remove_title')"
-                          class="disabled:opacity-50 p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
-                          [title]="t('teams.remove_title')"
-                        >
-                          <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
+                    <td class="py-4 px-6">
+                      @if (canChange(m)) {
+                        <div class="flex flex-wrap justify-end gap-2">
+                          @if (m.status === 'PENDING') {
+                            <button
+                              type="button"
+                              (click)="resend(m)"
+                              [disabled]="changing.busy()"
+                              class="btn-quiet"
+                            >
+                              {{ t('teams.resend') }}
+                            </button>
+                          } @else if (isOwner()) {
+                            <button
+                              type="button"
+                              (click)="makeOwner(m)"
+                              [disabled]="changing.busy()"
+                              class="btn-quiet"
+                            >
+                              {{ t('teams.make_owner') }}
+                            </button>
+                          }
+                          <button
+                            type="button"
+                            (click)="removeMember(m)"
+                            [disabled]="changing.busy()"
+                            class="btn-danger"
                           >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                            />
-                          </svg>
-                        </button>
-                      }
-                      @if (m.role === 'OWNER') {
-                        <span class="text-[11px] text-slate-500 font-medium">{{
-                          t('teams.owner')
-                        }}</span>
+                            {{
+                              t(m.status === 'PENDING' ? 'teams.withdraw' : 'teams.remove_title')
+                            }}
+                          </button>
+                        </div>
                       }
                     </td>
                   </tr>
@@ -251,74 +307,130 @@ import { Action } from '../../../core/utils/action';
   `,
 })
 export class TeamsComponent implements OnInit {
-  private teamService = inject(TeamService);
-  private toastService = inject(ToastService);
-  private confirm = inject(ConfirmService);
-  private translationService = inject(TranslationService);
-  private auth = inject(AuthService);
+  private readonly teamService = inject(TeamService);
+  private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
+  private readonly auth = inject(AuthService);
+  protected readonly t = inject(TranslationService).t;
 
-  public org = signal<Organization | null>(null);
-  public showInviteModal = signal(false);
+  readonly org = signal<Team | null>(null);
+  readonly showInviteModal = signal(false);
+  protected readonly renaming = signal(false);
   protected readonly orgLoad = loader();
   protected readonly saving = new Action();
   protected readonly changing = new Action();
 
-  public inviteEmail = '';
-  public inviteRole: MemberRole = 'DEVELOPER';
+  inviteEmail = '';
+  inviteRole: MemberRole = 'DEVELOPER';
+  protected newName = '';
 
-  public readonly assignableRoles: MemberRole[] = ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'];
-  public canManage = () => this.auth.can('member:manage');
-
-  public t = (k: string, p?: Record<string, string | number>) => this.translationService.t(k, p);
+  protected readonly assignableRoles: MemberRole[] = ['ADMIN', 'DEVELOPER', 'SUPPORT', 'VIEWER'];
+  protected readonly isOwner = computed(() => this.auth.organization()?.role === 'OWNER');
 
   ngOnInit(): void {
     this.loadOrg();
   }
 
-  loadOrg(): void {
-    this.orgLoad.run(this.teamService.getMyOrganization(), (res) => this.org.set(res.data));
+  protected loadOrg(): void {
+    this.orgLoad.run(this.teamService.getTeam(), (res) => this.org.set(res.data));
+  }
+
+  protected emailOf(member: TeamMember): string {
+    return member.user?.email ?? member.invitedEmail;
+  }
+
+  protected isMe(member: TeamMember): boolean {
+    return !!member.user && member.user.id === this.auth.currentUser()?.userId;
+  }
+
+  /** Nobody changes the owner, and people leave instead of removing themselves. */
+  protected canChange(member: TeamMember): boolean {
+    return member.role !== 'OWNER' && !this.isMe(member) && this.auth.can('member:manage');
   }
 
   sendInvite(): void {
-    if (!this.inviteEmail.trim()) {
-      this.toastService.warning(this.t('teams.email_required'));
-      return;
-    }
-
     const invitation = { email: this.inviteEmail.trim(), role: this.inviteRole };
     this.saving.run(this.teamService.inviteMember(invitation), {
       next: () => {
-        this.toastService.success(this.t('teams.invited'));
         this.showInviteModal.set(false);
         this.inviteEmail = '';
-        this.loadOrg();
+        this.done('teams.invited');
       },
-      error: (err) => this.toastService.error(err.error?.message || this.t('teams.invite_failed')),
+      error: this.failed('teams.invite_failed'),
     });
   }
 
-  changeRole(memberId: string, role: MemberRole): void {
-    this.changing.run(this.teamService.updateMemberRole(memberId, role), {
+  protected resend(member: TeamMember): void {
+    const invitation = { email: member.invitedEmail, role: member.role };
+    this.changing.run(this.teamService.inviteMember(invitation), {
+      next: () => this.toast.success(this.t('teams.invited')),
+      error: this.failed('teams.invite_failed'),
+    });
+  }
+
+  protected rename(): void {
+    this.saving.run(this.auth.renameOrganization(this.newName.trim()), {
       next: () => {
-        this.toastService.success(this.t('teams.role_updated'));
-        this.loadOrg();
+        this.renaming.set(false);
+        this.done('teams.renamed');
       },
-      error: (err) => {
-        this.toastService.error(err.error?.message || this.t('teams.role_failed'));
-        this.loadOrg();
+      error: this.failed('teams.rename_failed'),
+    });
+  }
+
+  protected changeRole(member: TeamMember, role: MemberRole, menu: NgModel): void {
+    this.changing.run(this.teamService.updateMemberRole(member.id, role), {
+      next: () => this.done('teams.role_updated'),
+      error: (error: unknown) => {
+        this.failed('teams.role_failed')(error);
+        // The list did not change, so the menu would go on showing the refused role.
+        menu.control.setValue(member.role, { emitViewToModelChange: false });
       },
     });
   }
 
-  async removeMember(memberId: string): Promise<void> {
-    if (!(await this.confirm.ask(this.t('teams.confirm_remove'), this.t('teams.remove_title'))))
+  protected async removeMember(member: TeamMember): Promise<void> {
+    const pending = member.status === 'PENDING';
+    const question = pending ? 'teams.confirm_withdraw' : 'teams.confirm_remove';
+    const action = pending ? 'teams.withdraw' : 'teams.remove_title';
+    if (
+      !(await this.confirm.ask(this.t(question, { email: this.emailOf(member) }), this.t(action)))
+    )
       return;
-    this.changing.run(this.teamService.removeMember(memberId), {
-      next: () => {
-        this.toastService.success(this.t('teams.removed'));
-        this.loadOrg();
-      },
-      error: (err) => this.toastService.error(err.error?.message || this.t('teams.remove_failed')),
+    this.changing.run(this.teamService.removeMember(member.id), {
+      next: () => this.done(pending ? 'teams.withdrawn' : 'teams.removed'),
+      error: this.failed('teams.remove_failed'),
     });
+  }
+
+  protected async makeOwner(member: TeamMember): Promise<void> {
+    const question = this.t('teams.confirm_owner', { email: this.emailOf(member) });
+    if (!(await this.confirm.ask(question, this.t('teams.make_owner')))) return;
+    const handOver$ = this.teamService
+      .transferOwnership(member.id)
+      .pipe(switchMap(() => this.auth.refreshAccessToken()));
+    this.changing.run(handOver$, {
+      next: () => this.done('teams.owner_changed'),
+      error: this.failed('common.action_failed'),
+    });
+  }
+
+  /** The refresh brings another organization, and the console opens its pages anew (`moved$`). */
+  protected async leave(team: Team): Promise<void> {
+    const question = this.t('teams.confirm_leave', { name: team.name });
+    if (!(await this.confirm.ask(question, this.t('teams.leave')))) return;
+    this.changing.run(
+      this.teamService.leave().pipe(switchMap(() => this.auth.refreshAccessToken())),
+      { error: this.failed('common.action_failed') },
+    );
+  }
+
+  private done(message: string): void {
+    this.toast.success(this.t(message));
+    this.loadOrg();
+  }
+
+  private failed(message: string): (error: unknown) => void {
+    return (error) => this.toast.failure(error, this.t(message));
   }
 }

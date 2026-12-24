@@ -1,45 +1,32 @@
-import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { ApiResponse, AppNotification, PageResponse, UnreadCount } from '../models';
 import { environment } from '../../../environments/environment';
+import { ApiResponse, AppNotification, PageResponse, UnreadCount } from '../models';
 
 @Injectable({
   providedIn: 'root',
 })
 export class NotificationService {
-  private http = inject(HttpClient);
-
+  private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiBaseUrl}/notifications`;
 
-  public unreadCount = signal<number>(0);
-  public notifications = signal<AppNotification[]>([]);
+  readonly unreadCount = signal(0);
+  readonly notifications = signal<AppNotification[]>([]);
 
-  getMyNotifications(
-    page: number = 0,
-    size: number = 20,
-  ): Observable<ApiResponse<PageResponse<AppNotification>>> {
+  /** The newest `size` ones. */
+  getMyNotifications(size: number): Observable<ApiResponse<PageResponse<AppNotification>>> {
     return this.http
-      .get<ApiResponse<PageResponse<AppNotification>>>(
-        `${this.apiUrl}/me?page=${page}&size=${size}`,
-      )
-      .pipe(
-        tap((res) => {
-          if (res.data?.content) {
-            this.notifications.set(res.data.content);
-          }
-        }),
-      );
+      .get<ApiResponse<PageResponse<AppNotification>>>(`${this.apiUrl}/me`, {
+        params: { page: 0, size },
+      })
+      .pipe(tap(({ data }) => this.notifications.set(data.content)));
   }
 
   fetchUnreadCount(): Observable<ApiResponse<UnreadCount>> {
-    return this.http.get<ApiResponse<UnreadCount>>(`${this.apiUrl}/unread-count`).pipe(
-      tap((res) => {
-        if (res.data) {
-          this.unreadCount.set(res.data.unreadCount);
-        }
-      }),
-    );
+    return this.http
+      .get<ApiResponse<UnreadCount>>(`${this.apiUrl}/unread-count`)
+      .pipe(tap(({ data }) => this.unreadCount.set(data.unreadCount)));
   }
 
   markAsRead(id: string): Observable<ApiResponse<AppNotification>> {
@@ -53,8 +40,8 @@ export class NotificationService {
     );
   }
 
-  markAllAsRead(): Observable<ApiResponse<void>> {
-    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/read-all`, {}).pipe(
+  markAllAsRead(): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/read-all`, {}).pipe(
       tap(() => {
         this.notifications.update((list) => list.map((n) => ({ ...n, isRead: true })));
         this.unreadCount.set(0);

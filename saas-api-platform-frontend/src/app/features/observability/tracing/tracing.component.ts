@@ -1,7 +1,15 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TracingService } from '../../../core/services/tracing.service';
-import { RequestTrace, TraceWaterfallDto } from '../../../core/models';
+import { FormsModule } from '@angular/forms';
+import {
+  TraceQuery,
+  TRACES_AT_A_TIME,
+  TracingService,
+} from '../../../core/services/tracing.service';
+import { RequestTrace, TraceWaterfall } from '../../../core/models';
+import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+import { ToastService } from '../../../core/services/toast.service';
+import { Action } from '../../../core/utils/action';
 import { TranslationService } from '../../../core/services/translation.service';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { loader } from '../../../core/utils/loader';
@@ -9,7 +17,7 @@ import { loader } from '../../../core/utils/loader';
 @Component({
   selector: 'app-tracing',
   standalone: true,
-  imports: [CommonModule, LoadStateComponent],
+  imports: [CommonModule, FormsModule, LoadStateComponent, LocalizedDatePipe],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -33,6 +41,30 @@ import { loader } from '../../../core/utils/loader';
         </button>
       </div>
 
+      <form (ngSubmit)="search()" class="flex flex-col sm:flex-row gap-2 max-w-3xl">
+        <select
+          name="outcome"
+          [(ngModel)]="outcome"
+          (ngModelChange)="search()"
+          [attr.aria-label]="t('tracing.outcome')"
+          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs"
+        >
+          <option value="">{{ t('tracing.every_outcome') }}</option>
+          <option value="SUCCESS">{{ t('tracing.only_ok') }}</option>
+          <option value="ERROR">{{ t('tracing.only_errors') }}</option>
+        </select>
+        <input
+          type="search"
+          name="search"
+          maxlength="200"
+          [(ngModel)]="text"
+          [placeholder]="t('tracing.search')"
+          [attr.aria-label]="t('tracing.search')"
+          class="flex-1 min-w-0 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+        />
+        <button type="submit" class="btn-plain">{{ t('admin.search_btn') }}</button>
+      </form>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div
           class="lg:col-span-1 bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden backdrop-blur-xl p-4 space-y-3"
@@ -54,7 +86,7 @@ import { loader } from '../../../core/utils/loader';
                   class="w-full text-left p-3 rounded-xl border hover:border-slate-700 cursor-pointer transition-all"
                 >
                   <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-bold font-mono text-white"
+                    <span class="min-w-0 break-all text-xs font-bold font-mono text-white"
                       >{{ trace.httpMethod }} {{ trace.endpoint }}</span
                     >
                     <span
@@ -68,11 +100,9 @@ import { loader } from '../../../core/utils/loader';
                       {{ trace.httpStatus }}
                     </span>
                   </div>
-                  <div
-                    class="flex items-center justify-between gap-3 text-[11px] text-slate-500 font-mono"
-                  >
+                  <div class="flex items-center justify-between gap-3 text-[11px] text-slate-400">
                     <span class="min-w-0 truncate" [title]="trace.traceId">{{
-                      trace.traceId
+                      trace.timestamp | appDate: 'medium'
                     }}</span>
                     <span class="shrink-0 text-amber-400 font-semibold"
                       >{{ trace.durationMs }}ms</span
@@ -80,7 +110,21 @@ import { loader } from '../../../core/utils/loader';
                   </div>
                 </button>
               } @empty {
-                <p class="py-8 text-center text-xs text-slate-400">{{ t('tracing.empty') }}</p>
+                <p class="py-8 text-center text-xs text-slate-400">
+                  {{
+                    t(applied.search || applied.outcome ? 'tracing.none_found' : 'tracing.empty')
+                  }}
+                </p>
+              }
+              @if (more()) {
+                <button
+                  type="button"
+                  (click)="loadOlder()"
+                  [disabled]="older.busy()"
+                  class="btn-plain w-full"
+                >
+                  {{ t('tracing.older') }}
+                </button>
               }
             </div>
           </app-load-state>
@@ -108,7 +152,7 @@ import { loader } from '../../../core/utils/loader';
                       <div class="text-2xl font-extrabold text-amber-400 font-mono">
                         {{ wf.totalDurationMs }}ms
                       </div>
-                      <div class="text-[11px] text-slate-500">{{ t('tracing.breakdown') }}</div>
+                      <div class="text-[11px] text-slate-400">{{ t('tracing.breakdown') }}</div>
                     </div>
                   </div>
                   <div class="space-y-4">
@@ -132,7 +176,7 @@ import { loader } from '../../../core/utils/loader';
                   </div>
                   <div class="grid grid-cols-3 gap-3 mt-8 pt-6 border-t border-slate-800">
                     <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                      <div class="text-[11px] text-slate-500 font-medium">
+                      <div class="text-[11px] text-slate-400 font-medium">
                         {{ t('tracing.stage_auth') }}
                       </div>
                       <div class="text-base font-bold text-indigo-400 font-mono mt-0.5">
@@ -140,7 +184,7 @@ import { loader } from '../../../core/utils/loader';
                       </div>
                     </div>
                     <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                      <div class="text-[11px] text-slate-500 font-medium">
+                      <div class="text-[11px] text-slate-400 font-medium">
                         {{ t('tracing.stage_limits') }}
                       </div>
                       <div class="text-base font-bold text-cyan-400 font-mono mt-0.5">
@@ -148,7 +192,7 @@ import { loader } from '../../../core/utils/loader';
                       </div>
                     </div>
                     <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
-                      <div class="text-[11px] text-slate-500 font-medium">
+                      <div class="text-[11px] text-slate-400 font-medium">
                         {{ t('tracing.stage_upstream') }}
                       </div>
                       <div class="text-base font-bold text-emerald-400 font-mono mt-0.5">
@@ -160,7 +204,7 @@ import { loader } from '../../../core/utils/loader';
               }
             </app-load-state>
           } @else {
-            <div class="h-64 flex flex-col items-center justify-center text-slate-500">
+            <div class="h-64 flex flex-col items-center justify-center text-slate-400">
               <svg
                 class="w-10 h-10 mb-2 text-slate-600"
                 fill="none"
@@ -188,7 +232,15 @@ export class TracingComponent implements OnInit {
 
   traces = signal<RequestTrace[]>([]);
   selectedTraceId = signal<string>('');
-  waterfall = signal<TraceWaterfallDto | null>(null);
+  waterfall = signal<TraceWaterfall | null>(null);
+  private toast = inject(ToastService);
+  protected outcome: NonNullable<TraceQuery['outcome']> = '';
+  protected text = '';
+  /** What the list on screen was asked for. */
+  protected applied: TraceQuery = {};
+  /** The last answer was full, so there may be older ones. */
+  protected readonly more = signal(false);
+  protected readonly older = new Action();
   protected readonly tracesLoad = loader();
   protected readonly detailLoad = loader();
 
@@ -200,10 +252,28 @@ export class TracingComponent implements OnInit {
     this.loadTraces();
   }
 
+  protected search() {
+    this.applied = { outcome: this.outcome, search: this.text.trim() };
+    this.selectedTraceId.set('');
+    this.loadTraces();
+  }
+
   loadTraces() {
-    this.tracesLoad.run(this.tracingService.getRecentTraces(), (traces) => {
+    this.tracesLoad.run(this.tracingService.getTraces(this.applied), (traces) => {
       this.traces.set(traces);
+      this.more.set(traces.length === TRACES_AT_A_TIME);
       if (traces.length > 0 && !this.selectedTraceId()) this.selectTrace(traces[0].traceId);
+    });
+  }
+
+  protected loadOlder() {
+    const before = this.traces().at(-1)?.timestamp;
+    this.older.run(this.tracingService.getTraces({ ...this.applied, before }), {
+      next: (traces) => {
+        this.traces.update((list) => [...list, ...traces]);
+        this.more.set(traces.length === TRACES_AT_A_TIME);
+      },
+      error: (error: unknown) => this.toast.failure(error, this.t('common.load_failed')),
     });
   }
 

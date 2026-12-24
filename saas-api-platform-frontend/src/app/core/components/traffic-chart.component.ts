@@ -1,6 +1,7 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal, inject } from '@angular/core';
 import { TimeSeriesPoint } from '../models';
+import { LocalizedNumberPipe } from '../pipes/localized-number.pipe';
 import { TranslationService } from '../services/translation.service';
 
 const WIDTH = 720;
@@ -16,7 +17,7 @@ const HEIGHT = 180;
   // Inline by default, which drops the vertical spacing of the page around it.
   host: { class: 'block' },
   standalone: true,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, LocalizedNumberPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
@@ -54,18 +55,19 @@ const HEIGHT = 180;
       <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-300">
         <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
-          {{ i18n.t('chart.total') }} <strong class="text-white">{{ total() | number }} req</strong>
+          {{ i18n.t('chart.total') }}
+          <strong class="text-white">{{ total() | appNumber }} req</strong>
         </span>
         <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
           {{ i18n.t('chart.errors') }}
-          <strong class="text-rose-300">{{ failed() | number }} req</strong>
+          <strong class="text-rose-300">{{ failed() | appNumber }} req</strong>
         </span>
         @if (peak(); as p) {
           <span>
             {{ i18n.t('chart.peak') }}
             <strong class="text-white">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
-              p.totalRequests | number
+              p.totalRequests | appNumber
             }}
             req)
           </span>
@@ -131,7 +133,9 @@ const HEIGHT = 180;
           @for (point of points(); track point.bucket) {
             <div
               class="flex-1 h-full flex flex-col justify-end group relative"
-              [title]="(point.bucket | date: 'HH:mm') + ' · ' + point.totalRequests + ' req'"
+              [title]="
+                (point.bucket | date: 'HH:mm') + ' · ' + (point.totalRequests | appNumber) + ' req'
+              "
             >
               <div
                 class="w-full bg-rose-500/80 rounded-t-sm"

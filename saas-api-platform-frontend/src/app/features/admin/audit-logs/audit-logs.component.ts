@@ -1,7 +1,7 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { AuditService } from '../../../core/services/audit.service';
+import { AuditScope, AuditService } from '../../../core/services/audit.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AUDIT_ACTIONS, AuditLog } from '../../../core/models';
 import { PaginationComponent } from '../../../core/components/pagination.component';
@@ -11,8 +11,9 @@ import { LoadStateComponent } from '../../../core/components/load-state.componen
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
 import { loader } from '../../../core/utils/loader';
 
+/** Who did what: in the active organization, or on the whole platform. */
 @Component({
-  selector: 'app-admin-audit-logs',
+  selector: 'app-audit-logs',
   standalone: true,
   imports: [
     CardTableDirective,
@@ -25,9 +26,11 @@ import { loader } from '../../../core/utils/loader';
     <div class="space-y-8">
       <div>
         <h1 class="text-2xl font-bold text-white tracking-tight">
-          {{ i18n.t('admin.audit_title') }}
+          {{ i18n.t(scope() === 'org' ? 'nav.activity' : 'admin.audit_title') }}
         </h1>
-        <p class="text-sm text-slate-400 mt-1">{{ i18n.t('admin.audit_sub') }}</p>
+        <p class="text-sm text-slate-400 mt-1">
+          {{ i18n.t(scope() === 'org' ? 'activity.subtitle' : 'admin.audit_sub') }}
+        </p>
       </div>
 
       <form (ngSubmit)="search()" class="flex flex-col sm:flex-row gap-2 max-w-3xl">
@@ -92,7 +95,9 @@ import { loader } from '../../../core/utils/loader';
                     <td class="py-4 px-6 text-slate-400 font-sans">
                       {{ log.createdAt | appDate: 'medium' }}
                     </td>
-                    <td class="py-4 px-6 text-white font-semibold">{{ log.userEmail }}</td>
+                    <td class="py-4 px-6 text-white font-semibold">
+                      {{ log.userEmail || i18n.t('activity.platform') }}
+                    </td>
                     <td class="py-4 px-6">
                       <span
                         class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20"
@@ -106,7 +111,7 @@ import { loader } from '../../../core/utils/loader';
                     <td class="py-4 px-6 text-slate-400">{{ log.clientIp || '—' }}</td>
                     <td
                       class="py-4 px-6 text-slate-300 font-sans text-xs max-w-xs truncate"
-                      [title]="log.description"
+                      [title]="log.description ?? ''"
                     >
                       {{ log.description || '—' }}
                     </td>
@@ -130,10 +135,12 @@ import { loader } from '../../../core/utils/loader';
     </div>
   `,
 })
-export class AdminAuditLogsComponent implements OnInit {
+export class AuditLogsComponent implements OnInit {
   private auditService = inject(AuditService);
   public i18n = inject(TranslationService);
 
+  /** Bound from the route's `data.scope`. */
+  readonly scope = input<AuditScope>('org');
   public logs = signal<AuditLog[]>([]);
   public currentPage = signal(0);
   public pageSize = signal(10);
@@ -158,15 +165,19 @@ export class AdminAuditLogsComponent implements OnInit {
 
   loadLogs(): void {
     const { action, search } = this.applied;
-    this.logsLoad.run(
-      this.auditService.getAllAuditLogs(this.currentPage(), this.pageSize(), action, search),
-      ({ data }) => {
-        this.logs.set(data.content);
-        this.totalPages.set(data.totalPages);
-        this.totalElements.set(data.totalElements);
-        this.filtered.set(!!action || !!search);
-      },
+    const page$ = this.auditService.getLogs(
+      this.scope(),
+      this.currentPage(),
+      this.pageSize(),
+      action,
+      search,
     );
+    this.logsLoad.run(page$, ({ data }) => {
+      this.logs.set(data.content);
+      this.totalPages.set(data.totalPages);
+      this.totalElements.set(data.totalElements);
+      this.filtered.set(!!action || !!search);
+    });
   }
 
   search(): void {

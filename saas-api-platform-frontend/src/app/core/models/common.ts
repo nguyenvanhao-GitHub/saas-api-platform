@@ -6,7 +6,6 @@ export interface ApiResponse<T> {
   path?: string;
   correlationId?: string;
   data: T;
-  errors?: Record<string, string>;
 }
 
 export interface PageResponse<T> {

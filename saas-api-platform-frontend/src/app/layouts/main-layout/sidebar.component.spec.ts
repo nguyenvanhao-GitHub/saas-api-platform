@@ -4,12 +4,14 @@ import { provideRouter } from '@angular/router';
 import en from '../../core/i18n/en.json';
 import vi from '../../core/i18n/vi.json';
 import { AuthService } from '../../core/services/auth.service';
+import { GatewayStatus, StatusService } from '../../core/services/status.service';
 import { NAV_SECTIONS } from './nav-items';
 import { SidebarComponent } from './sidebar.component';
 
 describe('SidebarComponent', () => {
   const admin = signal(false);
   const permissions = signal(new Set<string>());
+  const overall = signal<GatewayStatus>('UNKNOWN');
   const auth = {
     isAdmin: admin,
     can: (permission: string) => permissions().has(permission),
@@ -29,7 +31,11 @@ describe('SidebarComponent', () => {
     permissions.set(new Set());
     TestBed.configureTestingModule({
       imports: [SidebarComponent],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: StatusService, useValue: { overall } },
+      ],
     });
   });
 
@@ -54,5 +60,17 @@ describe('SidebarComponent', () => {
     const shown = links();
     expect(shown).toEqual(expect.arrayContaining(['/api-keys', '/tracing', '/admin/users']));
     expect(shown).not.toContain('/apis');
+  });
+
+  it('shows an outage on the dot of the status page', () => {
+    const fixture = TestBed.createComponent(SidebarComponent);
+    const dot = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('[data-testid="status-dot"]').className as string;
+    };
+    overall.set('ALL_SYSTEMS_OPERATIONAL');
+    expect(dot()).toContain('bg-emerald-400');
+    overall.set('MAJOR_OUTAGE');
+    expect(dot()).toContain('bg-rose-500');
   });
 });

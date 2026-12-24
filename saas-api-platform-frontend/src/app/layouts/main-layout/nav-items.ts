@@ -134,7 +134,20 @@ export const NAV_SECTIONS: NavSection[] = [
         route: '/invoices',
       },
       { label: 'nav.alerts', icon: 'bell', hover: 'group-hover:text-amber-400', route: '/alerts' },
-      { label: 'nav.teams', icon: 'users', hover: 'group-hover:text-indigo-400', route: '/teams' },
+      {
+        label: 'nav.teams',
+        icon: 'users',
+        hover: 'group-hover:text-indigo-400',
+        route: '/teams',
+        permission: 'member:read',
+      },
+      {
+        label: 'nav.activity',
+        icon: 'shield',
+        hover: 'group-hover:text-indigo-400',
+        route: '/activity',
+        permission: 'audit:read',
+      },
       {
         label: 'nav.billing_calculator',
         icon: 'calculator',
@@ -195,6 +208,12 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: 'user',
         hover: 'group-hover:text-rose-400',
         route: '/admin/users',
+      },
+      {
+        label: 'nav.admin_organizations',
+        icon: 'users',
+        hover: 'group-hover:text-rose-400',
+        route: '/admin/organizations',
       },
       {
         label: 'nav.admin_billing',

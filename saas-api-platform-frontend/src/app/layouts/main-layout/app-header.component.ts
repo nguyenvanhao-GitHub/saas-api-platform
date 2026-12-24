@@ -1,53 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  OnInit,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OrgSwitcherComponent } from '../../core/components/org-switcher.component';
-import { PublicStatusData } from '../../core/models';
 import { StatusService } from '../../core/services/status.service';
 import { LanguagePickerComponent } from '../../core/components/language-picker.component';
 import { TranslationService } from '../../core/services/translation.service';
+import { STATUS_BADGES } from './gateway-status';
 import { NotificationBellComponent } from './notification-bell.component';
-
-type GatewayStatus = PublicStatusData['overallStatus'] | 'UNKNOWN' | 'UNREACHABLE';
-
-const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> = {
-  ALL_SYSTEMS_OPERATIONAL: {
-    key: 'status.operational',
-    tone: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    dot: 'bg-emerald-400',
-  },
-  DEGRADED_PERFORMANCE: {
-    key: 'status.degraded',
-    tone: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    dot: 'bg-amber-400',
-  },
-  MAJOR_OUTAGE: {
-    key: 'status.outage',
-    tone: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-    dot: 'bg-rose-500',
-  },
-  UNREACHABLE: {
-    key: 'status.unreachable',
-    tone: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-    dot: 'bg-rose-500',
-  },
-  UNKNOWN: {
-    key: 'status.unknown',
-    tone: 'bg-slate-800 text-slate-400 border-slate-700',
-    dot: 'bg-slate-500',
-  },
-};
 
 /** Top bar: menu button (phones), gateway status, organization, notifications, language, docs, logout. */
 @Component({
@@ -113,10 +73,9 @@ const BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> 
     </header>
   `,
 })
-export class AppHeaderComponent implements OnInit {
+export class AppHeaderComponent {
   readonly i18n = inject(TranslationService);
-  private readonly statusService = inject(StatusService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly status = inject(StatusService);
 
   readonly menu = output<void>();
   readonly logout = output<void>();
@@ -126,22 +85,10 @@ export class AppHeaderComponent implements OnInit {
     ? `${new URL(environment.apiBaseUrl).origin}/docs`
     : '/docs';
 
-  private readonly status = signal<GatewayStatus>('UNKNOWN');
-  /** Badge driven by GET /public/status, refreshed every minute. */
-  readonly badge = computed(() => BADGES[this.status()]);
+  readonly badge = computed(() => STATUS_BADGES[this.status.overall()]);
 
-  ngOnInit(): void {
-    timer(0, 60_000)
-      .pipe(
-        switchMap(() =>
-          this.statusService.getPublicStatus().pipe(
-            map((res): GatewayStatus => res.data.overallStatus),
-            // Caught per request: an error reaching the timer would stop the checks for good.
-            catchError(() => of<GatewayStatus>('UNREACHABLE')),
-          ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((status) => this.status.set(status));
+  constructor() {
+    // While the header is there, so is the console; the dot in the menu follows too.
+    this.status.watch().pipe(takeUntilDestroyed()).subscribe();
   }
 }

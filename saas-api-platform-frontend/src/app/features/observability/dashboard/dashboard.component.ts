@@ -1,14 +1,13 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ReportService } from '../../../core/services/report.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { TrafficChartComponent } from '../../../core/components/traffic-chart.component';
-import { AnalyticsOverview, DeveloperDashboard } from '../../../core/models';
+import { AnalyticsOverview, DeveloperDashboard, UsageSummary } from '../../../core/models';
+import { LocalizedNumberPipe, MoneyPipe } from '../../../core/pipes/localized-number.pipe';
 import { GatewayApiService } from '../../gateway/gateway-api.service';
-import { UsageSummary } from '../../gateway/gateway.models';
 import { DashboardBillingComponent } from './dashboard-billing.component';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
@@ -19,9 +18,10 @@ import { loader } from '../../../core/utils/loader';
   standalone: true,
   imports: [
     CardTableDirective,
-    CommonModule,
     DashboardBillingComponent,
     LoadStateComponent,
+    LocalizedNumberPipe,
+    MoneyPipe,
     RouterLink,
     TrafficChartComponent,
   ],
@@ -132,10 +132,14 @@ import { loader } from '../../../core/utils/loader';
               </div>
             </div>
             <div class="text-2xl font-bold text-white">
-              {{ usage()?.totalRequests ?? 0 | number }}
+              {{ usage()?.totalRequests ?? 0 | appNumber }}
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
-              {{ i18n.t('dash.last_24h_success', { rate: usage()?.successRate ?? 0 }) }}
+              {{
+                i18n.t('dash.last_24h_success', {
+                  rate: (usage()?.successRate ?? 0 | appNumber) ?? '',
+                })
+              }}
             </p>
           </div>
 
@@ -159,13 +163,13 @@ import { loader } from '../../../core/utils/loader';
               </div>
             </div>
             <div class="text-2xl font-bold text-emerald-400">
-              {{ usage()?.requestsLastMinute ?? 0 }}
+              {{ usage()?.requestsLastMinute ?? 0 | appNumber }}
               <span class="text-xs text-slate-400 font-normal">req</span>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.last_60s') }}</p>
           </div>
 
-          <!-- Rate Limit Remaining -->
+          <!-- Latency -->
           <div class="glass-card p-5 rounded-2xl border border-slate-800">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
@@ -185,14 +189,14 @@ import { loader } from '../../../core/utils/loader';
               </div>
             </div>
             <div class="text-2xl font-bold text-white">
-              {{ usage()?.p95LatencyMs ?? 0 }}
+              {{ usage()?.p95LatencyMs ?? 0 | appNumber }}
               <span class="text-xs text-slate-400 font-normal">ms</span>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
               {{
                 i18n.t('dash.latency_summary', {
-                  avg: usage()?.avgLatencyMs ?? 0,
-                  limited: usage()?.rateLimited ?? 0,
+                  avg: (usage()?.avgLatencyMs ?? 0 | appNumber) ?? '',
+                  limited: (usage()?.rateLimited ?? 0 | appNumber) ?? '',
                 })
               }}
             </p>
@@ -218,18 +222,18 @@ import { loader } from '../../../core/utils/loader';
               </div>
             </div>
             <div class="text-2xl font-bold text-white">
-              {{ dashboard() ? (dashboard()?.totalSpent | currency: 'USD') : '—' }}
+              {{ (dashboard()?.totalSpent | appMoney) ?? '—' }}
             </div>
             <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
           </div>
         </div>
       </app-load-state>
-      <!-- 7-Day Interactive API Traffic Chart -->
+      <!-- Traffic of the last 24 hours -->
       <app-load-state [of]="trafficLoad" (retry)="loadTraffic()">
         <div class="space-y-8">
           <app-traffic-chart [points]="analytics()?.timeSeries ?? []"></app-traffic-chart>
 
-          <!-- Real-Time Status & Top Endpoints Grid -->
+          <!-- Response codes and the busiest endpoints -->
           @if (analytics()) {
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <!-- HTTP Status Breakdown -->
@@ -241,7 +245,11 @@ import { loader } from '../../../core/utils/loader';
                   <span
                     class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
                   >
-                    {{ i18n.t('dash.success_rate', { rate: analytics()?.successRate ?? 0 }) }}
+                    {{
+                      i18n.t('dash.success_rate', {
+                        rate: (analytics()?.successRate ?? 0 | appNumber) ?? '',
+                      })
+                    }}
                   </span>
                 </div>
                 <div class="space-y-3 pt-2">
@@ -249,7 +257,7 @@ import { loader } from '../../../core/utils/loader';
                     <div>
                       <div class="flex justify-between text-xs font-semibold mb-1">
                         <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
-                        <span class="text-white font-mono">{{ bar.percent }}%</span>
+                        <span class="text-white font-mono">{{ bar.percent | appNumber }}%</span>
                       </div>
                       <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
                         <div
@@ -266,13 +274,13 @@ import { loader } from '../../../core/utils/loader';
                     <span
                       >{{ i18n.t('dash.avg_latency') }}
                       <strong class="text-brand-400 font-mono"
-                        >{{ analytics()?.avgLatencyMs }}ms</strong
+                        >{{ analytics()?.avgLatencyMs | appNumber }} ms</strong
                       ></span
                     >
                     <span
                       >{{ i18n.t('dash.rate_limited') }}
                       <strong class="text-amber-400 font-mono"
-                        >{{ analytics()?.rateLimitBlocks }} req</strong
+                        >{{ analytics()?.rateLimitBlocks | appNumber }} req</strong
                       ></span
                     >
                   </div>
@@ -315,10 +323,10 @@ import { loader } from '../../../core/utils/loader';
                             >
                           </td>
                           <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
-                            {{ ep.callCount | number }}
+                            {{ ep.callCount | appNumber }}
                           </td>
                           <td class="py-2.5 text-right font-mono text-slate-300">
-                            {{ ep.avgLatencyMs }}ms
+                            {{ ep.avgLatencyMs | appNumber }} ms
                           </td>
                         </tr>
                       }

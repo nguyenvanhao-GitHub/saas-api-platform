@@ -71,6 +71,12 @@
   </button>
   <p class="access-bottom">
     {{ i18n.t('auth.have_account') }}
-    <a class="access-link" routerLink="/login">{{ i18n.t('auth.login_link') }}</a>
+    <a
+      class="access-link"
+      routerLink="/login"
+      queryParamsHandling="preserve"
+      [preserveFragment]="true"
+      >{{ i18n.t('auth.login_link') }}</a
+    >
   </p>
 </form>

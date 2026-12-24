@@ -49,52 +49,53 @@ import { Action } from '../../../core/utils/action';
           (closed)="showModal.set(false)"
           [busy]="saving.busy()"
         >
-          <div>
-            <label
-              for="alert-threshold"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('alerts.field_threshold') }} ({{ threshold }}%)</label
-            >
-            <input
-              id="alert-threshold"
-              type="range"
-              min="10"
-              max="100"
-              step="5"
-              [(ngModel)]="threshold"
-              class="w-full accent-brand-500 h-2 bg-slate-800 rounded-lg cursor-pointer"
-            />
-            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
-              <span>10%</span>
-              <span>{{ t('alerts.full_quota') }}</span>
+          <form ngNativeValidate (ngSubmit)="saveAlert()" class="space-y-4">
+            <div>
+              <label
+                for="alert-threshold"
+                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+                >{{ t('alerts.field_threshold') }} ({{ threshold }}%)</label
+              >
+              <input
+                id="alert-threshold"
+                name="threshold"
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                [(ngModel)]="threshold"
+                class="w-full accent-brand-500 h-2 bg-slate-800 rounded-lg cursor-pointer"
+              />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>10%</span>
+                <span>{{ t('alerts.full_quota') }}</span>
+              </div>
             </div>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              {{ t('alerts.field_channel') }}
-            </p>
-            <div
-              class="p-3 rounded-xl border border-brand-500 bg-brand-500/20 text-brand-400 text-xs font-semibold"
-            >
-              {{ t('alerts.channel_in_app') }}
+            <div>
+              <p class="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                {{ t('alerts.field_channel') }}
+              </p>
+              <div
+                class="p-3 rounded-xl border border-brand-500 bg-brand-500/20 text-brand-400 text-xs font-semibold"
+              >
+                {{ t('alerts.channel_in_app') }}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">{{ t('alerts.channel_hint') }}</p>
             </div>
-            <p class="text-[11px] text-slate-500 mt-1.5">{{ t('alerts.channel_hint') }}</p>
-          </div>
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-            <button
-              (click)="showModal.set(false)"
-              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
-            >
-              {{ t('btn.cancel') }}
-            </button>
-            <button
-              (click)="saveAlert()"
-              [disabled]="saving.busy()"
-              class="disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
-            >
-              {{ t('btn.save') }}
-            </button>
-          </div>
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                type="button"
+                (click)="showModal.set(false)"
+                [disabled]="saving.busy()"
+                class="btn-plain"
+              >
+                {{ t('btn.cancel') }}
+              </button>
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ t('btn.save') }}
+              </button>
+            </div>
+          </form>
         </app-dialog>
       }
 
@@ -140,7 +141,7 @@ import { Action } from '../../../core/utils/action';
                       <span class="text-slate-200">{{ a.destination }}</span>
                     </p>
                   }
-                  <p class="text-[11px] text-slate-500">
+                  <p class="text-[11px] text-slate-400">
                     {{ t('alerts.created_at', { date: (a.createdAt | appDate: 'short') ?? '' }) }}
                   </p>
                 </div>
@@ -213,14 +214,14 @@ export class AlertsComponent implements OnInit {
         this.showModal.set(false);
         this.loadAlerts();
       },
-      error: (err) => this.toastService.error(err.error?.message || this.t('alerts.save_failed')),
+      error: this.failed('alerts.save_failed'),
     });
   }
 
   testAlert(id: string): void {
     this.changing.run(this.alertService.testAlert(id), {
       next: () => this.toastService.success(this.t('alerts.test_sent')),
-      error: (err) => this.toastService.error(err.error?.message || this.t('alerts.test_failed')),
+      error: this.failed('alerts.test_failed'),
     });
   }
 
@@ -231,7 +232,11 @@ export class AlertsComponent implements OnInit {
         this.toastService.success(this.t('alerts.deleted'));
         this.loadAlerts();
       },
-      error: (err) => this.toastService.error(err.error?.message || this.t('alerts.delete_failed')),
+      error: this.failed('alerts.delete_failed'),
     });
+  }
+
+  private failed(message: string): (error: unknown) => void {
+    return (error) => this.toastService.failure(error, this.t(message));
   }
 }

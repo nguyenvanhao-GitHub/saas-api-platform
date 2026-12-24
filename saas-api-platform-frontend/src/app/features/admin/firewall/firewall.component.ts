@@ -1,15 +1,14 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-
 import { FormsModule } from '@angular/forms';
 import { FirewallScope, FirewallService } from '../../../core/services/firewall.service';
 import { HasPermissionDirective } from '../../../core/directives/has-permission.directive';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CreateFirewallDto, IpFirewallRule } from '../../../core/models';
-import { HttpErrorResponse } from '@angular/common/http';
 import { DialogComponent } from '../../../core/components/dialog.component';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { LocalizedNumberPipe } from '../../../core/pipes/localized-number.pipe';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { loader } from '../../../core/utils/loader';
 import { Action } from '../../../core/utils/action';
@@ -23,6 +22,7 @@ import { Action } from '../../../core/utils/action';
     FormsModule,
     HasPermissionDirective,
     LoadStateComponent,
+    LocalizedNumberPipe,
   ],
   template: `
     <div class="space-y-8">
@@ -57,62 +57,51 @@ import { Action } from '../../../core/utils/action';
           width="28rem"
           [busy]="saving.busy()"
         >
-          <div>
-            <label
-              for="firewall-newRuleType"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('firewall.field_action') }}</label
-            >
-            <select
-              id="firewall-newRuleType"
-              [(ngModel)]="newRuleType"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-rose-500"
-            >
-              <option value="DENY">{{ t('firewall.deny_option') }}</option>
-              <option value="ALLOW">{{ t('firewall.allow_option') }}</option>
-            </select>
-          </div>
-          <div>
-            <label
-              for="firewall-newCidr"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('firewall.field_cidr') }}</label
-            >
-            <input
-              id="firewall-newCidr"
-              [(ngModel)]="newCidr"
-              [placeholder]="t('firewall.cidr_placeholder')"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs font-mono outline-none focus:border-rose-500"
-            />
-          </div>
-          <div>
-            <label
-              for="firewall-newDesc"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ t('firewall.field_desc') }}</label
-            >
-            <input
-              id="firewall-newDesc"
-              [(ngModel)]="newDesc"
-              [placeholder]="t('firewall.desc_placeholder')"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-rose-500"
-            />
-          </div>
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-            <button
-              (click)="showCreateModal.set(false)"
-              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
-            >
-              {{ t('btn.cancel') }}
-            </button>
-            <button
-              (click)="createRule()"
-              [disabled]="saving.busy()"
-              class="disabled:opacity-50 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all"
-            >
-              {{ t('btn.save') }}
-            </button>
-          </div>
+          <form ngNativeValidate (ngSubmit)="createRule()" class="space-y-4">
+            <label class="field-label">
+              {{ t('firewall.field_action') }}
+              <select name="type" [(ngModel)]="newRuleType" class="field">
+                <option value="DENY">{{ t('firewall.deny_option') }}</option>
+                <option value="ALLOW">{{ t('firewall.allow_option') }}</option>
+              </select>
+            </label>
+            <label class="field-label">
+              {{ t('firewall.field_cidr') }}
+              <input
+                name="cidr"
+                required
+                maxlength="64"
+                pattern="\\s*[0-9a-fA-F.:\\/]+\\s*"
+                [title]="t('firewall.cidr_placeholder')"
+                [(ngModel)]="newCidr"
+                [placeholder]="t('firewall.cidr_placeholder')"
+                class="field font-mono"
+              />
+            </label>
+            <label class="field-label">
+              {{ t('firewall.field_desc') }}
+              <input
+                name="description"
+                maxlength="255"
+                [(ngModel)]="newDesc"
+                [placeholder]="t('firewall.desc_placeholder')"
+                class="field"
+              />
+            </label>
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                type="button"
+                (click)="showCreateModal.set(false)"
+                [disabled]="saving.busy()"
+                class="btn-plain"
+              >
+                {{ t('btn.cancel') }}
+              </button>
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ t('btn.save') }}
+              </button>
+            </div>
+          </form>
         </app-dialog>
       }
 
@@ -160,7 +149,7 @@ import { Action } from '../../../core/utils/action';
                       {{ r.description || t('firewall.no_desc') }}
                     </td>
                     <td class="py-4 px-6 text-center font-mono font-bold text-rose-400">
-                      {{ t('firewall.hits', { n: r.blockedHits }) }}
+                      {{ t('firewall.hits', { n: r.blockedHits | appNumber }) }}
                     </td>
                     <td class="py-4 px-6">
                       <span
@@ -177,14 +166,14 @@ import { Action } from '../../../core/utils/action';
                         "
                       >
                         <button
-                          (click)="toggleRule(r.id)"
+                          (click)="toggleRule(r)"
                           [disabled]="changing.busy()"
                           class="px-2.5 py-1.5 disabled:opacity-50 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
                         >
                           {{ r.isActive ? t('common.disable') : t('common.enable') }}
                         </button>
                         <button
-                          (click)="deleteRule(r.id)"
+                          (click)="deleteRule(r)"
                           [disabled]="changing.busy()"
                           [attr.aria-label]="t('btn.delete')"
                           class="p-1.5 disabled:opacity-50 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
@@ -246,17 +235,13 @@ export class FirewallComponent implements OnInit {
     );
   }
 
-  createRule(): void {
-    if (!this.newCidr.trim()) {
-      this.toastService.warning(this.t('firewall.cidr_required'));
-      return;
-    }
-
+  async createRule(): Promise<void> {
     const rule = {
       ruleType: this.newRuleType,
       cidrIp: this.newCidr.trim(),
-      description: this.newDesc,
+      description: this.newDesc.trim(),
     };
+    if (rule.ruleType === 'ALLOW' && !(await this.mayRestrict(rule.cidrIp))) return;
     this.saving.run(this.firewallService.createRule(this.scope(), rule), {
       next: () => {
         this.toastService.success(this.t('firewall.created'));
@@ -266,32 +251,44 @@ export class FirewallComponent implements OnInit {
         this.newDesc = '';
         this.loadRules();
       },
-      error: (err) => this.fail(err, 'firewall.create_failed'),
+      error: this.failed('firewall.create_failed'),
     });
   }
 
-  toggleRule(id: string): void {
+  async toggleRule({ id, ruleType, isActive, cidrIp }: IpFirewallRule): Promise<void> {
+    if (ruleType === 'ALLOW' && !isActive && !(await this.mayRestrict(cidrIp))) return;
     this.changing.run(this.firewallService.toggleRule(this.scope(), id), {
       next: () => {
         this.toastService.success(this.t('firewall.toggled'));
         this.loadRules();
       },
-      error: (err) => this.fail(err, 'common.action_failed'),
+      error: this.failed('common.action_failed'),
     });
   }
 
-  async deleteRule(id: string): Promise<void> {
-    if (!(await this.confirm.ask(this.t('firewall.confirm_delete'), this.t('btn.delete')))) return;
+  async deleteRule({ id, cidrIp }: IpFirewallRule): Promise<void> {
+    const question = this.t('firewall.confirm_delete', { cidr: cidrIp });
+    if (!(await this.confirm.ask(question, this.t('btn.delete')))) return;
     this.changing.run(this.firewallService.deleteRule(this.scope(), id), {
       next: () => {
         this.toastService.success(this.t('firewall.deleted'));
         this.loadRules();
       },
-      error: (err) => this.fail(err, 'common.action_failed'),
+      error: this.failed('common.action_failed'),
     });
   }
 
-  private fail(err: HttpErrorResponse, key: string): void {
-    this.toastService.error(err.error?.detail || this.t(key));
+  /**
+   * The first active "allow" turns the list into the only addresses that get in,
+   * so everybody else is refused from then on. That needs a question.
+   */
+  private async mayRestrict(cidr: string): Promise<boolean> {
+    if (this.rules().some((rule) => rule.ruleType === 'ALLOW' && rule.isActive)) return true;
+    const question = `firewall.confirm_first_allow_${this.scope()}`;
+    return this.confirm.ask(this.t(question, { cidr }), this.t('firewall.restrict'));
+  }
+
+  private failed(key: string): (error: unknown) => void {
+    return (error) => this.toastService.failure(error, this.t(key));
   }
 }

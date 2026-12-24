@@ -27,12 +27,13 @@ export class SubscriptionService {
   }
 
   getAllSubscriptions(
-    page: number = 0,
-    size: number = 10,
+    page: number,
+    size: number,
     status = '',
+    search = '',
   ): Observable<ApiResponse<PageResponse<AdminSubscription>>> {
     return this.http.get<ApiResponse<PageResponse<AdminSubscription>>>(`${this.apiUrl}/admin`, {
-      params: { page, size, ...(status ? { status } : {}) },
+      params: { page, size, ...(status ? { status } : {}), ...(search ? { search } : {}) },
     });
   }
 }

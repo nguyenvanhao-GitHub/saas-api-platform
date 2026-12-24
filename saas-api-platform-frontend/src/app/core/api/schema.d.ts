@@ -13,6 +13,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /**
+     * Send a password reset link by email
+     * @description Also answers 204 when no account has this address; no email is sent then.
+     */
     post: operations['AuthController_forgot'];
     delete?: never;
     options?: never;
@@ -29,6 +33,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Set a new password with the emailed token; every session ends */
     post: operations['AuthController_reset'];
     delete?: never;
     options?: never;
@@ -45,6 +50,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Send a link to verify the email address of the current user */
     post: operations['AuthController_requestVerification'];
     delete?: never;
     options?: never;
@@ -61,6 +67,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Verify the email address with the emailed token */
     post: operations['AuthController_verify'];
     delete?: never;
     options?: never;
@@ -77,7 +84,25 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Join the organization an invitation is for */
     post: operations['AuthController_accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/change-password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Change the password; every other session is signed out */
+    post: operations['AuthController_changePassword'];
     delete?: never;
     options?: never;
     head?: never;
@@ -207,23 +232,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/users/change-password': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Change the current password */
-    post: operations['UsersController_changePassword'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/users': {
     parameters: {
       query?: never;
@@ -279,6 +287,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/current': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename the active organization; its slug and addresses stay */
+    patch: operations['OrganizationsController_rename'];
+    trace?: never;
+  };
   '/api/v1/teams': {
     parameters: {
       query?: never;
@@ -296,6 +321,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/teams/leave': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Leave the active organization; refresh the session afterwards */
+    post: operations['TeamsController_leave'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/teams/transfer-ownership': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner: hand the organization over and become an administrator */
+    post: operations['TeamsController_transfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/teams/invite': {
     parameters: {
       query?: never;
@@ -305,6 +364,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Invite somebody by email, or send the invitation again */
     post: operations['TeamsController_invite'];
     delete?: never;
     options?: never;
@@ -325,6 +385,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Change the role of a member; every session of theirs ends */
     patch: operations['TeamsController_updateRole'];
     trace?: never;
   };
@@ -338,10 +399,48 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** Remove a member, or take an invitation back */
     delete: operations['TeamsController_remove'];
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/organizations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin: organizations with their owner, newest first */
+    get: operations['AdminOrganizationsController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/organizations/{id}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Admin: suspend an organization or let it go on
+     * @description The gateway answers 403 ORGANIZATION_SUSPENDED at once. Members can still sign in, pay invoices and open tickets; the owner is told the reason.
+     */
+    patch: operations['AdminOrganizationsController_setStatus'];
     trace?: never;
   };
   '/api/v1/upstream-apis': {
@@ -351,6 +450,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** APIs of the active organization, oldest first */
     get: operations['UpstreamApisController_list'];
     put?: never;
     /** Register an upstream API. Private / internal addresses are refused. */
@@ -368,12 +468,15 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** One API of the active organization */
     get: operations['UpstreamApisController_get'];
     put?: never;
     post?: never;
+    /** Take an API off the gateway at once. Its slug can be used again. */
     delete: operations['UpstreamApisController_remove'];
     options?: never;
     head?: never;
+    /** Change or pause an API. Keys limited to it follow a new slug. */
     patch: operations['UpstreamApisController_update'];
     trace?: never;
   };
@@ -384,6 +487,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Keys of the active organization, newest first */
     get: operations['ApiKeysController_list'];
     put?: never;
     /** Create a key. The full key is returned once and never stored. */
@@ -392,6 +496,24 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/api/v1/api-keys/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke a key for good. It stops working at once. */
+    delete: operations['ApiKeysController_revoke'];
+    options?: never;
+    head?: never;
+    /** Change the name, scope, limits or expiry of a key. It stays the same. */
+    patch: operations['ApiKeysController_update'];
     trace?: never;
   };
   '/api/v1/api-keys/{id}/toggle': {
@@ -407,23 +529,8 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Pause a key, or switch it on again */
     patch: operations['ApiKeysController_toggle'];
-    trace?: never;
-  };
-  '/api/v1/api-keys/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['ApiKeysController_revoke'];
-    options?: never;
-    head?: never;
-    patch?: never;
     trace?: never;
   };
   '/api/v1/firewall': {
@@ -433,8 +540,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** IP rules of the active organization, newest first */
     get: operations['FirewallController_list'];
     put?: never;
+    /** Refuse an address or range, or let only the listed ones in */
     post: operations['FirewallController_create'];
     delete?: never;
     options?: never;
@@ -455,6 +564,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Pause an IP rule, or switch it on again */
     patch: operations['FirewallController_toggle'];
     trace?: never;
   };
@@ -468,6 +578,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** Delete an IP rule */
     delete: operations['FirewallController_remove'];
     options?: never;
     head?: never;
@@ -481,8 +592,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Admin: IP rules that apply to every organization, newest first */
     get: operations['PlatformFirewallController_list'];
     put?: never;
+    /** Admin: add an IP rule for every organization */
     post: operations['PlatformFirewallController_create'];
     delete?: never;
     options?: never;
@@ -503,6 +616,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Admin: pause a platform IP rule, or switch it on again */
     patch: operations['PlatformFirewallController_toggle'];
     trace?: never;
   };
@@ -516,6 +630,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** Admin: delete a platform IP rule */
     delete: operations['PlatformFirewallController_remove'];
     options?: never;
     head?: never;
@@ -529,6 +644,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Masking policies of the active organization, newest first */
     get: operations['EndpointPoliciesController_list'];
     put?: never;
     /** Mask personal data (email, phone, card numbers) on matching paths */
@@ -552,6 +668,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Pause a masking policy, or switch it on again */
     patch: operations['EndpointPoliciesController_toggle'];
     trace?: never;
   };
@@ -565,6 +682,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** Delete a masking policy */
     delete: operations['EndpointPoliciesController_remove'];
     options?: never;
     head?: never;
@@ -663,6 +781,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** The 50 latest gateway calls that match */
     get: operations['TracesController_recent'];
     put?: never;
     post?: never;
@@ -679,6 +798,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** How long each stage of one gateway call took */
     get: operations['TracesController_waterfall'];
     put?: never;
     post?: never;
@@ -695,6 +815,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Admin: totals of the whole platform */
     get: operations['DashboardsController_admin'];
     put?: never;
     post?: never;
@@ -711,6 +832,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Usage, active plans and latest invoices of the active organization */
     get: operations['DashboardsController_developer'];
     put?: never;
     post?: never;
@@ -727,8 +849,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Usage alerts of the active organization, newest first */
     get: operations['AlertsController_list'];
     put?: never;
+    /** Notify me once a month when this share of the included calls is used */
     post: operations['AlertsController_create'];
     delete?: never;
     options?: never;
@@ -746,6 +870,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
+    /** Delete a usage alert */
     delete: operations['AlertsController_remove'];
     options?: never;
     head?: never;
@@ -761,6 +886,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Send me a test notification; the alert itself stays armed */
     post: operations['AlertsController_test'];
     delete?: never;
     options?: never;
@@ -775,6 +901,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** My notifications, newest first */
     get: operations['NotificationsController_mine'];
     put?: never;
     post?: never;
@@ -791,6 +918,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** How many of my notifications are unread */
     get: operations['NotificationsController_unreadCount'];
     put?: never;
     post?: never;
@@ -813,6 +941,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
+    /** Mark one notification as read */
     patch: operations['NotificationsController_markRead'];
     trace?: never;
   };
@@ -825,6 +954,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Mark all my notifications as read */
     post: operations['NotificationsController_markAllRead'];
     delete?: never;
     options?: never;
@@ -841,6 +971,179 @@ export interface paths {
     };
     /** Admin: audit trail of the platform, newest first */
     get: operations['AuditLogsController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/audit-logs/organization': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Audit trail of the active organization, newest first */
+    get: operations['AuditLogsController_organization'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Webhook endpoints of the active organization */
+    get: operations['WebhooksController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Register an endpoint. Internal / private addresses are rejected.
+     * @description The response carries the signing secret; it is not shown again.
+     */
+    post: operations['WebhooksController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations['WebhooksController_remove'];
+    options?: never;
+    head?: never;
+    /** Change the address or events, or pause it; the secret stays */
+    patch: operations['WebhooksController_update'];
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/rotate-secret': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Replace the signing secret; the new one is shown once */
+    post: operations['WebhooksController_rotateSecret'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send a real HMAC-signed ping and return the delivery result */
+    post: operations['WebhooksController_test'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/failed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The latest 100 events that could not be delivered */
+    get: operations['WebhooksController_failed'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/replay': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send every event that could not be delivered again */
+    post: operations['WebhooksController_replayAll'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/replay/{eventId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send one event again; its id stays the same */
+    post: operations['WebhooksController_replay'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/webhooks/{id}/logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The latest 50 delivery attempts */
+    get: operations['WebhooksController_logs'];
     put?: never;
     post?: never;
     delete?: never;
@@ -891,6 +1194,7 @@ export interface paths {
       cookie?: never;
     };
     get: operations['ProductsController_get'];
+    /** Change a plan for later purchases; customers keep their terms */
     put: operations['ProductsController_update'];
     post?: never;
     delete: operations['ProductsController_remove'];
@@ -942,7 +1246,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Subscribe the organization to a plan, optionally with a coupon */
+    /** Buy a plan, optionally with a coupon. The plan held until now ends */
     post: operations['SubscriptionsController_subscribe'];
     delete?: never;
     options?: never;
@@ -959,7 +1263,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Cancel a plan now; months that already ended are still invoiced */
+    /** Cancel a plan now; the month is invoiced up to this moment */
     post: operations['SubscriptionsController_cancel'];
     delete?: never;
     options?: never;
@@ -1031,6 +1335,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/invoices/estimate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The invoice of the running month so far */
+    get: operations['InvoicesController_estimate'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/invoices/generate': {
     parameters: {
       query?: never;
@@ -1082,6 +1403,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/invoices/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin: withdraw an unpaid invoice, with the reason */
+    post: operations['InvoicesController_cancel'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/invoices/export/csv': {
     parameters: {
       query?: never;
@@ -1089,6 +1427,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Every invoice of the active organization as a CSV file */
     get: operations['InvoicesController_exportCsv'];
     put?: never;
     post?: never;
@@ -1105,6 +1444,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** One invoice as a PDF file */
     get: operations['InvoicesController_pdf'];
     put?: never;
     post?: never;
@@ -1114,16 +1454,51 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/payments/sandbox': {
+  '/api/v1/payments/options': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations['PaymentsController_sandbox'];
+    /** How invoices are issued and paid on this installation */
+    get: operations['PaymentsController_options'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/payments/admin': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin: bank transfers, by default those that need a decision */
+    get: operations['PaymentsController_review'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/payments/admin/{id}/resolve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin: count a transfer towards an invoice, or record its refund */
+    post: operations['PaymentsController_resolve'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1180,141 +1555,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/webhooks/me': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Webhook endpoints of the active organization */
-    get: operations['WebhooksController_list'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Register an endpoint. Internal / private addresses are rejected.
-     * @description The response carries the signing secret; it is not shown again.
-     */
-    post: operations['WebhooksController_create'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}/rotate-secret': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Replace the signing secret; the new one is shown once */
-    post: operations['WebhooksController_rotateSecret'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['WebhooksController_remove'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}/test': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Send a real HMAC-signed ping and return the delivery result */
-    post: operations['WebhooksController_test'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}/failed': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['WebhooksController_failed'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}/replay/{eventId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['WebhooksController_replay'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/webhooks/{id}/logs': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['WebhooksController_logs'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/support-tickets': {
     parameters: {
       query?: never;
@@ -1322,7 +1562,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List tickets with an SLA summary (staff see every ticket and internal notes) */
+    /**
+     * List tickets with a summary by status
+     * @description Members see the tickets they opened in the current organization, its owner and administrators all of its tickets, support staff every ticket with internal notes.
+     */
     get: operations['SupportTicketsController_list'];
     put?: never;
     /** Open a ticket; SLA deadlines are derived from its priority */
@@ -1346,7 +1589,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Move a ticket through the workflow (staff only) */
+    /** Move a ticket through the workflow or hand it over (staff only) */
     patch: operations['SupportTicketsController_transition'];
     trace?: never;
   };
@@ -1359,7 +1602,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Comment on a ticket; internal notes are staff only */
+    /**
+     * Comment on a ticket; internal notes are staff only
+     * @description A reply of the customer takes a waiting, resolved or closed ticket up again.
+     */
     post: operations['SupportTicketsController_comment'];
     delete?: never;
     options?: never;
@@ -1374,6 +1620,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Whether the process answers at all */
     get: operations['HealthController_live'];
     put?: never;
     post?: never;
@@ -1390,7 +1637,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Readiness probe */
+    /** Whether PostgreSQL and Redis answer too; 503 if not */
     get: operations['HealthController_health'];
     put?: never;
     post?: never;
@@ -1448,6 +1695,8 @@ export interface components {
       slug: string;
       /** @enum {string} */
       role: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+      /** @description An administrator stopped the API traffic of the organization */
+      suspended: boolean;
     };
     AuthSessionResponse: {
       verificationRequired: boolean;
@@ -1475,6 +1724,10 @@ export interface components {
        */
       permissions: string[];
     };
+    ChangePasswordDto: {
+      currentPassword: string;
+      newPassword: string;
+    };
     RegisterDto: {
       /** @example dev@example.com */
       email: string;
@@ -1494,21 +1747,143 @@ export interface components {
     SwitchOrganizationDto: {
       organizationId: string;
     };
+    SessionClaimsResponse: {
+      /** Format: uuid */
+      userId: string;
+      /** @example dev@acme.test */
+      email: string;
+      /**
+       * @description Platform role (ADMIN runs the platform)
+       * @enum {string}
+       */
+      role: 'ADMIN' | 'USER';
+      /**
+       * Format: uuid
+       * @description The organization the session acts in
+       */
+      orgId: string;
+      /**
+       * @description Role in that organization
+       * @enum {string}
+       */
+      orgRole: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+      /** @description Most changes are refused until the email address is verified */
+      verificationRequired: boolean;
+      /**
+       * @example [
+       *       "apikey:read",
+       *       "usage:read"
+       *     ]
+       */
+      permissions: string[];
+    };
+    UserResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example dev@acme.test */
+      email: string;
+      /** @example Dev Nguyen */
+      fullName: string;
+      /**
+       * @description Platform role (ADMIN runs the platform)
+       * @enum {string}
+       */
+      role: 'ADMIN' | 'USER';
+      /**
+       * @description A locked account cannot sign in
+       * @enum {string}
+       */
+      status: 'ACTIVE' | 'LOCKED';
+      /** Format: date-time */
+      createdAt: string;
+    };
     UpdateProfileDto: {
       /** @example Nguyễn Văn A */
       fullName: string;
     };
-    ChangePasswordDto: {
-      currentPassword: string;
-      newPassword: string;
+    PageDto: {
+      /**
+       * @description Starts at 1, unlike the `page` parameter
+       * @example 1
+       */
+      pageNumber: number;
+      /** @example 10 */
+      pageSize: number;
+      /** @example 42 */
+      totalElements: number;
+      /** @example 5 */
+      totalPages: number;
+      isFirst: boolean;
+      isLast: boolean;
+      hasNext: boolean;
+      hasPrevious: boolean;
     };
     SetUserStatusDto: {
       /** @enum {string} */
       status: 'ACTIVE' | 'LOCKED';
     };
+    MyOrganizationResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example Acme */
+      name: string;
+      /** @example acme */
+      slug: string;
+      /** @enum {string} */
+      role: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+      /** @description An administrator stopped the API traffic of the organization */
+      suspended: boolean;
+      /** @description The one the session acts in */
+      current: boolean;
+    };
     CreateOrganizationDto: {
       /** @example Acme Payments */
       name: string;
+    };
+    RenameOrganizationDto: {
+      /** @example Acme Payments */
+      name: string;
+    };
+    MemberUserResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example teammate@example.com */
+      email: string;
+      /** @example Dev Nguyen */
+      fullName: string;
+    };
+    TeamMemberResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example teammate@example.com */
+      invitedEmail: string;
+      /** @enum {string} */
+      role: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+      /**
+       * @description PENDING until the invitation is accepted
+       * @enum {string}
+       */
+      status: 'PENDING' | 'ACTIVE' | 'REVOKED';
+      /** Format: date-time */
+      createdAt: string;
+      /** @description Null until the invitation is accepted */
+      user: components['schemas']['MemberUserResponse'] | null;
+    };
+    TeamResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example Acme */
+      name: string;
+      /** @example acme-1a2b3c */
+      slug: string;
+      members: components['schemas']['TeamMemberResponse'][];
+    };
+    TransferOwnershipDto: {
+      /**
+       * Format: uuid
+       * @description A member who has joined
+       */
+      memberId: string;
     };
     InviteMemberDto: {
       /** @example teammate@example.com */
@@ -1522,6 +1897,97 @@ export interface components {
     UpdateMemberRoleDto: {
       /** @enum {string} */
       role: 'OWNER' | 'ADMIN' | 'DEVELOPER' | 'SUPPORT' | 'VIEWER';
+    };
+    AdminOrganizationResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example Acme */
+      name: string;
+      /** @example acme-1a2b3c */
+      slug: string;
+      /** @example owner@acme.test */
+      ownerEmail: string;
+      /**
+       * @description Members who have joined
+       * @example 4
+       */
+      members: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      suspendedAt: string | null;
+      suspendedReason: string | null;
+    };
+    SetOrganizationStatusDto: {
+      suspended: boolean;
+      /**
+       * @description Required to suspend; the owner reads it
+       * @example Invoice INV-2026-0001 is overdue
+       */
+      reason?: string;
+    };
+    UpstreamApiListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description URL segment: /gw/{org}/{slug}/...
+       * @example fx-rates
+       */
+      slug: string;
+      /** @example FX rates */
+      name: string;
+      description: string | null;
+      /** @example https://api.example.com/v1 */
+      baseUrl: string;
+      /** @example 5000 */
+      timeoutMs: number;
+      /**
+       * @description Successful GET responses are cached this long (seconds, 0 = off)
+       * @example 30
+       */
+      cacheTtlSeconds: number;
+      /**
+       * @description Caps the limit of each key on this API
+       * @example 600
+       */
+      rateLimitPerMinute: number;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * @description Where customers call it
+       * @example /gw/acme/fx-rates
+       */
+      gatewayPath: string;
+    };
+    UpstreamApiResponse: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description URL segment: /gw/{org}/{slug}/...
+       * @example fx-rates
+       */
+      slug: string;
+      /** @example FX rates */
+      name: string;
+      description: string | null;
+      /** @example https://api.example.com/v1 */
+      baseUrl: string;
+      /** @example 5000 */
+      timeoutMs: number;
+      /**
+       * @description Successful GET responses are cached this long (seconds, 0 = off)
+       * @example 30
+       */
+      cacheTtlSeconds: number;
+      /**
+       * @description Caps the limit of each key on this API
+       * @example 600
+       */
+      rateLimitPerMinute: number;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
     };
     CreateUpstreamApiDto: {
       /**
@@ -1640,12 +2106,61 @@ export interface components {
        *     ]
        */
       allowedApis?: string[];
-      /** @example 203.0.113.0/24, 198.51.100.7 */
+      /**
+       * @description Addresses or CIDR ranges, comma separated. Empty = every address
+       * @example 203.0.113.0/24, 2001:db8::/32
+       */
       ipWhitelist?: string;
       /** @default 60 */
       rateLimitPerMinute: number;
-      /** @example 2027-12-31T00:00:00.000Z */
-      expiresAt?: string;
+      /**
+       * @description null = never expires
+       * @example 2027-12-31T00:00:00.000Z
+       */
+      expiresAt?: string | null;
+    };
+    UpdateApiKeyDto: {
+      /** @example Production backend */
+      keyName?: string;
+      /**
+       * @description Empty = every API
+       * @example [
+       *       "fx-rates"
+       *     ]
+       */
+      allowedApis?: string[];
+      /**
+       * @description Addresses or CIDR ranges, comma separated. Empty = every address
+       * @example 203.0.113.0/24, 2001:db8::/32
+       */
+      ipWhitelist?: string;
+      /** @default 60 */
+      rateLimitPerMinute: number;
+      /**
+       * @description null = never expires
+       * @example 2027-12-31T00:00:00.000Z
+       */
+      expiresAt?: string | null;
+    };
+    FirewallRuleResponse: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description DENY wins. With an active ALLOW rule, addresses that match none are refused
+       * @enum {string}
+       */
+      ruleType: 'ALLOW' | 'DENY';
+      /** @example 203.0.113.0/24 */
+      cidrIp: string;
+      description: string | null;
+      isActive: boolean;
+      /**
+       * @description Requests refused by this rule; DENY rules only
+       * @example 42
+       */
+      blockedHits: number;
+      /** Format: date-time */
+      createdAt: string;
     };
     CreateFirewallRuleDto: {
       /** @enum {string} */
@@ -1653,6 +2168,53 @@ export interface components {
       /** @example 203.0.113.0/24 */
       cidrIp: string;
       description?: string;
+    };
+    PolicyApiResponse: {
+      /** @example crm */
+      slug: string;
+      /** @example Customer directory */
+      name: string;
+    };
+    EndpointPolicyListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      upstreamApiId: string;
+      /**
+       * @description `*` = one segment, `**` = the rest
+       * @example /customers/*
+       */
+      endpointPath: string;
+      /**
+       * @description `*` = every method
+       * @enum {string}
+       */
+      httpMethod: '*' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+      isPiiMaskingEnabled: boolean;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      upstreamApi: components['schemas']['PolicyApiResponse'];
+    };
+    EndpointPolicyResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      upstreamApiId: string;
+      /**
+       * @description `*` = one segment, `**` = the rest
+       * @example /customers/*
+       */
+      endpointPath: string;
+      /**
+       * @description `*` = every method
+       * @enum {string}
+       */
+      httpMethod: '*' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+      isPiiMaskingEnabled: boolean;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
     };
     CreateEndpointPolicyDto: {
       upstreamApiId: string;
@@ -1669,9 +2231,205 @@ export interface components {
       /** @default true */
       isPiiMaskingEnabled: boolean;
     };
+    MaskPreviewResponse: {
+      /**
+       * @description The text as sent
+       * @example {"email":"nguyenvana@gmail.com"}
+       */
+      raw: string;
+      /** @example {"email":"ng***@gmail.com"} */
+      masked: string;
+    };
     MaskPreviewDto: {
       /** @example {"email":"nguyenvana@gmail.com","phone":"0988123456"} */
       payload: string;
+    };
+    ApiUsageResponse: {
+      /** @example fx-rates */
+      slug: string;
+      /** @example FX rates */
+      name: string;
+      /** @example 1200 */
+      calls: number;
+      /**
+       * @description Answers with status 500 or higher
+       * @example 3
+       */
+      errors: number;
+      /** @example 180 */
+      p95LatencyMs: number;
+    };
+    UsageSummaryResponse: {
+      /** @example 24 */
+      windowHours: number;
+      /** @example 1200 */
+      totalRequests: number;
+      /** @example 14 */
+      requestsLastMinute: number;
+      /**
+       * @description Percentage of answers with status below 400
+       * @example 98.75
+       */
+      successRate: number;
+      /**
+       * @description Answers with status 429
+       * @example 9
+       */
+      rateLimited: number;
+      /**
+       * @description Answers with status 500 or higher
+       * @example 3
+       */
+      serverErrors: number;
+      /** @example 42 */
+      avgLatencyMs: number;
+      /** @example 180 */
+      p95LatencyMs: number;
+      /**
+       * @description Keys that are not paused, expired ones included
+       * @example 2
+       */
+      activeApiKeys: number;
+      /**
+       * @description APIs of the organization, paused ones included
+       * @example 3
+       */
+      upstreamApis: number;
+      /** @description The API with the most calls first */
+      perApi: components['schemas']['ApiUsageResponse'][];
+    };
+    TrafficHourResponse: {
+      /**
+       * Format: date-time
+       * @description Start of the hour
+       */
+      bucket: string;
+      /**
+       * @description Start of the hour in UTC
+       * @example 08:00
+       */
+      timeLabel: string;
+      /** @example 120 */
+      totalRequests: number;
+      /**
+       * @description Answered with a status below 400
+       * @example 113
+       */
+      successRequests: number;
+      /**
+       * @description Answered with 400 to 499
+       * @example 6
+       */
+      clientErrors: number;
+      /**
+       * @description Answered with 500 or more
+       * @example 1
+       */
+      serverErrors: number;
+      /** @example 42 */
+      avgLatencyMs: number;
+    };
+    EndpointTrafficResponse: {
+      /** @example /fx/rates */
+      endpoint: string;
+      /** @example GET */
+      method: string;
+      /** @example 870 */
+      callCount: number;
+      /**
+       * @description Share of all calls, in percent
+       * @example 69.6
+       */
+      percentage: number;
+      /** @example 42 */
+      avgLatencyMs: number;
+      /**
+       * @description First part of the path, in capitals
+       * @example FX
+       */
+      category: string;
+    };
+    AnalyticsOverviewResponse: {
+      /** @example 1250 */
+      totalRequests24h: number;
+      /**
+       * @description Calls with a status below 400, in percent
+       * @example 98.4
+       */
+      successRate: number;
+      /** @example 42 */
+      avgLatencyMs: number;
+      /**
+       * @description Calls answered with 429
+       * @example 3
+       */
+      rateLimitBlocks: number;
+      /** @description Every hour, also without calls */
+      timeSeries: components['schemas']['TrafficHourResponse'][];
+      /** @description The five with the most calls */
+      topEndpoints: components['schemas']['EndpointTrafficResponse'][];
+    };
+    EndpointTelemetryResponse: {
+      /** @example /fx/rates */
+      endpoint: string;
+      /** @example 870 */
+      totalCalls: number;
+      /** @example 42 */
+      avgLatencyMs: number;
+      /**
+       * @description Answered with 400 or more
+       * @example 12
+       */
+      errorCount: number;
+    };
+    StatusCountResponse: {
+      /** @example 200 */
+      statusCode: number;
+      /** @example 858 */
+      count: number;
+    };
+    TelemetrySummaryResponse: {
+      /**
+       * @description Without MongoDB only the latest calls this process has seen are counted
+       * @enum {string}
+       */
+      storage: 'mongodb' | 'memory-fallback';
+      /** @description The ten with the most calls */
+      byEndpoint: components['schemas']['EndpointTelemetryResponse'][];
+      byStatus: components['schemas']['StatusCountResponse'][];
+    };
+    LatencySpikeResponse: {
+      /**
+       * @description Position in the list that was sent, from 0
+       * @example 5
+       */
+      index: number;
+      /** @example 480 */
+      latencyMs: number;
+      /**
+       * @description Distance from the mean in standard deviations
+       * @example 2.24
+       */
+      zScore: number;
+      /**
+       * @description CRITICAL from a score of 3
+       * @enum {string}
+       */
+      severity: 'WARNING' | 'CRITICAL';
+    };
+    LatencyAnomalyResponse: {
+      /**
+       * @description Values that were sent
+       * @example 6
+       */
+      count: number;
+      /** @example 97 */
+      meanMs: number;
+      /** @example 171.29 */
+      stdDevMs: number;
+      /** @example 1 */
+      anomalyCount: number;
+      anomalies: components['schemas']['LatencySpikeResponse'][];
     };
     DetectAnomaliesDto: {
       /**
@@ -1687,6 +2445,234 @@ export interface components {
       /** @default 2 */
       zThreshold: number;
     };
+    RequestTraceResponse: {
+      /**
+       * @description The X-Request-Id of the answer
+       * @example req_5f0c1b7e9a3d4c2f8e6b0a1d2c3e4f50
+       */
+      traceId: string;
+      /** @example /fx/rates */
+      endpoint: string;
+      /** @example GET */
+      httpMethod: string;
+      /** @example 200 */
+      httpStatus: number;
+      /**
+       * @description Routing, IP firewall and API key
+       * @example 10
+       */
+      authLatencyMs: number;
+      /**
+       * @description Rate limit, cache and circuit breaker
+       * @example 15
+       */
+      gatewayLatencyMs: number;
+      /**
+       * @description 0 when the upstream was not called
+       * @example 75
+       */
+      upstreamLatencyMs: number;
+      /** Format: date-time */
+      timestamp: string;
+      /** Format: uuid */
+      id: string;
+      /** @example 3f2a9c1d-5b7e-4a */
+      spanId: string;
+      parentSpanId: string | null;
+      /** @example gateway */
+      serviceName: string;
+      /**
+       * @description Time of the whole call
+       * @example 100
+       */
+      durationMs: number;
+    };
+    TraceSpanResponse: {
+      /** @example 3f2a9c1d-5b7e-4a-upstream */
+      spanId: string;
+      /**
+       * @description In the language of the request
+       * @example Upstream
+       */
+      name: string;
+      /** @example 75 */
+      durationMs: number;
+      /**
+       * @description Where the bar starts, in percent of the whole call
+       * @example 25
+       */
+      offsetPercent: number;
+      /**
+       * @description Length of the bar, at least 1 so that it is seen
+       * @example 75
+       */
+      widthPercent: number;
+      /**
+       * @description ERROR for the stage where the call failed
+       * @enum {string}
+       */
+      status: 'OK' | 'ERROR';
+    };
+    TraceWaterfallResponse: {
+      /**
+       * @description The X-Request-Id of the answer
+       * @example req_5f0c1b7e9a3d4c2f8e6b0a1d2c3e4f50
+       */
+      traceId: string;
+      /** @example /fx/rates */
+      endpoint: string;
+      /** @example GET */
+      httpMethod: string;
+      /** @example 200 */
+      httpStatus: number;
+      /**
+       * @description Routing, IP firewall and API key
+       * @example 10
+       */
+      authLatencyMs: number;
+      /**
+       * @description Rate limit, cache and circuit breaker
+       * @example 15
+       */
+      gatewayLatencyMs: number;
+      /**
+       * @description 0 when the upstream was not called
+       * @example 75
+       */
+      upstreamLatencyMs: number;
+      /** Format: date-time */
+      timestamp: string;
+      /**
+       * @description Time of the whole call, at least 1
+       * @example 100
+       */
+      totalDurationMs: number;
+      /** @description In the order the stages run */
+      spans: components['schemas']['TraceSpanResponse'][];
+    };
+    AdminDashboardResponse: {
+      /** @example 120 */
+      totalUsers: number;
+      /** @example 50 */
+      totalActiveSubscriptions: number;
+      /** @example 4 */
+      totalApiProducts: number;
+      /**
+       * @description All paid invoices in USD, VAT included
+       * @example 4840.5
+       */
+      totalRevenue: number;
+      /**
+       * @description Gateway calls of the last 30 days
+       * @example 1500000
+       */
+      totalApiRequestsProcessed: number;
+      /**
+       * @description Active plans per plan type; the three types are always there
+       * @example {
+       *       "FIXED": 12,
+       *       "METERED": 30,
+       *       "TIERED": 8
+       *     }
+       */
+      subscriptionsByPlanType: {
+        [key: string]: number;
+      };
+    };
+    DashboardPlanResponse: {
+      /** @example GROWTH */
+      code: string;
+      /** @example Growth */
+      name: string;
+    };
+    DashboardSubscriptionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      planType: 'FIXED' | 'METERED' | 'TIERED';
+      /**
+       * @description Monthly price agreed at purchase, in USD
+       * @example 49
+       */
+      basePrice: number;
+      /** @example 600 */
+      rateLimitPerMinute: number;
+      /** @example WELCOME50 */
+      couponCode: string | null;
+      /** @enum {string|null} */
+      couponDiscountType: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
+      /** @example 50 */
+      couponDiscountValue: number | null;
+      /** Format: date-time */
+      createdAt: string;
+      product: components['schemas']['DashboardPlanResponse'];
+    };
+    DashboardInvoiceResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example INV-2026-1234567890 */
+      invoiceNumber: string;
+      /**
+       * @description USD, VAT included
+       * @example 96.8
+       */
+      amount: number;
+      /** @enum {string} */
+      status: 'PENDING' | 'PAID' | 'CANCELLED' | 'FAILED';
+      /** Format: date-time */
+      periodStart: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    DeveloperDashboardResponse: {
+      /** @example 3 */
+      activeApiKeys: number;
+      /**
+       * @description Gateway calls of the last 30 days
+       * @example 15000
+       */
+      totalRequestsUsed: number;
+      /**
+       * @description Gateway calls of the last 60 seconds
+       * @example 4
+       */
+      requestsThisMinute: number;
+      /**
+       * @description All paid invoices in USD, VAT included
+       * @example 193.6
+       */
+      totalSpent: number;
+      activeSubscriptions: components['schemas']['DashboardSubscriptionResponse'][];
+      /** @description The ten latest */
+      recentInvoices: components['schemas']['DashboardInvoiceResponse'][];
+    };
+    UsageAlertResponse: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: uuid
+       * @description Member who is notified
+       */
+      userId: string;
+      /**
+       * @description Share of the included calls, in percent
+       * @example 80
+       */
+      thresholdPercentage: number;
+      /**
+       * @description Always IN_APP for new alerts; an old one can still name another channel
+       * @example IN_APP
+       */
+      channel: string;
+      /** @example ops@example.com */
+      destination: string | null;
+      /** @description It has notified the member this month */
+      isTriggered: boolean;
+      /** Format: date-time */
+      lastTriggeredAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
     CreateUsageAlertDto: {
       /** @default 80 */
       thresholdPercentage: number;
@@ -1698,7 +2684,216 @@ export interface components {
       /** @example ops@example.com */
       destination?: string;
     };
+    NotificationResponse: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description In the language of the request
+       * @example Subscribed to a plan
+       */
+      title: string;
+      /** @example Your organization is now on the Pro plan. */
+      content: string;
+      /**
+       * @description Stable name of the text, for clients with texts of their own
+       * @example subscribed
+       */
+      messageKey: string | null;
+      /**
+       * @description The values in the text
+       * @example {
+       *       "product": "Pro"
+       *     }
+       */
+      params: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * @description Console page it is about
+       * @example /marketplace
+       */
+      page: string | null;
+      /** @enum {string} */
+      type: 'INFO' | 'SUCCESS' | 'WARNING' | 'BILLING';
+      isRead: boolean;
+      /** Format: date-time */
+      readAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    UnreadCountResponse: {
+      /** @example 2 */
+      unreadCount: number;
+    };
+    AuditLogResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string | null;
+      /**
+       * Format: uuid
+       * @description Null without a user, and for platform staff in the trail of an organization
+       */
+      userId: string | null;
+      /** @example dev@acme.test */
+      userEmail: string | null;
+      /**
+       * @description A value of the `action` filter; an old entry can have one that is not used now
+       * @example API_KEY_CREATED
+       */
+      action: string;
+      /** @example API_KEY */
+      resourceType: string;
+      resourceId: string | null;
+      /** @example Production backend */
+      description: string | null;
+      /** @example 203.0.113.7 */
+      clientIp: string | null;
+      userAgent: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    WebhookListItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** @example https://example.com/webhooks/saas */
+      targetUrl: string;
+      /** @example invoice.paid,subscription.created */
+      events: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'PAUSED';
+      /**
+       * @description First characters of the signing secret, to tell endpoints apart
+       * @example whsec_3f9a••••
+       */
+      secretPreview: string;
+      /** @example dev@acme.test */
+      createdBy?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * @description Events that could not be delivered
+       * @example 0
+       */
+      failedEvents: number;
+    };
+    WebhookWithSecretResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** @example https://example.com/webhooks/saas */
+      targetUrl: string;
+      /** @example invoice.paid,subscription.created */
+      events: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'PAUSED';
+      /**
+       * @description First characters of the signing secret, to tell endpoints apart
+       * @example whsec_3f9a••••
+       */
+      secretPreview: string;
+      /** @example dev@acme.test */
+      createdBy?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * @description Full signing secret. Shown only in this response; store it now.
+       * @example whsec_3f9a…
+       */
+      secret: string;
+    };
+    CreateWebhookDto: {
+      /** @example https://example.com/webhooks/saas */
+      targetUrl: string;
+      /**
+       * @description Comma-separated list of: invoice.issued, invoice.paid, invoice.cancelled, subscription.created, subscription.cancelled, usage.alert; or * for all events
+       * @example invoice.paid,subscription.created
+       */
+      events?: string;
+    };
+    WebhookEndpointResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** @example https://example.com/webhooks/saas */
+      targetUrl: string;
+      /** @example invoice.paid,subscription.created */
+      events: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'PAUSED';
+      /**
+       * @description First characters of the signing secret, to tell endpoints apart
+       * @example whsec_3f9a••••
+       */
+      secretPreview: string;
+      /** @example dev@acme.test */
+      createdBy?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    UpdateWebhookDto: {
+      /** @example https://example.com/webhooks/saas */
+      targetUrl?: string;
+      /** @example invoice.paid,subscription.created */
+      events?: string;
+      /** @description false pauses the endpoint: it gets no new events */
+      isActive?: boolean;
+    };
+    WebhookDeliveryLogResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example invoice.paid */
+      eventType: string;
+      /** @description JSON body that was sent */
+      payload: string;
+      /** @example 200 */
+      responseStatus: number | null;
+      responseBody: string | null;
+      /** @example 42 */
+      latencyMs: number;
+      /** @example 0 */
+      retryCount: number;
+      /** @example DELIVERED */
+      status: string;
+      success: boolean;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    FailedDeliveryResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example invoice.paid */
+      eventType: string;
+      /** @example 8 */
+      attempts: number;
+      /**
+       * Format: date-time
+       * @description When the event happened
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @description When sending was given up
+       */
+      failedAt: string;
+    };
+    ReplayResponse: {
+      /**
+       * @description Events that will be sent again
+       * @example 3
+       */
+      count: number;
+    };
     TierLineResponse: {
+      /**
+       * @description Stable name, for translations
+       * @example TIERED_2
+       */
+      code: string;
       /** @example Tier 2 (1,001 - 10,000) */
       tier: string;
       /** @example 9000 */
@@ -1745,6 +2940,22 @@ export interface components {
       /** @example WELCOME50 */
       couponCode?: string;
     };
+    UsageTierResponse: {
+      /**
+       * @description Stable name, for translations
+       * @example TIERED_2
+       */
+      code: string;
+      /** @example Tier 2 (1,001 - 10,000) */
+      label: string;
+      /**
+       * @description Last call of the month at this price; null for the open-ended tier
+       * @example 10000
+       */
+      upTo: number | null;
+      /** @example 0.005 */
+      unitPriceUsd: number;
+    };
     ProductResponse: {
       /** Format: uuid */
       id: string;
@@ -1764,6 +2975,8 @@ export interface components {
       rateLimitPerMinute: number;
       /** Format: date-time */
       createdAt: string;
+      /** @description Price of each call of the month */
+      usageTiers: components['schemas']['UsageTierResponse'][];
     };
     UpsertProductDto: {
       /** @example FX_RATES_PRO */
@@ -1777,6 +2990,26 @@ export interface components {
       planType: 'FIXED' | 'METERED' | 'TIERED';
       /** @example 60 */
       rateLimitPerMinute: number;
+    };
+    PlanResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example GROWTH */
+      code: string;
+      /** @example Growth */
+      name: string;
+      description: string | null;
+      /**
+       * @description Monthly base price in USD
+       * @example 49
+       */
+      basePrice: number;
+      /** @enum {string} */
+      planType: 'FIXED' | 'METERED' | 'TIERED';
+      /** @example 600 */
+      rateLimitPerMinute: number;
+      /** Format: date-time */
+      createdAt: string;
     };
     PublicUserResponse: {
       /** Format: uuid */
@@ -1811,29 +3044,20 @@ export interface components {
       couponDiscountType: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
       /** @example 50 */
       couponDiscountValue: number | null;
-      /** @example 0 */
-      totalRequestsUsed: number;
+      /**
+       * @description Monthly price agreed at purchase, in USD
+       * @example 49
+       */
+      basePrice: number;
+      /** @enum {string} */
+      planType: 'FIXED' | 'METERED' | 'TIERED';
+      /** @example 600 */
+      rateLimitPerMinute: number;
       /** Format: date-time */
       createdAt: string;
-      product: components['schemas']['ProductResponse'];
+      /** @description The plan as it is sold today */
+      product: components['schemas']['PlanResponse'];
       user: components['schemas']['PublicUserResponse'];
-    };
-    PageDto: {
-      /**
-       * @description Starts at 1, unlike the `page` parameter
-       * @example 1
-       */
-      pageNumber: number;
-      /** @example 10 */
-      pageSize: number;
-      /** @example 42 */
-      totalElements: number;
-      /** @example 5 */
-      totalPages: number;
-      isFirst: boolean;
-      isLast: boolean;
-      hasNext: boolean;
-      hasPrevious: boolean;
     };
     CustomerOrganizationResponse: {
       /** Format: uuid */
@@ -1868,11 +3092,19 @@ export interface components {
       couponDiscountType: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
       /** @example 50 */
       couponDiscountValue: number | null;
-      /** @example 0 */
-      totalRequestsUsed: number;
+      /**
+       * @description Monthly price agreed at purchase, in USD
+       * @example 49
+       */
+      basePrice: number;
+      /** @enum {string} */
+      planType: 'FIXED' | 'METERED' | 'TIERED';
+      /** @example 600 */
+      rateLimitPerMinute: number;
       /** Format: date-time */
       createdAt: string;
-      product: components['schemas']['ProductResponse'];
+      /** @description The plan as it is sold today */
+      product: components['schemas']['PlanResponse'];
       user: components['schemas']['PublicUserResponse'];
       organization: components['schemas']['CustomerOrganizationResponse'];
     };
@@ -1882,6 +3114,40 @@ export interface components {
        * @example WELCOME50
        */
       couponCode?: string;
+    };
+    CouponResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @example WELCOME50 */
+      code: string;
+      /** @enum {string} */
+      discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+      /** @example 50 */
+      discountValue: number;
+      /** @example 100 */
+      maxUses: number;
+      /** @example 3 */
+      timesUsed: number;
+      /** Format: date-time */
+      expiresAt: string | null;
+      /** @example ACTIVE */
+      status: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    CouponCheckResponse: {
+      /** @example WELCOME50 */
+      code: string;
+      /** @enum {string} */
+      discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+      /** @example 50 */
+      discountValue: number;
+      /** Format: date-time */
+      expiresAt: string | null;
+      /** @example 24.5 */
+      discountedAmount: number;
+      /** @example 24.5 */
+      finalPrice: number;
     };
     ValidateCouponDto: {
       /** @example WELCOME50 */
@@ -1907,18 +3173,89 @@ export interface components {
       pending: number;
       aborted: number;
     };
+    InvoiceLineResponse: {
+      /** Format: uuid */
+      subscriptionId: string;
+      /** @example Growth */
+      product?: string;
+      /** @enum {string} */
+      planType: 'FIXED' | 'METERED' | 'TIERED';
+      /**
+       * Format: date-time
+       * @description The plan was held from here
+       */
+      from?: string;
+      /**
+       * Format: date-time
+       * @description to here (exclusive)
+       */
+      to?: string;
+      /**
+       * @description Part of the month the plan was held
+       * @example 0.5
+       */
+      share?: number;
+      /**
+       * @description Calls this plan covers
+       * @example 15000
+       */
+      units: number;
+      /** @example 49.00 */
+      basePrice: string;
+      /** @example 109 */
+      subtotal: number;
+      /** @example WELCOME50 */
+      couponCode?: string | null;
+      /** @example 54.5 */
+      discount?: number;
+      tiers: components['schemas']['TierLineResponse'][];
+    };
+    InvoiceEstimateResponse: {
+      /** Format: date-time */
+      periodStart: string;
+      /** Format: date-time */
+      periodEnd: string;
+      /** @description Every successful call of the month so far */
+      requests: number;
+      /** @description The calls that count towards the tiers */
+      billableRequests: number;
+      items: components['schemas']['InvoiceLineResponse'][];
+      /** @example 0.1 */
+      vat: number;
+      /**
+       * @description VAT included
+       * @example 96.8
+       */
+      amountUsd: number;
+      /** @example 2463560 */
+      amountVnd: number;
+    };
+    InvoiceBreakdownResponse: {
+      items: components['schemas']['InvoiceLineResponse'][];
+      /** @description Every successful call of the month */
+      requests: number;
+      /** @description The calls that count towards the tiers */
+      billableRequests?: number;
+      /**
+       * @description VND for one USD
+       * @example 25450
+       */
+      rate: number;
+      /** @example 0.1 */
+      vat: number;
+      /** @example delivered-2xx-prorated-v2 */
+      policy: string;
+    };
     InvoiceResponse: {
       /** Format: date-time */
       periodStart: string | null;
       /** Format: date-time */
       periodEnd: string | null;
       amountVnd: number | null;
-      breakdown: {
-        [key: string]: unknown;
-      } | null;
+      breakdown: components['schemas']['InvoiceBreakdownResponse'] | null;
       /** Format: uuid */
       id: string;
-      /** @example INV-20261217-AB12CD */
+      /** @example INV-2026-1234567890 */
       invoiceNumber: string;
       /** Format: uuid */
       organizationId: string;
@@ -1935,7 +3272,9 @@ export interface components {
       /** @example /api/v1/invoices/{id}/pdf */
       s3PdfUrl: string | null;
       /** @enum {string} */
-      status: 'PENDING' | 'PAID' | 'FAILED';
+      status: 'PENDING' | 'PAID' | 'CANCELLED' | 'FAILED';
+      /** @description Why it was cancelled */
+      cancelReason: string | null;
       /** Format: date-time */
       createdAt: string;
       user: components['schemas']['PublicUserResponse'];
@@ -1946,12 +3285,10 @@ export interface components {
       /** Format: date-time */
       periodEnd: string | null;
       amountVnd: number | null;
-      breakdown: {
-        [key: string]: unknown;
-      } | null;
+      breakdown: components['schemas']['InvoiceBreakdownResponse'] | null;
       /** Format: uuid */
       id: string;
-      /** @example INV-20261217-AB12CD */
+      /** @example INV-2026-1234567890 */
       invoiceNumber: string;
       /** Format: uuid */
       organizationId: string;
@@ -1968,14 +3305,68 @@ export interface components {
       /** @example /api/v1/invoices/{id}/pdf */
       s3PdfUrl: string | null;
       /** @enum {string} */
-      status: 'PENDING' | 'PAID' | 'FAILED';
+      status: 'PENDING' | 'PAID' | 'CANCELLED' | 'FAILED';
+      /** @description Why it was cancelled */
+      cancelReason: string | null;
       /** Format: date-time */
       createdAt: string;
       user: components['schemas']['PublicUserResponse'];
       organization: components['schemas']['CustomerOrganizationResponse'];
     };
-    SandboxResponse: {
+    CancelInvoiceDto: {
+      /**
+       * @description Shown to the customer
+       * @example Wrong plan
+       */
+      reason: string;
+    };
+    BillingOptionsResponse: {
+      /** @description Invoices can be paid by bank transfer */
       enabled: boolean;
+      /** @description Paying is only a simulation */
+      sandbox: boolean;
+      /** @description The invoice of the last month can be issued by hand */
+      canIssue: boolean;
+      /** @description Invoices are issued automatically after each month */
+      automatic: boolean;
+    };
+    PaymentInvoiceResponse: {
+      /** Format: uuid */
+      id: string;
+      invoiceNumber: string;
+      /** @enum {string} */
+      status: 'PENDING' | 'PAID' | 'CANCELLED' | 'FAILED';
+      amountVnd: number;
+    };
+    AdminPaymentResponse: {
+      /** Format: uuid */
+      id: string;
+      transactionReference: string;
+      amount: number;
+      currency: string;
+      /** @enum {string} */
+      status: 'SUCCESS' | 'DUPLICATE_PAYMENT' | 'REVIEW_REQUIRED' | 'APPLIED' | 'REFUNDED';
+      /** @description What the customer typed */
+      memo: string | null;
+      bankName: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      resolvedBy: string | null;
+      organization: components['schemas']['CustomerOrganizationResponse'] | null;
+      invoice: components['schemas']['PaymentInvoiceResponse'] | null;
+    };
+    ResolvePaymentDto: {
+      /**
+       * @description APPLY marks the invoice paid; REFUND records that the money went back
+       * @enum {string}
+       */
+      action: 'APPLY' | 'REFUND';
+      /**
+       * @description Needed when the transfer named no invoice
+       * @example INV-2026-1234567890
+       */
+      invoiceNumber?: string;
+      note?: string;
     };
     VietQrResponse: {
       invoiceNumber: string;
@@ -2018,86 +3409,64 @@ export interface components {
       /** @example Vietcombank */
       bankName?: string;
     };
-    WebhookEndpointResponse: {
+    TicketCommentResponse: {
       /** Format: uuid */
       id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** @example https://example.com/webhooks/saas */
-      targetUrl: string;
-      /** @example invoice.paid,subscription.created */
-      events: string;
-      /** @example ACTIVE */
-      status: string;
+      /** @description Written by the support team */
+      fromStaff: boolean;
       /**
-       * @description First characters of the signing secret, to tell endpoints apart
-       * @example whsec_3f9a••••
+       * @description Null when support staff wrote it and the reader is a customer
+       * @example dev@acme.test
        */
-      secretPreview: string;
-      /** @example dev@acme.test */
-      createdBy?: string | null;
+      authorEmail: string | null;
+      body: string;
+      /** @description Seen by support staff only */
+      isInternal: boolean;
       /** Format: date-time */
       createdAt: string;
     };
-    WebhookWithSecretResponse: {
+    SupportTicketResponse: {
       /** Format: uuid */
       id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** @example https://example.com/webhooks/saas */
-      targetUrl: string;
-      /** @example invoice.paid,subscription.created */
-      events: string;
-      /** @example ACTIVE */
-      status: string;
+      /** @example ITSM-2026-1234567890 */
+      code: string;
+      title: string;
+      description: string;
+      /** @example API_GATEWAY */
+      category: string;
+      /** @enum {string} */
+      priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+      /** @enum {string} */
+      status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+      /** @description Where support staff can move the ticket; empty for customers */
+      nextStatuses: ('OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED')[];
+      /** @description Staff only */
+      assigneeEmail: string | null;
       /**
-       * @description First characters of the signing secret, to tell endpoints apart
-       * @example whsec_3f9a••••
+       * @description Who opened the ticket
+       * @example dev@acme.test
        */
-      secretPreview: string;
-      /** @example dev@acme.test */
-      createdBy?: string | null;
+      requesterEmail: string;
+      /** @example Acme */
+      organizationName: string | null;
+      /** Format: date-time */
+      slaResponseDueAt: string;
+      /**
+       * Format: date-time
+       * @description Moves on by the time the ticket waited for the customer
+       */
+      slaResolutionDueAt: string;
+      /** @description Answered or solved late, or still not done after the deadline */
+      slaBreached: boolean;
+      /** Format: date-time */
+      firstRespondedAt: string | null;
+      /** Format: date-time */
+      resolvedAt: string | null;
       /** Format: date-time */
       createdAt: string;
-      /**
-       * @description Full signing secret. Shown only in this response; store it now.
-       * @example whsec_3f9a…
-       */
-      secret: string;
-    };
-    CreateWebhookDto: {
-      /** @example https://example.com/webhooks/saas */
-      targetUrl: string;
-      /**
-       * @description Comma-separated list of: invoice.paid, subscription.created; or * for all events
-       * @example invoice.paid,subscription.created
-       */
-      events?: string;
-    };
-    WebhookDeliveryLogResponse: {
-      /** Format: uuid */
-      id: string;
-      /** @example invoice.paid */
-      eventType: string;
-      /** @description JSON body that was sent */
-      payload: string;
-      /** @example 200 */
-      responseStatus: number | null;
-      responseBody: string | null;
-      /** @example 42 */
-      latencyMs: number;
-      /** @example 0 */
-      retryCount: number;
-      /** @example DELIVERED */
-      status: string;
-      success: boolean;
       /** Format: date-time */
-      createdAt: string;
-    };
-    FailedDeliveryResponse: {
-      id: string;
-      eventType: string;
-      attempts: number;
+      updatedAt: string;
+      comments: components['schemas']['TicketCommentResponse'][];
     };
     CreateSupportTicketRequest: {
       /** @example API Gateway returns 429 during peak load */
@@ -2109,10 +3478,44 @@ export interface components {
       /** @enum {string} */
       priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
     };
+    SupportTicketPageResponse: {
+      /**
+       * @description Starts at 1, unlike the `page` parameter
+       * @example 1
+       */
+      pageNumber: number;
+      /** @example 10 */
+      pageSize: number;
+      /** @example 42 */
+      totalElements: number;
+      /** @example 5 */
+      totalPages: number;
+      isFirst: boolean;
+      isLast: boolean;
+      hasNext: boolean;
+      hasPrevious: boolean;
+      content: components['schemas']['SupportTicketResponse'][];
+      /**
+       * @description Tickets per status, whatever the filter
+       * @example {
+       *       "OPEN": 2,
+       *       "IN_PROGRESS": 1,
+       *       "WAITING_CUSTOMER": 0,
+       *       "RESOLVED": 5,
+       *       "CLOSED": 12
+       *     }
+       */
+      summary: {
+        [key: string]: number;
+      };
+    };
     TransitionTicketStatusRequest: {
       /** @enum {string} */
       status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
-      /** @example admin@saas-platform.com */
+      /**
+       * @description An administrator to hand the ticket to; by default who moves it first keeps it
+       * @example admin@saas-platform.com
+       */
       assigneeEmail?: string;
     };
     AddTicketCommentRequest: {
@@ -2120,6 +3523,10 @@ export interface components {
       body: string;
       /** @default false */
       isInternal: boolean;
+    };
+    LivenessResponse: {
+      /** @enum {string} */
+      status: 'UP';
     };
     ServiceStatusResponse: {
       /** @example PostgreSQL */
@@ -2136,6 +3543,16 @@ export interface components {
        * @example 3
        */
       latencyMs: number;
+    };
+    ReadinessResponse: {
+      /** @enum {string} */
+      status: 'UP' | 'DOWN';
+      /**
+       * @description Seconds since the API process started
+       * @example 86400
+       */
+      uptimeSeconds: number;
+      components: components['schemas']['ServiceStatusResponse'][];
     };
     PublicStatusResponse: {
       /** @enum {string} */
@@ -2272,11 +3689,45 @@ export interface operations {
       };
     };
     responses: {
-      204: {
+      /** @description OK */
+      200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['OrganizationSummaryResponse'];
+          };
+        };
+      };
+    };
+  };
+  AuthController_changePassword: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangePasswordDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['AuthSessionResponse'];
+          };
+        };
       };
     };
   };
@@ -2361,6 +3812,13 @@ export interface operations {
           };
         };
       };
+      /** @description Nobody is signed in */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   AuthController_switchOrganization: {
@@ -2404,11 +3862,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['SessionClaimsResponse'];
+          };
+        };
       };
     };
   };
@@ -2424,11 +3887,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -2444,11 +3912,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UserResponse'];
+          };
+        };
       };
     };
   };
@@ -2468,35 +3941,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
-      };
-    };
-  };
-  UsersController_changePassword: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ChangePasswordDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UserResponse'];
+          };
         };
-        content?: never;
       };
     };
   };
@@ -2517,11 +3971,18 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['UserResponse'][];
+            };
+          };
+        };
       };
     };
   };
@@ -2543,11 +4004,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UserResponse'];
+          };
+        };
       };
     };
   };
@@ -2570,7 +4036,7 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['OrganizationSummaryResponse'][];
+            data: components['schemas']['MyOrganizationResponse'][];
           };
         };
       };
@@ -2592,11 +4058,45 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['OrganizationSummaryResponse'];
+          };
+        };
+      };
+    };
+  };
+  OrganizationsController_rename: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenameOrganizationDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['OrganizationSummaryResponse'];
+          };
+        };
       };
     };
   };
@@ -2612,11 +4112,70 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TeamResponse'];
+          };
+        };
+      };
+    };
+  };
+  TeamsController_leave: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
+      };
+    };
+  };
+  TeamsController_transfer: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransferOwnershipDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -2636,11 +4195,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TeamMemberResponse'];
+          };
+        };
       };
     };
   };
@@ -2662,11 +4226,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TeamMemberResponse'];
+          };
+        };
       };
     };
   };
@@ -2684,11 +4253,81 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
+      };
+    };
+  };
+  AdminOrganizationsController_list: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        /** @description Part of the name, the slug or the email of the owner */
+        search?: string;
+        /** @description Only suspended organizations */
+        suspended?: boolean;
+      };
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['AdminOrganizationResponse'][];
+            };
+          };
+        };
+      };
+    };
+  };
+  AdminOrganizationsController_setStatus: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetOrganizationStatusDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -2704,11 +4343,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UpstreamApiListItemResponse'][];
+          };
+        };
       };
     };
   };
@@ -2728,11 +4372,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UpstreamApiResponse'];
+          };
+        };
       };
     };
   };
@@ -2750,11 +4399,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UpstreamApiResponse'];
+          };
+        };
       };
     };
   };
@@ -2772,11 +4426,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -2798,11 +4457,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UpstreamApiResponse'];
+          };
+        };
       };
     };
   };
@@ -2860,6 +4524,64 @@ export interface operations {
       };
     };
   };
+  ApiKeysController_revoke: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
+      };
+    };
+  };
+  ApiKeysController_update: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateApiKeyDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ApiKeyResponse'];
+          };
+        };
+      };
+    };
+  };
   ApiKeysController_toggle: {
     parameters: {
       query?: never;
@@ -2887,28 +4609,6 @@ export interface operations {
       };
     };
   };
-  ApiKeysController_revoke: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   FirewallController_list: {
     parameters: {
       query?: never;
@@ -2921,11 +4621,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'][];
+          };
+        };
       };
     };
   };
@@ -2945,11 +4650,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'];
+          };
+        };
       };
     };
   };
@@ -2967,11 +4677,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'];
+          };
+        };
       };
     };
   };
@@ -2989,11 +4704,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3009,11 +4729,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'][];
+          };
+        };
       };
     };
   };
@@ -3033,11 +4758,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'];
+          };
+        };
       };
     };
   };
@@ -3055,11 +4785,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FirewallRuleResponse'];
+          };
+        };
       };
     };
   };
@@ -3077,11 +4812,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3099,11 +4839,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['EndpointPolicyListItemResponse'][];
+          };
+        };
       };
     };
   };
@@ -3123,11 +4868,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['EndpointPolicyResponse'];
+          };
+        };
       };
     };
   };
@@ -3145,11 +4895,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['EndpointPolicyResponse'];
+          };
+        };
       };
     };
   };
@@ -3191,11 +4946,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['MaskPreviewResponse'];
+          };
+        };
       };
     };
   };
@@ -3211,11 +4971,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UsageSummaryResponse'];
+          };
+        };
       };
     };
   };
@@ -3231,11 +4996,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['AnalyticsOverviewResponse'];
+          };
+        };
       };
     };
   };
@@ -3251,11 +5021,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TelemetrySummaryResponse'];
+          };
+        };
       };
     };
   };
@@ -3275,17 +5050,29 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['LatencyAnomalyResponse'];
+          };
+        };
       };
     };
   };
   TracesController_recent: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description ERROR is a status of 400 or more */
+        outcome?: 'SUCCESS' | 'ERROR';
+        /** @description Part of the path, or a whole trace id */
+        search?: string;
+        /** @description Only calls before this moment: the time of the last one shown, for older ones */
+        before?: string;
+      };
       header?: {
         /** @description Language of messages and errors. Unsupported languages fall back to vi. */
         'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
@@ -3295,11 +5082,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['RequestTraceResponse'][];
+          };
+        };
       };
     };
   };
@@ -3317,11 +5109,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TraceWaterfallResponse'];
+          };
+        };
       };
     };
   };
@@ -3337,11 +5134,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['AdminDashboardResponse'];
+          };
+        };
       };
     };
   };
@@ -3357,11 +5159,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['DeveloperDashboardResponse'];
+          };
+        };
       };
     };
   };
@@ -3377,11 +5184,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UsageAlertResponse'][];
+          };
+        };
       };
     };
   };
@@ -3401,11 +5213,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UsageAlertResponse'];
+          };
+        };
       };
     };
   };
@@ -3423,11 +5240,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3445,11 +5267,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3468,11 +5295,18 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['NotificationResponse'][];
+            };
+          };
+        };
       };
     };
   };
@@ -3488,11 +5322,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['UnreadCountResponse'];
+          };
+        };
       };
     };
   };
@@ -3510,11 +5349,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['NotificationResponse'];
+          };
+        };
       };
     };
   };
@@ -3530,11 +5374,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3544,10 +5393,13 @@ export interface operations {
         page?: number;
         size?: number;
         action?:
+          | 'ADMIN_GRANTED'
+          | 'ADMIN_REVOKED'
           | 'API_KEY_CREATED'
           | 'API_KEY_PAUSED'
           | 'API_KEY_RESUMED'
           | 'API_KEY_REVOKED'
+          | 'API_KEY_UPDATED'
           | 'COUPON_CREATED'
           | 'COUPON_DELETED'
           | 'ENDPOINT_POLICY_CREATED'
@@ -3560,20 +5412,30 @@ export interface operations {
           | 'FIREWALL_RULE_RESUMED'
           | 'FIRST_ADMIN_PROVISIONED'
           | 'INVITATION_ACCEPTED'
+          | 'INVOICE_CANCELLED'
           | 'INVOICE_ISSUED'
           | 'LOGIN'
+          | 'LOGIN_BLOCKED'
           | 'MEMBER_INVITED'
+          | 'MEMBER_LEFT'
           | 'MEMBER_REMOVED'
           | 'MEMBER_ROLE_CHANGED'
           | 'ORG_CREATED'
+          | 'ORG_OWNER_CHANGED'
+          | 'ORG_RENAMED'
+          | 'ORG_RESUMED'
+          | 'ORG_SUSPENDED'
           | 'PASSWORD_CHANGED'
           | 'PASSWORD_RESET'
+          | 'PAYMENT_APPLIED'
+          | 'PAYMENT_REFUNDED'
           | 'PRODUCT_CREATED'
           | 'PRODUCT_DELETED'
           | 'PRODUCT_UPDATED'
           | 'REGISTER'
           | 'SUBSCRIPTION_CANCELLED'
           | 'SUBSCRIPTION_CREATED'
+          | 'TICKET_STATUS_CHANGED'
           | 'UPSTREAM_CREATED'
           | 'UPSTREAM_DELETED'
           | 'UPSTREAM_UPDATED'
@@ -3582,7 +5444,8 @@ export interface operations {
           | 'WEBHOOK_CREATED'
           | 'WEBHOOK_DELETED'
           | 'WEBHOOK_REPLAY'
-          | 'WEBHOOK_SECRET_ROTATED';
+          | 'WEBHOOK_SECRET_ROTATED'
+          | 'WEBHOOK_UPDATED';
         /** @description Part of the account email or the description */
         search?: string;
       };
@@ -3595,11 +5458,369 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['AuditLogResponse'][];
+            };
+          };
+        };
+      };
+    };
+  };
+  AuditLogsController_organization: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        action?:
+          | 'ADMIN_GRANTED'
+          | 'ADMIN_REVOKED'
+          | 'API_KEY_CREATED'
+          | 'API_KEY_PAUSED'
+          | 'API_KEY_RESUMED'
+          | 'API_KEY_REVOKED'
+          | 'API_KEY_UPDATED'
+          | 'COUPON_CREATED'
+          | 'COUPON_DELETED'
+          | 'ENDPOINT_POLICY_CREATED'
+          | 'ENDPOINT_POLICY_DELETED'
+          | 'ENDPOINT_POLICY_PAUSED'
+          | 'ENDPOINT_POLICY_RESUMED'
+          | 'FIREWALL_RULE_CREATED'
+          | 'FIREWALL_RULE_DELETED'
+          | 'FIREWALL_RULE_PAUSED'
+          | 'FIREWALL_RULE_RESUMED'
+          | 'FIRST_ADMIN_PROVISIONED'
+          | 'INVITATION_ACCEPTED'
+          | 'INVOICE_CANCELLED'
+          | 'INVOICE_ISSUED'
+          | 'LOGIN'
+          | 'LOGIN_BLOCKED'
+          | 'MEMBER_INVITED'
+          | 'MEMBER_LEFT'
+          | 'MEMBER_REMOVED'
+          | 'MEMBER_ROLE_CHANGED'
+          | 'ORG_CREATED'
+          | 'ORG_OWNER_CHANGED'
+          | 'ORG_RENAMED'
+          | 'ORG_RESUMED'
+          | 'ORG_SUSPENDED'
+          | 'PASSWORD_CHANGED'
+          | 'PASSWORD_RESET'
+          | 'PAYMENT_APPLIED'
+          | 'PAYMENT_REFUNDED'
+          | 'PRODUCT_CREATED'
+          | 'PRODUCT_DELETED'
+          | 'PRODUCT_UPDATED'
+          | 'REGISTER'
+          | 'SUBSCRIPTION_CANCELLED'
+          | 'SUBSCRIPTION_CREATED'
+          | 'TICKET_STATUS_CHANGED'
+          | 'UPSTREAM_CREATED'
+          | 'UPSTREAM_DELETED'
+          | 'UPSTREAM_UPDATED'
+          | 'USER_LOCKED'
+          | 'USER_UNLOCKED'
+          | 'WEBHOOK_CREATED'
+          | 'WEBHOOK_DELETED'
+          | 'WEBHOOK_REPLAY'
+          | 'WEBHOOK_SECRET_ROTATED'
+          | 'WEBHOOK_UPDATED';
+        /** @description Part of the account email or the description */
+        search?: string;
+      };
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['AuditLogResponse'][];
+            };
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_list: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookListItemResponse'][];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_create: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateWebhookDto'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookWithSecretResponse'];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_remove: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
         content?: never;
+      };
+    };
+  };
+  WebhooksController_update: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateWebhookDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookEndpointResponse'];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_rotateSecret: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookWithSecretResponse'];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_test: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookDeliveryLogResponse'];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_failed: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['FailedDeliveryResponse'][];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_replayAll: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ReplayResponse'];
+          };
+        };
+      };
+    };
+  };
+  WebhooksController_replay: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  WebhooksController_logs: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['WebhookDeliveryLogResponse'][];
+          };
+        };
       };
     };
   };
@@ -3673,11 +5894,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ProductResponse'];
+          };
+        };
       };
     };
   };
@@ -3726,11 +5952,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ProductResponse'];
+          };
+        };
       };
     };
   };
@@ -3787,6 +6018,8 @@ export interface operations {
         page?: number;
         size?: number;
         status?: 'ACTIVE' | 'CANCELLED';
+        /** @description Part of the customer name, slug or owner email */
+        search?: string;
       };
       header?: {
         /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -3857,11 +6090,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: unknown;
+          };
+        };
       };
     };
   };
@@ -3877,11 +6115,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['CouponResponse'][];
+          };
+        };
       };
     };
   };
@@ -3901,11 +6144,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['CouponResponse'];
+          };
+        };
       };
     };
   };
@@ -3925,11 +6173,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['CouponCheckResponse'];
+          };
+        };
       };
     };
   };
@@ -3975,6 +6228,31 @@ export interface operations {
         content: {
           'application/json': components['schemas']['ApiEnvelopeDto'] & {
             data: components['schemas']['DailyUsageResponse'][];
+          };
+        };
+      };
+    };
+  };
+  InvoicesController_estimate: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['InvoiceEstimateResponse'];
           };
         };
       };
@@ -4040,7 +6318,9 @@ export interface operations {
       query?: {
         page?: number;
         size?: number;
-        status?: 'PENDING' | 'PAID' | 'FAILED';
+        status?: 'PENDING' | 'PAID' | 'CANCELLED' | 'FAILED';
+        /** @description Part of the invoice number, or of the customer name, slug or owner email */
+        search?: string;
       };
       header?: {
         /** @description Language of messages and errors. Unsupported languages fall back to vi. */
@@ -4066,6 +6346,37 @@ export interface operations {
       };
     };
   };
+  InvoicesController_cancel: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelInvoiceDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['AdminInvoiceResponse'];
+          };
+        };
+      };
+    };
+  };
   InvoicesController_exportCsv: {
     parameters: {
       query?: never;
@@ -4078,11 +6389,14 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'text/csv': string;
+        };
       };
     };
   };
@@ -4100,15 +6414,18 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/pdf': string;
+        };
       };
     };
   };
-  PaymentsController_sandbox: {
+  PaymentsController_options: {
     parameters: {
       query?: never;
       header?: {
@@ -4127,7 +6444,70 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['SandboxResponse'];
+            data: components['schemas']['BillingOptionsResponse'];
+          };
+        };
+      };
+    };
+  };
+  PaymentsController_review: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        /** @description OPEN lists only transfers that still need a decision */
+        view?: 'OPEN' | 'ALL';
+      };
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['PageDto'] & {
+              content: components['schemas']['AdminPaymentResponse'][];
+            };
+          };
+        };
+      };
+    };
+  };
+  PaymentsController_resolve: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResolvePaymentDto'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['AdminPaymentResponse'];
           };
         };
       };
@@ -4218,213 +6598,6 @@ export interface operations {
       };
     };
   };
-  WebhooksController_list: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['WebhookEndpointResponse'][];
-          };
-        };
-      };
-    };
-  };
-  WebhooksController_create: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateWebhookDto'];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['WebhookWithSecretResponse'];
-          };
-        };
-      };
-    };
-  };
-  WebhooksController_rotateSecret: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['WebhookWithSecretResponse'];
-          };
-        };
-      };
-    };
-  };
-  WebhooksController_remove: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  WebhooksController_test: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['WebhookDeliveryLogResponse'];
-          };
-        };
-      };
-    };
-  };
-  WebhooksController_failed: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['FailedDeliveryResponse'][];
-          };
-        };
-      };
-    };
-  };
-  WebhooksController_replay: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  WebhooksController_logs: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
-        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiEnvelopeDto'] & {
-            data: components['schemas']['WebhookDeliveryLogResponse'][];
-          };
-        };
-      };
-    };
-  };
   SupportTicketsController_list: {
     parameters: {
       query?: {
@@ -4442,11 +6615,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['SupportTicketPageResponse'];
+          };
+        };
       };
     };
   };
@@ -4466,11 +6644,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['SupportTicketResponse'];
+          };
+        };
       };
     };
   };
@@ -4492,11 +6675,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['SupportTicketResponse'];
+          };
+        };
       };
     };
   };
@@ -4518,11 +6706,16 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Created */
       201: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['TicketCommentResponse'];
+          };
+        };
       };
     };
   };
@@ -4538,11 +6731,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['LivenessResponse'];
+          };
+        };
       };
     };
   };
@@ -4558,11 +6756,27 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
+      /** @description OK */
       200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ReadinessResponse'];
+          };
+        };
+      };
+      /** @description Not ready */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['ReadinessResponse'];
+          };
+        };
       };
     };
   };

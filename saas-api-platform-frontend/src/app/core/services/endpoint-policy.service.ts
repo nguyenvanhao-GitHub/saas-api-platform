@@ -1,8 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiResponse, EndpointPolicy, CreateEndpointPolicyDto } from '../models';
+import {
+  ApiResponse,
+  CreateEndpointPolicyDto,
+  EndpointPolicy,
+  EndpointPolicyListItem,
+  MaskPreview,
+} from '../models';
 
 @Injectable({
   providedIn: 'root',
@@ -11,10 +17,9 @@ export class EndpointPolicyService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiBaseUrl}/endpoint-policies`;
 
-  getPolicies(upstreamApiId?: string): Observable<EndpointPolicy[]> {
-    const params = upstreamApiId ? new HttpParams().set('upstreamApiId', upstreamApiId) : undefined;
+  getPolicies(): Observable<EndpointPolicyListItem[]> {
     return this.http
-      .get<ApiResponse<EndpointPolicy[]>>(this.apiUrl, { params })
+      .get<ApiResponse<EndpointPolicyListItem[]>>(this.apiUrl)
       .pipe(map((res) => res.data));
   }
 
@@ -34,11 +39,9 @@ export class EndpointPolicyService {
     return this.http.delete<ApiResponse<null>>(`${this.apiUrl}/${id}`).pipe(map(() => undefined));
   }
 
-  previewMask(payload: string): Observable<{ raw: string; masked: string }> {
+  previewMask(payload: string): Observable<MaskPreview> {
     return this.http
-      .post<ApiResponse<{ raw: string; masked: string }>>(`${this.apiUrl}/mask-preview`, {
-        payload,
-      })
+      .post<ApiResponse<MaskPreview>>(`${this.apiUrl}/mask-preview`, { payload })
       .pipe(map((res) => res.data));
   }
 }

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { NotificationService } from '../../core/services/notification.service';
 import { RealtimeSocketService } from '../../core/services/realtime-socket.service';
@@ -8,7 +9,14 @@ import { ToastService } from '../../core/services/toast.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationBellComponent } from './notification-bell.component';
 
-const note = { id: 'n-1', title: 'Reply', content: 'Fixed', isRead: false, createdAt: 0 };
+const note = {
+  id: 'n-1',
+  title: 'Reply',
+  content: 'Fixed',
+  page: '/support-tickets',
+  isRead: false,
+  createdAt: '2026-12-22T09:00:00Z',
+};
 
 describe('NotificationBellComponent', () => {
   const notification$ = new Subject<unknown>();
@@ -20,9 +28,10 @@ describe('NotificationBellComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: RealtimeSocketService, useValue: { notification$ } },
         { provide: ToastService, useValue: toast },
-        { provide: TranslationService, useValue: { t: (k: string) => k } },
+        { provide: TranslationService, useValue: { t: (k: string) => k, currentLang: () => 'en' } },
       ],
     });
     const http = TestBed.inject(HttpTestingController);
@@ -54,6 +63,28 @@ describe('NotificationBellComponent', () => {
     list().flush({}, { status: 500, statusText: 'Error' });
     expect(text()).toContain('common.load_failed');
     expect(text()).not.toContain('notif.empty');
+  });
+
+  it('opens the page a notification is about', () => {
+    const { fixture, http, list, text } = open();
+    const go = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    list().flush({ data: { content: [note], totalElements: 1 } });
+    text();
+    fixture.nativeElement.querySelector('app-load-state button').click();
+    http.expectOne((r) => r.url.endsWith('/n-1/read')).flush({ data: {} });
+    expect(go).toHaveBeenCalledWith('/support-tickets');
+    expect(text()).not.toContain('Reply');
+  });
+
+  it('shows older ones on request', () => {
+    const { fixture, list, text } = open();
+    list().flush({ data: { content: [note], totalElements: 30 } });
+    expect(text()).toContain('notif.older');
+    fixture.nativeElement.querySelector('app-load-state button:last-of-type').click();
+    const more = list();
+    expect(more.request.params.get('size')).toBe('40');
+    more.flush({ data: { content: [note], totalElements: 1 } });
+    expect(text()).not.toContain('notif.older');
   });
 
   it('says so when a notification could not be marked as read', () => {

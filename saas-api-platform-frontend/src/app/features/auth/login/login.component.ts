@@ -1,11 +1,13 @@
 import { AccessIconComponent } from '../access-icon.component';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { returnUrl } from '../../../core/guards/auth.guard';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { problemCode } from '../../../core/utils/problem';
 import { environment } from '../../../../environments/environment';
 import { DemoAccount } from '../../../../environments/demo-account';
 
@@ -23,7 +25,10 @@ export class LoginComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
+  /** Why a user who was signed in is back here. */
+  readonly ended = this.authService.sessionEnded;
   readonly needsOtp = signal(false);
+  private readonly otpField = viewChild<ElementRef<HTMLInputElement>>('otpField');
   readonly visible = signal(false);
   public isLoading = signal(false);
   public errorMessage = signal<string | null>(null);
@@ -35,6 +40,11 @@ export class LoginComponent {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.maxLength(72)]],
   });
+
+  constructor() {
+    // The code is typed next, so the field that asks for it takes the focus.
+    effect(() => this.otpField()?.nativeElement.focus());
+  }
 
   fillDemo(account: DemoAccount): void {
     this.needsOtp.set(false);
@@ -67,20 +77,21 @@ export class LoginComponent {
           this.isLoading.set(false);
           this.toastService.success(this.i18n.t('auth.login_ok'));
           const home = res.data.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
-          const back = this.route.snapshot.queryParamMap.get('returnUrl');
           // Always a page of this console: the router cannot open another site.
-          void this.router.navigateByUrl(back?.startsWith('/') ? back : home);
+          void this.router.navigateByUrl(returnUrl(this.route.snapshot) ?? home);
         },
-        error: (err) => {
+        error: (error: unknown) => {
           this.isLoading.set(false);
-          if (['MFA_REQUIRED', 'MFA_INVALID'].includes(err.error?.code)) {
+          const code = problemCode(error);
+          if (code === 'MFA_REQUIRED' || code === 'MFA_INVALID') {
             this.needsOtp.set(true);
             this.loginForm.controls.otp.reset('');
-            this.errorMessage.set(err.error.code === 'MFA_INVALID' ? err.error.detail : null);
-            return;
           }
-          this.errorMessage.set(err.error?.detail || this.i18n.t('auth.login_failed'));
-          this.toastService.error(this.i18n.t('auth.login_failed'));
+          this.errorMessage.set(
+            code === 'MFA_REQUIRED'
+              ? null
+              : this.toastService.reason(error, this.i18n.t('auth.login_failed')),
+          );
         },
       });
   }

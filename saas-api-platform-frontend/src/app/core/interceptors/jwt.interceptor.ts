@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { catchError, EMPTY, switchMap, throwError } from 'rxjs';
 import { loginUrl } from '../guards/auth.guard';
 import { AuthService } from '../services/auth.service';
 
@@ -22,12 +22,17 @@ function withToken(req: HttpRequest<unknown>, token: string | null): HttpRequest
  * through the httpOnly cookie and replays the request. Only if the API refuses
  * the refresh is the user sent back to the login page; a network error during
  * the refresh fails the request but keeps the session.
+ *
+ * The new token may be for another organization, chosen in another tab. A request
+ * is never replayed there: it was meant for the one it was sent from. It ends
+ * without an answer, and the layout opens the page again (AuthService.moved$).
  */
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   if (isExcluded(req.url)) return next(req);
 
   const auth = inject(AuthService);
   const router = inject(Router);
+  const sentAs = auth.identity();
 
   return next(withToken(req, auth.getToken())).pipe(
     catchError((error: unknown) => {
@@ -39,14 +44,13 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         catchError(() => throwError(() => error)),
         switchMap((token) => {
           if (!token) {
-            auth.clearSession();
             // Several requests may fail together; the first one already left the page.
             if (!router.url.startsWith('/login')) {
               void router.navigateByUrl(loginUrl(router, router.url));
             }
             return throwError(() => error);
           }
-          return next(withToken(req, token));
+          return auth.identity() === sentAs ? next(withToken(req, token)) : EMPTY;
         }),
       );
     }),

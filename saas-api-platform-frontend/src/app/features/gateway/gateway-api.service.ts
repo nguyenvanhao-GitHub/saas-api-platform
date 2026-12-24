@@ -1,15 +1,18 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, map, Observable, of } from 'rxjs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiKeyItem, ApiResponse, CreateApiKeyDto, CreatedApiKey } from '../../core/models';
 import {
-  GatewayCall,
-  GatewayCallResult,
+  ApiKeyItem,
+  ApiResponse,
+  CreateApiKeyDto,
+  CreatedApiKey,
+  UpdateApiKeyDto,
   UpstreamApi,
   UpstreamApiForm,
   UsageSummary,
-} from './gateway.models';
+} from '../../core/models';
+import { GatewayCall, GatewayCallResult } from './gateway.models';
 
 /** Gateway headers worth showing in the playground. */
 const INTERESTING_HEADERS = [
@@ -72,6 +75,12 @@ export class GatewayApiService {
   createKey(dto: CreateApiKeyDto): Observable<CreatedApiKey> {
     return this.http
       .post<ApiResponse<CreatedApiKey>>(`${this.api}/api-keys`, dto)
+      .pipe(map((r) => r.data));
+  }
+
+  updateKey(id: string, changes: UpdateApiKeyDto): Observable<ApiKeyItem> {
+    return this.http
+      .patch<ApiResponse<ApiKeyItem>>(`${this.api}/api-keys/${id}`, changes)
       .pipe(map((r) => r.data));
   }
 
@@ -141,14 +150,17 @@ export class GatewayApiService {
       })
       .pipe(
         map((res: HttpResponse<string>) => toResult(res.status, res.headers, res.body ?? '')),
-        catchError((error: HttpErrorResponse) =>
-          of(
-            toResult(
-              error.status,
-              error.headers,
-              typeof error.error === 'string' ? error.error : JSON.stringify(error.error),
-            ),
-          ),
+        catchError((error: unknown) =>
+          error instanceof HttpErrorResponse
+            ? // Without an answer (status 0) there is no body, only a browser event.
+              of(
+                toResult(
+                  error.status,
+                  error.headers,
+                  typeof error.error === 'string' ? error.error : '',
+                ),
+              )
+            : throwError(() => error),
         ),
       );
   }

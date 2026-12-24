@@ -20,7 +20,7 @@ describe('AdminUsersComponent', () => {
   let fixture: ComponentFixture<AdminUsersComponent>;
   let http: HttpTestingController;
   const ask = jest.fn();
-  const toast = { success: jest.fn(), error: jest.fn() };
+  const toast = { success: jest.fn(), failure: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -84,7 +84,10 @@ describe('AdminUsersComponent', () => {
       .expectOne((r) => r.method === 'PATCH')
       .flush({ detail: 'Not allowed' }, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
-    expect(toast.error).toHaveBeenCalledWith('Not allowed');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 403 }),
+      'admin.status_failed',
+    );
     expect(rows()[0].textContent).toContain('account_status.ACTIVE');
     expect(rows()[0].querySelector('button')!.disabled).toBe(false);
   });

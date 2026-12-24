@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,20 +7,26 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { LoadStateComponent } from '../../core/components/load-state.component';
 import { AppNotification } from '../../core/models';
+import { LocalizedDatePipe } from '../../core/pipes/localized-date.pipe';
 import { NotificationService } from '../../core/services/notification.service';
 import { RealtimeSocketService } from '../../core/services/realtime-socket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { loader } from '../../core/utils/loader';
 
+/** How many more notifications each "show older" brings, and the most the API gives at once. */
+const STEP = 20;
+const MOST = 100;
+
 /** Bell with the unread count; the list opens below it and closes on an outside click or Escape. */
 @Component({
   selector: 'app-notification-bell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, LoadStateComponent],
+  imports: [LoadStateComponent, LocalizedDatePipe],
   template: `
     <div class="relative">
       <button
@@ -84,7 +89,7 @@ import { loader } from '../../core/utils/loader';
             @for (n of notifications.notifications(); track n.id) {
               <button
                 type="button"
-                (click)="markAsRead(n)"
+                (click)="read(n)"
                 class="w-full text-left p-3.5 hover:bg-slate-800/50 transition-all cursor-pointer flex gap-3 items-start"
                 [class.bg-slate-800]="!n.isRead"
               >
@@ -94,17 +99,26 @@ import { loader } from '../../core/utils/loader';
                   [class.bg-slate-700]="n.isRead"
                 ></div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-bold text-slate-200 truncate">{{ n.title }}</p>
-                  <p class="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
+                  <p class="text-xs font-bold text-slate-200">{{ n.title }}</p>
+                  <p class="text-[11px] text-slate-400 line-clamp-3 mt-0.5 leading-relaxed">
                     {{ n.content }}
                   </p>
-                  <span class="text-[10px] text-slate-500 font-mono mt-1 block">{{
-                    n.createdAt | date: 'HH:mm dd/MM/yyyy'
+                  <span class="text-[10px] text-slate-400 mt-1 block">{{
+                    n.createdAt | appDate: 'short'
                   }}</span>
                 </div>
               </button>
             } @empty {
-              <div class="p-8 text-center text-slate-500 text-xs">{{ i18n.t('notif.empty') }}</div>
+              <div class="p-8 text-center text-slate-400 text-xs">{{ i18n.t('notif.empty') }}</div>
+            }
+            @if (more()) {
+              <button
+                type="button"
+                (click)="loadOlder()"
+                class="w-full p-3 text-xs font-medium text-brand-400 hover:text-brand-300"
+              >
+                {{ i18n.t('notif.older') }}
+              </button>
             }
           </app-load-state>
         </div>
@@ -116,10 +130,13 @@ export class NotificationBellComponent {
   readonly notifications = inject(NotificationService);
   readonly i18n = inject(TranslationService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private size = STEP;
 
   readonly open = signal(false);
   protected readonly loading = loader();
+  protected readonly more = signal(false);
 
   constructor() {
     inject(RealtimeSocketService)
@@ -130,18 +147,31 @@ export class NotificationBellComponent {
   }
 
   protected load(): void {
-    this.loading.run(this.notifications.getMyNotifications(), () => undefined);
+    this.loading.run(this.notifications.getMyNotifications(this.size), ({ data }) =>
+      this.more.set(data.totalElements > data.content.length && this.size < MOST),
+    );
+  }
+
+  protected loadOlder(): void {
+    this.size += STEP;
+    this.load();
   }
 
   toggle(): void {
     this.open.update((v) => !v);
-    if (this.open()) this.load();
+    if (!this.open()) return;
+    this.size = STEP;
+    this.load();
   }
 
-  markAsRead(n: AppNotification): void {
+  /** Reading one also opens the page it is about. */
+  protected read(n: AppNotification): void {
     if (!n.isRead) {
       this.notifications.markAsRead(n.id).subscribe({ error: () => this.failed() });
     }
+    if (!n.page) return;
+    this.open.set(false);
+    void this.router.navigateByUrl(n.page);
   }
 
   markAllAsRead(): void {

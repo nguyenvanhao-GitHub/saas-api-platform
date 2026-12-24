@@ -20,13 +20,6 @@ export class UserService {
     return this.http.put<ApiResponse<User>>(`${this.apiUrl}/me`, data);
   }
 
-  changePassword(data: {
-    currentPassword: string;
-    newPassword: string;
-  }): Observable<ApiResponse<void>> {
-    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/change-password`, data);
-  }
-
   getAllUsers(
     page: number = 0,
     size: number = 10,

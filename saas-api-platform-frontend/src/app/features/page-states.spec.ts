@@ -14,10 +14,12 @@ import { RealtimeSocketService } from '../core/services/realtime-socket.service'
 import { ToastService } from '../core/services/toast.service';
 import { TranslationService } from '../core/services/translation.service';
 import { AdminDashboardComponent } from './admin/admin-dashboard/admin-dashboard.component';
-import { AdminAuditLogsComponent } from './admin/audit-logs/audit-logs.component';
+import { AuditLogsComponent } from './admin/audit-logs/audit-logs.component';
 import { AdminCouponsComponent } from './admin/coupons/coupons.component';
 import { AdminCustomerBillingComponent } from './admin/customer-billing/customer-billing.component';
+import { AdminPaymentsComponent } from './admin/customer-billing/payments.component';
 import { FirewallComponent } from './admin/firewall/firewall.component';
+import { AdminOrganizationsComponent } from './admin/organizations/organizations.component';
 import { AdminProductsComponent } from './admin/products/products.component';
 import { AdminUsersComponent } from './admin/users/users.component';
 import { BillingCalculatorComponent } from './billing/billing-calculator/billing-calculator.component';
@@ -40,9 +42,12 @@ const REPORT = { totalRevenue: 0, totalSpent: 0, activeSubscriptions: [], recent
 const TRAFFIC = { timeSeries: [], topEndpoints: [] };
 const QUOTE = { subtotalUsd: 0, discountUsd: 0, vatUsd: 0, totalUsd: 0, tierBreakdown: [] };
 
+const TEAM = { name: 'Acme', slug: 'acme', members: [] };
+const MONTH = { periodStart: '2026-12-01', periodEnd: '2027-01-01', items: [], vat: 0 };
+
 /** Every page that shows data: what it says when there is none, and the answers that mean so. */
 const PAGES: [Type<unknown>, string, ...unknown[]][] = [
-  [AdminAuditLogsComponent, 'admin.no_logs', PAGE],
+  [AuditLogsComponent, 'admin.no_logs', PAGE],
   [AdminCouponsComponent, 'coupons.empty', []],
   [AdminCustomerBillingComponent, 'admin.no_plans', PAGE],
   [AdminDashboardComponent, '$0.00', REPORT],
@@ -54,18 +59,25 @@ const PAGES: [Type<unknown>, string, ...unknown[]][] = [
   [DeveloperDashboardComponent, '$0.00', {}, TRAFFIC, REPORT],
   [EndpointPoliciesPage, 'policies.empty', [], []],
   [FirewallComponent, 'firewall.empty', []],
-  [InvoicesComponent, 'dashboard.no_invoices', PAGE],
+  [InvoicesComponent, 'dashboard.no_invoices', MONTH, PAGE],
+  [AdminOrganizationsComponent, 'orgs.empty', PAGE],
+  [AdminPaymentsComponent, 'pay.none_open', PAGE],
   [MarketplaceComponent, 'market.empty', [], []],
   [PlaygroundPage, 'pg.no_apis', []],
   [ProfileComponent, 'profile.full_name', { fullName: '' }],
   [SupportTicketsComponent, 'support.empty', PAGE],
-  [TeamsComponent, 'teams.th_member', { members: [] }],
+  [TeamsComponent, 'teams.th_member', TEAM],
   [TracingComponent, 'tracing.empty', []],
   [UpstreamApisPage, 'apis.empty_title', []],
   [WebhooksComponent, 'wh.empty', []],
 ];
 
-const toast = { success: jest.fn(), error: jest.fn(), warning: jest.fn(), info: jest.fn() };
+const toast = {
+  success: jest.fn(),
+  error: jest.fn(),
+  failure: jest.fn(),
+  reason: () => 'Try later',
+};
 const notification$ = new Subject<unknown>();
 let http: HttpTestingController;
 
@@ -93,10 +105,11 @@ beforeEach(() => {
   http = TestBed.inject(HttpTestingController);
 });
 
-const isSandboxFlag = (request: TestRequest) => request.request.url.endsWith('/payments/sandbox');
-/** What the page is waiting for, apart from the flag that only adds buttons for testers. */
+/** Which buttons the invoices page offers; without an answer it still shows the invoices. */
+const isOptions = (request: TestRequest) => request.request.url.endsWith('/payments/options');
+/** What the page is waiting for, apart from that. */
 const waiting = () =>
-  http.match(() => true).filter((request) => !request.cancelled && !isSandboxFlag(request));
+  http.match(() => true).filter((request) => !request.cancelled && !isOptions(request));
 
 function refuse(request: TestRequest, detail = 'Try later'): void {
   request.flush({ detail, message: detail }, { status: 503, statusText: 'Unavailable' });
@@ -150,27 +163,33 @@ describe('Every page with data', () => {
 describe('A click that the server refuses', () => {
   const rule = { id: 'r-1', ruleType: 'DENY', cidrIp: '203.0.113.7', isActive: true };
   const product = { id: 'p-1', code: 'PRO', name: 'Pro', planType: 'FIXED', basePrice: 9 };
-  const webhook = { id: 'w-1', targetUrl: 'https://acme.test/hook', events: '', status: 'ACTIVE' };
+  const webhook = {
+    id: 'w-1',
+    targetUrl: 'https://acme.test/hook',
+    events: '*',
+    status: 'ACTIVE',
+    failedEvents: 0,
+  };
   const cases: [string, () => ComponentFixture<unknown>, (page: never) => unknown][] = [
     [
       'switching a firewall rule off',
       () => show(FirewallComponent, [rule]),
-      (page: FirewallComponent) => page.toggleRule('r-1'),
+      (page: FirewallComponent) => page.toggleRule(rule as never),
     ],
     [
       'deleting a firewall rule',
       () => show(FirewallComponent, [rule]),
-      (page: FirewallComponent) => page.deleteRule('r-1'),
+      (page: FirewallComponent) => page.deleteRule(rule as never),
     ],
     [
-      'deleting a product',
+      'withdrawing a plan',
       () => show(AdminProductsComponent, [product]),
-      (page: AdminProductsComponent) => page.deleteProduct('p-1'),
+      (page: AdminProductsComponent) => page['withdraw'](product as never),
     ],
     [
-      'opening the deliveries of a webhook',
+      'pausing a webhook',
       () => show(WebhooksComponent, [webhook]),
-      (page: WebhooksComponent) => page.viewLogs('w-1'),
+      (page: WebhooksComponent) => page['toggle'](webhook as never),
     ],
   ];
 
@@ -180,7 +199,10 @@ describe('A click that the server refuses', () => {
     await Promise.resolve();
     refuse(waiting()[0]);
     await done;
-    expect(toast.error).toHaveBeenCalledWith('Try later');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 503 }),
+      expect.any(String),
+    );
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -223,10 +245,8 @@ describe('A double click', () => {
     [
       'on a new webhook',
       () => show(WebhooksComponent, []),
-      (page: WebhooksComponent) => {
-        page.newUrl = 'https://acme.test/hook';
-        page.createEndpoint();
-      },
+      (page: WebhooksComponent) =>
+        page.save({ targetUrl: 'https://acme.test/hook', events: 'invoice.paid' }),
     ],
     [
       'on a new alert',
@@ -238,18 +258,15 @@ describe('A double click', () => {
       () => show(FirewallComponent, []),
       (page: FirewallComponent) => {
         page.newCidr = '203.0.113.7';
-        page.createRule();
+        void page.createRule();
       },
     ],
-    ['on a new API key', () => show(ApiKeysPage, [], []), (page: ApiKeysPage) => page.create()],
+    ['on a new API key', () => show(ApiKeysPage, [], []), (page: ApiKeysPage) => page.save()],
     [
       'on a new product',
       () => show(AdminProductsComponent, []),
-      (page: AdminProductsComponent) => {
-        page.newCode = 'PRO';
-        page.newName = 'Pro';
-        page.createProduct();
-      },
+      (page: AdminProductsComponent) =>
+        page['save']({ code: 'PRO', name: 'Pro', planType: 'FIXED' } as never),
     ],
     [
       'on a new coupon',
@@ -261,7 +278,7 @@ describe('A double click', () => {
     ],
     [
       'on an invitation',
-      () => show(TeamsComponent, { members: [] }),
+      () => show(TeamsComponent, TEAM),
       (page: TeamsComponent) => {
         page.inviteEmail = 'new@acme.test';
         page.sendInvite();
@@ -288,10 +305,9 @@ describe('A double click', () => {
 });
 
 describe('Forms and lists', () => {
-  it('a new firewall rule and a new webhook start empty', () => {
+  it('a new firewall rule starts empty', () => {
     // A rule somebody saves without reading must not lock a whole network out.
     expect(show(FirewallComponent, []).componentInstance.newCidr).toBe('');
-    expect(show(WebhooksComponent, []).componentInstance.newUrl).toBe('');
   });
 
   it('the playground starts with an API that is on', () => {
@@ -314,24 +330,25 @@ describe('Forms and lists', () => {
     const fixture = TestBed.createComponent(InvoicesComponent);
     fixture.detectChanges();
     const answer = () => {
-      const [request] = waiting();
+      // The bill of this month so far is loaded next to the list, once.
+      const request = waiting().find((r) => r.request.params.has('page'))!;
       request.flush({ data: page });
       fixture.detectChanges();
       return request.request.params.toString();
     };
-    expect(answer()).toBe('page=0&size=5');
+    expect(answer()).toBe('page=0&size=10');
     expect(fixture.nativeElement.textContent).toContain('INV-1');
     fixture.componentInstance.onPageChange(2);
-    expect(answer()).toBe('page=2&size=5');
-    // Another size starts over: page 3 of five rows is not page 3 of ten.
-    fixture.componentInstance.onPageSizeChange(10);
-    expect(answer()).toBe('page=0&size=10');
+    expect(answer()).toBe('page=2&size=10');
+    // Another size starts over: page 3 of ten rows is not page 3 of twenty.
+    fixture.componentInstance.onPageSizeChange(20);
+    expect(answer()).toBe('page=0&size=20');
   });
 
   it('filters the audit log by action and text, from the first page', () => {
     const log = { id: 'l-1', action: 'OLD_CODE', resourceType: 'USER', createdAt: 0 };
     const page = { content: [log], totalElements: 30, totalPages: 3 };
-    const fixture = show(AdminAuditLogsComponent, page);
+    const fixture = show(AuditLogsComponent, page);
     // The mock translates nothing, as for a code that is no longer written.
     expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('OLD_CODE');
     const logs = fixture.componentInstance;
@@ -353,12 +370,33 @@ describe('Forms and lists', () => {
     expect(waiting()[0].request.params.get('action')).toBe('LOGIN');
   });
 
+  it('shows an organization what happened in it, without the names of platform staff', () => {
+    const fixture = TestBed.createComponent(AuditLogsComponent);
+    fixture.componentRef.setInput('scope', 'org');
+    fixture.detectChanges();
+    const [request] = waiting();
+    expect(request.request.url).toMatch(/\/audit-logs\/organization$/);
+    const log = {
+      id: 'l-1',
+      action: 'ORGANIZATION_SUSPENDED',
+      resourceType: 'ORGANIZATION',
+      userEmail: null,
+      createdAt: '2026-12-01T00:00:00Z',
+    };
+    request.flush({ data: { content: [log], totalElements: 1, totalPages: 1 } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('activity.platform');
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('nav.activity');
+  });
+
   it('shows a reply from support without a reload, and keeps the draft', () => {
     const ticket = { id: 't-1', code: 'TCK-1', status: 'OPEN', category: 'BILLING', comments: [] };
     const fixture = show(SupportTicketsComponent, { content: [ticket], summary: { OPEN: 1 } });
     fixture.componentInstance.commentDrafts['t-1'] = 'One more thing';
     notification$.next({});
-    const comments = [{ id: 'c-1', authorEmail: 'staff@acme.test', body: 'Fixed at noon' }];
+    const comments = [
+      { id: 'c-1', authorEmail: null, fromStaff: true, body: 'Fixed at noon', createdAt: 0 },
+    ];
     waiting()[0].flush({ data: { content: [{ ...ticket, comments }], summary: { OPEN: 1 } } });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Fixed at noon');

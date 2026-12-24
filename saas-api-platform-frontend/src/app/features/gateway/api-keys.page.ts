@@ -1,28 +1,29 @@
-import { DatePipe, formatDate } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
-import { ApiKeyItem, CreatedApiKey } from '../../core/models';
+import { ApiKeyItem, CreatedApiKey, UpstreamApi } from '../../core/models';
 import { LocalizedDatePipe } from '../../core/pipes/localized-date.pipe';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
-import { UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
 import { forkJoin } from 'rxjs';
 import { DialogComponent } from '../../core/components/dialog.component';
 import { LoadStateComponent } from '../../core/components/load-state.component';
 import { CardTableDirective } from '../../core/directives/card-table.directive';
+import { ClipboardService } from '../../core/services/clipboard.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { loader } from '../../core/utils/loader';
 import { Action } from '../../core/utils/action';
+
+/** The day of a date in the user's time zone, as a date field wants it. */
+const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-US');
 
 @Component({
   selector: 'app-api-keys-page',
   standalone: true,
   imports: [
     CardTableDirective,
-    DatePipe,
     DialogComponent,
     HasPermissionDirective,
     LoadStateComponent,
@@ -94,6 +95,11 @@ import { Action } from '../../core/utils/action';
                           ? key.allowedApis.join(', ')
                           : i18n.t('keys.all_apis')
                       }}
+                      @if (key.ipWhitelist) {
+                        <div class="text-slate-400 font-mono mt-0.5 break-words">
+                          {{ i18n.t('keys.only_from', { ips: key.ipWhitelist }) }}
+                        </div>
+                      }
                     </td>
                     <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
                       {{ i18n.t('common.per_min', { n: key.rateLimitPerMinute }) }}
@@ -101,7 +107,7 @@ import { Action } from '../../core/utils/action';
                     <td class="px-4 py-3 text-xs text-slate-400">
                       {{
                         key.lastUsedAt
-                          ? (key.lastUsedAt | date: 'dd/MM HH:mm')
+                          ? (key.lastUsedAt | appDate: 'short')
                           : i18n.t('keys.never_used')
                       }}
                     </td>
@@ -125,6 +131,12 @@ import { Action } from '../../core/utils/action';
                         }}
                       </span>
                       <ng-container *appHasPermission="'apikey:write'">
+                        <button
+                          (click)="openEdit(key)"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                        >
+                          {{ i18n.t('common.edit') }}
+                        </button>
                         @if (!isExpired(key)) {
                           <button
                             (click)="toggle(key)"
@@ -153,17 +165,20 @@ import { Action } from '../../core/utils/action';
 
       @if (formOpen()) {
         <app-dialog
-          [heading]="i18n.t('keys.modal_title')"
+          [heading]="i18n.t(editing() ? 'keys.edit_title' : 'keys.modal_title')"
           (closed)="formOpen.set(false)"
           [busy]="saving.busy()"
         >
-          <form [formGroup]="form" (ngSubmit)="create()" class="space-y-4">
-            <label class="block text-xs text-slate-300">
+          <form [formGroup]="form" ngNativeValidate (ngSubmit)="save()" class="space-y-4">
+            <label class="field-label">
               {{ i18n.t('keys.field_name') }}
               <input
                 formControlName="keyName"
+                required
+                maxlength="100"
+                pattern=".*\\S.*"
                 placeholder="Production backend"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                class="field"
               />
             </label>
 
@@ -189,30 +204,32 @@ import { Action } from '../../core/utils/action';
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <label class="block text-xs text-slate-300">
+              <label class="field-label">
                 {{ i18n.t('apis.field_limit') }}
                 <input
                   type="number"
                   formControlName="rateLimitPerMinute"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                  required
+                  min="1"
+                  max="100000"
+                  step="1"
+                  class="field"
                 />
               </label>
-              <label class="block text-xs text-slate-300">
+              <label class="field-label">
                 {{ i18n.t('keys.field_expires') }}
-                <input
-                  type="date"
-                  formControlName="expiresAt"
-                  [min]="today()"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
-                />
+                <input type="date" formControlName="expiresAt" [min]="firstDay()" class="field" />
               </label>
             </div>
-            <label class="block text-xs text-slate-300">
+            <label class="field-label">
               {{ i18n.t('keys.field_ips') }}
               <input
                 formControlName="ipWhitelist"
-                placeholder="203.0.113.0/24"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+                maxlength="1000"
+                pattern="[0-9a-fA-F.:\\/, ]*"
+                [title]="i18n.t('keys.ips_hint')"
+                placeholder="203.0.113.0/24, 198.51.100.7"
+                class="field font-mono"
               />
             </label>
 
@@ -220,16 +237,13 @@ import { Action } from '../../core/utils/action';
               <button
                 type="button"
                 (click)="formOpen.set(false)"
-                class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs"
+                [disabled]="saving.busy()"
+                class="btn-plain"
               >
                 {{ i18n.t('btn.cancel') }}
               </button>
-              <button
-                type="submit"
-                [disabled]="form.invalid || saving.busy()"
-                class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
-              >
-                {{ i18n.t('keys.submit') }}
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ i18n.t(editing() ? 'common.save' : 'keys.submit') }}
               </button>
             </div>
           </form>
@@ -251,7 +265,7 @@ import { Action } from '../../core/utils/action';
               >{{ key.apiKey }}</code
             >
             <button
-              (click)="copyKey(key.apiKey)"
+              (click)="clipboard.copy(key.apiKey, i18n.t('keys.copied'))"
               class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
             >
               {{ i18n.t('btn.copy') }}
@@ -272,6 +286,7 @@ import { Action } from '../../core/utils/action';
 })
 export class ApiKeysPage implements OnInit {
   protected readonly i18n = inject(TranslationService);
+  protected readonly clipboard = inject(ClipboardService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -285,11 +300,13 @@ export class ApiKeysPage implements OnInit {
   protected readonly changing = new Action();
   protected readonly scopes = signal<string[]>([]);
   protected readonly created = signal<CreatedApiKey | null>(null);
-  protected readonly today = signal('');
+  protected readonly editing = signal<ApiKeyItem | null>(null);
+  /** The earliest day the form takes as the last one. */
+  protected readonly firstDay = signal('');
 
   protected readonly form = this.fb.group({
-    keyName: ['', [Validators.required, Validators.maxLength(100)]],
-    rateLimitPerMinute: [60, [Validators.required, Validators.min(1)]],
+    keyName: [''],
+    rateLimitPerMinute: [60],
     expiresAt: [''],
     ipWhitelist: [''],
   });
@@ -311,9 +328,26 @@ export class ApiKeysPage implements OnInit {
   }
 
   openCreate(): void {
+    this.editing.set(null);
     this.form.reset();
     this.scopes.set([]);
-    this.today.set(formatDate(new Date(), 'yyyy-MM-dd', 'en-US'));
+    this.firstDay.set(day(new Date()));
+    this.formOpen.set(true);
+  }
+
+  openEdit(key: ApiKeyItem): void {
+    this.editing.set(key);
+    const expiresAt = key.expiresAt ? day(key.expiresAt) : '';
+    this.form.setValue({
+      keyName: key.keyName,
+      rateLimitPerMinute: key.rateLimitPerMinute,
+      expiresAt,
+      ipWhitelist: key.ipWhitelist ?? '',
+    });
+    this.scopes.set(key.allowedApis);
+    // An expired key can be renamed without giving it a new date.
+    const today = day(new Date());
+    this.firstDay.set(expiresAt && expiresAt < today ? expiresAt : today);
     this.formOpen.set(true);
   }
 
@@ -328,35 +362,46 @@ export class ApiKeysPage implements OnInit {
     );
   }
 
-  create(): void {
-    const value = this.form.getRawValue();
-    const request$ = this.gateway.createKey({
-      keyName: value.keyName,
-      rateLimitPerMinute: value.rateLimitPerMinute,
+  save(): void {
+    const { keyName, rateLimitPerMinute, expiresAt, ipWhitelist } = this.form.getRawValue();
+    const fields = {
+      keyName: keyName.trim(),
+      rateLimitPerMinute,
       allowedApis: this.scopes(),
-      ipWhitelist: value.ipWhitelist || undefined,
-      // The key works through the whole day that was picked, in the user's time zone.
-      expiresAt: value.expiresAt
-        ? new Date(`${value.expiresAt}T23:59:59`).toISOString()
-        : undefined,
-    });
-    this.saving.run(request$, {
-      next: (key) => {
+      ipWhitelist: ipWhitelist.trim(),
+    };
+    // The key works through the whole day that was picked, in the user's time zone.
+    const lastMoment = expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null;
+
+    const key = this.editing();
+    if (!key) {
+      this.saving.run(this.gateway.createKey({ ...fields, expiresAt: lastMoment }), {
+        next: (created) => {
+          this.formOpen.set(false);
+          this.created.set(created);
+          this.keys.update((list) => [created, ...list]);
+        },
+        error: (error: unknown) => this.toast.failure(error, this.i18n.t('keys.create_failed')),
+      });
+      return;
+    }
+    // A key made through the API may end at any hour; keep that unless the day changed.
+    const sameDay = expiresAt === (key.expiresAt ? day(key.expiresAt) : '');
+    const changes = { ...fields, ...(!sameDay && { expiresAt: lastMoment }) };
+    this.saving.run(this.gateway.updateKey(key.id, changes), {
+      next: (updated) => {
         this.formOpen.set(false);
-        this.created.set(key);
-        this.keys.update((list) => [key, ...list]);
+        this.replace(updated);
+        this.toast.success(this.i18n.t('keys.updated'));
       },
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('keys.create_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('keys.update_failed')),
     });
   }
 
   toggle(key: ApiKeyItem): void {
     this.changing.run(this.gateway.toggleKey(key.id), {
-      next: (updated) =>
-        this.keys.update((list) => list.map((k) => (k.id === key.id ? updated : k))),
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('common.action_failed')),
+      next: (updated) => this.replace(updated),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('common.action_failed')),
     });
   }
 
@@ -368,14 +413,11 @@ export class ApiKeysPage implements OnInit {
         this.keys.update((list) => list.filter((k) => k.id !== key.id));
         this.toast.success(this.i18n.t('keys.revoked'));
       },
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('keys.revoke_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('keys.revoke_failed')),
     });
   }
 
-  copyKey(key: string): void {
-    void navigator.clipboard
-      ?.writeText(key)
-      .then(() => this.toast.info(this.i18n.t('keys.copied')));
+  private replace(key: ApiKeyItem): void {
+    this.keys.update((list) => list.map((k) => (k.id === key.id ? key : k)));
   }
 }

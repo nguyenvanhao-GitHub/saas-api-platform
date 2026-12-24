@@ -7,7 +7,7 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { defaultIfEmpty, firstValueFrom, of, tap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { jwtInterceptor } from './jwt.interceptor';
 
@@ -15,10 +15,11 @@ describe('jwtInterceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
   let token: string | null;
+  let identity: string;
   const auth = {
     getToken: jest.fn(() => token),
+    identity: () => identity,
     refreshAccessToken: jest.fn(),
-    clearSession: jest.fn(),
   };
   const router = {
     url: '/invoices',
@@ -28,6 +29,7 @@ describe('jwtInterceptor', () => {
 
   beforeEach(() => {
     token = 'access-1';
+    identity = 'u-1/org-1';
     jest.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
@@ -73,13 +75,25 @@ describe('jwtInterceptor', () => {
     expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
   });
 
+  it('never repeats a change in the organization another tab moved to', async () => {
+    auth.refreshAccessToken.mockReturnValue(
+      of('access-2').pipe(tap(() => (identity = 'u-1/org-2'))),
+    );
+    const result = firstValueFrom(
+      http.post('/api/v1/api-keys', { keyName: 'CI' }).pipe(defaultIfEmpty('not sent')),
+    );
+    backend.expectOne('/api/v1/api-keys').flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(result).resolves.toBe('not sent');
+    backend.expectNone('/api/v1/api-keys');
+  });
+
   it('sends the user to the login page when the refresh fails', async () => {
     auth.refreshAccessToken.mockReturnValue(of(null));
     const result = firstValueFrom(http.get('/api/v1/api-keys'));
     backend.expectOne('/api/v1/api-keys').flush({}, { status: 401, statusText: 'Unauthorized' });
 
     await expect(result).rejects.toMatchObject({ status: 401 });
-    expect(auth.clearSession).toHaveBeenCalled();
     expect(router.navigateByUrl).toHaveBeenCalledWith({ path: ['/login'], returnUrl: '/invoices' });
   });
 
@@ -91,7 +105,6 @@ describe('jwtInterceptor', () => {
     backend.expectOne('/api/v1/api-keys').flush({}, { status: 401, statusText: 'Unauthorized' });
 
     await expect(result).rejects.toMatchObject({ status: 401 });
-    expect(auth.clearSession).not.toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 

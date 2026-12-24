@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ReportService } from '../../../core/services/report.service';
 import { AdminDashboard } from '../../../core/models';
+import { LocalizedNumberPipe, MoneyPipe } from '../../../core/pipes/localized-number.pipe';
 import { TranslationService } from '../../../core/services/translation.service';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { loader } from '../../../core/utils/loader';
@@ -9,7 +9,7 @@ import { loader } from '../../../core/utils/loader';
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, LoadStateComponent],
+  imports: [LoadStateComponent, LocalizedNumberPipe, MoneyPipe],
   template: `
     <div class="space-y-8">
       <div>
@@ -38,7 +38,7 @@ import { loader } from '../../../core/utils/loader';
                 </div>
               </div>
               <div class="text-3xl font-extrabold text-emerald-400">
-                {{ data()?.totalRevenue || 0 | currency: 'USD' }}
+                {{ data()?.totalRevenue ?? 0 | appMoney }}
               </div>
               <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('admin_dash.revenue_hint') }}</p>
             </div>
@@ -56,7 +56,7 @@ import { loader } from '../../../core/utils/loader';
                 </div>
               </div>
               <div class="text-3xl font-extrabold text-white">
-                {{ data()?.totalUsers || 0 | number }}
+                {{ data()?.totalUsers ?? 0 | appNumber }}
               </div>
               <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('admin_dash.users_hint') }}</p>
             </div>
@@ -74,7 +74,7 @@ import { loader } from '../../../core/utils/loader';
                 </div>
               </div>
               <div class="text-3xl font-extrabold text-white">
-                {{ data()?.totalActiveSubscriptions || 0 | number }}
+                {{ data()?.totalActiveSubscriptions ?? 0 | appNumber }}
               </div>
               <p class="text-[11px] text-slate-400 mt-1">
                 {{ i18n.t('admin_dash.active_subs_hint') }}
@@ -94,7 +94,7 @@ import { loader } from '../../../core/utils/loader';
                 </div>
               </div>
               <div class="text-3xl font-extrabold text-amber-400">
-                {{ data()?.totalApiRequestsProcessed || 0 | number }}
+                {{ data()?.totalApiRequestsProcessed ?? 0 | appNumber }}
               </div>
               <p class="text-[11px] text-slate-400 mt-1">
                 {{ i18n.t('admin_dash.requests_hint') }}
@@ -116,7 +116,7 @@ import { loader } from '../../../core/utils/loader';
                       i18n.t(plan.label)
                     }}</span>
                     <span class="text-2xl font-bold text-white">{{
-                      data()?.subscriptionsByPlanType?.[plan.key] ?? 0
+                      data()?.subscriptionsByPlanType?.[plan.key] ?? 0 | appNumber
                     }}</span>
                   </div>
                 </div>

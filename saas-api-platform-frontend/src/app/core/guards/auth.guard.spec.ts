@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
+  convertToParamMap,
   provideRouter,
   Router,
   RouterStateSnapshot,
@@ -26,8 +27,10 @@ describe('route guards', () => {
   });
 
   function run(guard: CanActivateFn, url = '/dashboard'): true | string {
+    const { queryParams, fragment } = TestBed.inject(Router).parseUrl(url);
+    const route = { queryParamMap: convertToParamMap(queryParams), fragment };
     const result = TestBed.runInInjectionContext(() =>
-      guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
+      guard(route as unknown as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     );
     if (result === true) return true;
     return TestBed.inject(Router).serializeUrl(result as UrlTree);
@@ -47,10 +50,21 @@ describe('route guards', () => {
     }
   });
 
-  it('keeps signed-in users away from the login page', () => {
-    expect(run(guestGuard)).toBe(true);
+  it('keeps the code of an email link behind the "#", where no server sees it', () => {
+    expect(run(authGuard, '/profile#invite=abc-123')).toBe(
+      '/login?returnUrl=%2Fprofile#invite=abc-123',
+    );
+  });
+
+  it('takes signed-in users from the login page to the page they asked for', () => {
+    expect(run(guestGuard, '/login')).toBe(true);
     state.authenticated = true;
-    expect(run(guestGuard)).toBe('/dashboard');
+    expect(run(guestGuard, '/login')).toBe('/dashboard');
+    expect(run(guestGuard, '/login?returnUrl=%2Finvoices')).toBe('/invoices');
+    expect(run(guestGuard, '/login?returnUrl=%2Fprofile#invite=abc-123')).toBe(
+      '/profile#invite=abc-123',
+    );
+    expect(run(guestGuard, '/login?returnUrl=https:%2F%2Fevil.test')).toBe('/dashboard');
   });
 
   it('only lets platform admins into admin pages', () => {

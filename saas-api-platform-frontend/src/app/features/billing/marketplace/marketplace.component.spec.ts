@@ -7,8 +7,28 @@ import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { MarketplaceComponent } from './marketplace.component';
 
-const growth = { id: 'p-growth', code: 'GROWTH', name: 'Growth', basePrice: 49 };
-const starter = { id: 'p-starter', code: 'STARTER', name: 'Starter', basePrice: 10 };
+const growth = {
+  id: 'p-growth',
+  code: 'GROWTH',
+  name: 'Growth',
+  planType: 'TIERED',
+  basePrice: 49,
+  rateLimitPerMinute: 600,
+  usageTiers: [
+    { code: 'TIERED_1', label: 'Tier 1', upTo: 1000, unitPriceUsd: 0 },
+    { code: 'TIERED_2', label: 'Tier 2', upTo: 10000, unitPriceUsd: 0.005 },
+    { code: 'TIERED_3', label: 'Tier 3', upTo: null, unitPriceUsd: 0.003 },
+  ],
+};
+const starter = {
+  id: 'p-starter',
+  code: 'STARTER',
+  name: 'Starter',
+  planType: 'FIXED',
+  basePrice: 10,
+  rateLimitPerMinute: 60,
+  usageTiers: [{ code: 'FIXED', label: 'Fixed', upTo: null, unitPriceUsd: 0 }],
+};
 const half = { code: 'WELCOME50', discountType: 'PERCENTAGE', discountValue: 50 };
 
 function subscription(overrides: object = {}) {
@@ -16,6 +36,9 @@ function subscription(overrides: object = {}) {
     id: 's-1',
     status: 'ACTIVE',
     product: growth,
+    planType: 'TIERED',
+    basePrice: 49,
+    rateLimitPerMinute: 600,
     couponCode: null,
     couponDiscountType: null,
     couponDiscountValue: null,
@@ -27,7 +50,7 @@ describe('MarketplaceComponent', () => {
   let fixture: ComponentFixture<MarketplaceComponent>;
   let http: HttpTestingController;
   const confirmed = jest.fn();
-  const toast = { success: jest.fn(), error: jest.fn(), warning: jest.fn() };
+  const toast = { success: jest.fn(), failure: jest.fn(), warning: jest.fn() };
   const permissions = new Set<string>();
 
   beforeEach(() => {
@@ -47,6 +70,7 @@ describe('MarketplaceComponent', () => {
           provide: TranslationService,
           useValue: {
             t: (key: string, params: object = {}) => [key, ...Object.values(params)].join(' '),
+            currentLang: () => 'en',
           },
         },
       ],
@@ -66,8 +90,8 @@ describe('MarketplaceComponent', () => {
   }
 
   function card(name: string): HTMLElement {
-    const cards = [...fixture.nativeElement.querySelectorAll('.grid > div')] as HTMLElement[];
-    return cards.find((el) => el.querySelector('h3')?.textContent?.trim() === name)!;
+    const cards = [...fixture.nativeElement.querySelectorAll('[data-testid=plan]')];
+    return cards.find((el) => el.querySelector('h2')?.textContent?.trim() === name);
   }
 
   function button(name: string, label: string): HTMLButtonElement | undefined {
@@ -80,7 +104,8 @@ describe('MarketplaceComponent', () => {
     await Promise.resolve();
   }
 
-  const price = (name: string) => card(name).querySelector('.text-3xl')?.textContent?.trim();
+  const price = (name: string) =>
+    card(name).querySelector('[data-testid=price]')?.textContent?.trim();
 
   it('orders a plan with the coupon whose price it shows', async () => {
     load([]);
@@ -127,11 +152,11 @@ describe('MarketplaceComponent', () => {
     expect(price('Starter')).toBe('$5.00');
   });
 
-  it('warns that a second plan is billed on top of the first', async () => {
+  it('says that another plan replaces the one in use', async () => {
     confirmed.mockResolvedValue(false);
     load([subscription()]);
-    await click('Starter', 'market.subscribe');
-    expect(confirmed.mock.calls[0][0]).toContain('market.confirm_additional Growth');
+    await click('Starter', 'market.switch');
+    expect(confirmed.mock.calls[0][0]).toContain('market.confirm_switch Growth');
     // Declined: nothing is ordered (http.verify).
   });
 
@@ -151,9 +176,12 @@ describe('MarketplaceComponent', () => {
     await click('Growth', 'market.cancel_plan');
     http
       .expectOne((r) => r.url.endsWith('/cancel'))
-      .flush({ message: 'Try later' }, { status: 503, statusText: 'Unavailable' });
+      .flush({ detail: 'Try later' }, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
-    expect(toast.error).toHaveBeenCalledWith('Try later');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 503 }),
+      'market.cancel_failed',
+    );
     expect(button('Growth', 'market.cancel_plan')!.disabled).toBe(false);
   });
 
@@ -161,6 +189,38 @@ describe('MarketplaceComponent', () => {
     permissions.clear();
     load([subscription()]);
     expect(button('Growth', 'market.cancel_plan')).toBeUndefined();
-    expect(button('Starter', 'market.subscribe')).toBeUndefined();
+    expect(button('Starter', 'market.switch')).toBeUndefined();
+  });
+
+  it('says what a call costs, on the plan and in the question', async () => {
+    confirmed.mockResolvedValue(false);
+    load([]);
+    const prices = [
+      'market.calls_free 1,000',
+      'market.calls_up_to 10,000 $0.005',
+      'market.calls_beyond $0.003',
+    ];
+    for (const text of prices) expect(card('Growth').textContent).toContain(text);
+    expect(card('Starter').textContent).toContain('market.calls_all');
+
+    await click('Growth', 'market.subscribe');
+    for (const text of prices) expect(confirmed.mock.calls[0][0]).toContain(text);
+  });
+
+  it('keeps a plan that is not sold any more, so that it can be cancelled', async () => {
+    const legacy = { ...starter, id: 'p-old', name: 'Legacy' };
+    load([subscription({ product: legacy, planType: 'FIXED', basePrice: 5 })]);
+    expect(price('Legacy')).toBe('$5.00');
+    expect(card('Legacy').textContent).toContain('market.not_on_sale');
+    await click('Legacy', 'market.cancel_plan');
+    http.expectOne((r) => r.url.endsWith('/subscriptions/s-1/cancel')).flush({ data: null });
+    load([]);
+    expect(card('Legacy')).toBeUndefined();
+  });
+
+  it('shows the terms a plan was bought at, also after the plan was changed', () => {
+    load([subscription({ basePrice: 39, rateLimitPerMinute: 300 })]);
+    expect(price('Growth')).toBe('$39.00');
+    expect(card('Growth').textContent).toContain('products.req_per_min 300');
   });
 });

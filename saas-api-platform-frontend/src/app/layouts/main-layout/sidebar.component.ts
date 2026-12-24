@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
+import { StatusService } from '../../core/services/status.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { STATUS_BADGES } from './gateway-status';
 import { NAV_ICONS, NAV_SECTIONS, NavIcon, NavItem } from './nav-items';
 
 const ACTIVE = 'bg-brand-600/20 text-brand-300 font-semibold border-l-2 border-brand-500';
@@ -92,8 +94,17 @@ const ACTIVE_ADMIN = 'bg-rose-600/20 text-rose-300 font-semibold border-l-2 bord
                     <span>{{ i18n.t(item.label) }}</span>
                   </a>
                 } @else if (item.statusDot) {
-                  <a [routerLink]="item.route" target="_blank" [class]="linkClass">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <a
+                    [routerLink]="item.route"
+                    target="_blank"
+                    [title]="i18n.t(status().key)"
+                    [class]="linkClass"
+                  >
+                    <span
+                      class="w-2 h-2 rounded-full animate-pulse"
+                      data-testid="status-dot"
+                      [class]="status().dot"
+                    ></span>
                     <span>{{ i18n.t(item.label) }}</span>
                   </a>
                 } @else {
@@ -154,6 +165,7 @@ const ACTIVE_ADMIN = 'bg-rose-600/20 text-rose-300 font-semibold border-l-2 bord
             type="button"
             (click)="logout.emit()"
             [title]="i18n.t('btn.logout')"
+            [attr.aria-label]="i18n.t('btn.logout')"
             class="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-all border border-transparent hover:border-rose-500/20"
           >
             <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -173,6 +185,8 @@ const ACTIVE_ADMIN = 'bg-rose-600/20 text-rose-300 font-semibold border-l-2 bord
 export class SidebarComponent {
   readonly auth = inject(AuthService);
   readonly i18n = inject(TranslationService);
+  private readonly statusService = inject(StatusService);
+  protected readonly status = computed(() => STATUS_BADGES[this.statusService.overall()]);
 
   /** A menu link was followed (the drawer closes on phones). */
   readonly navigated = output<void>();

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Coupon, CreateCouponDto } from '../models';
+import { ApiResponse, Coupon, CouponCheck, CreateCouponDto } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -16,8 +16,11 @@ export class CouponService {
     return this.http.get<ApiResponse<Coupon[]>>(this.apiUrl);
   }
 
-  validateCoupon(code: string, originalPrice: number): Observable<ApiResponse<Coupon>> {
-    return this.http.post<ApiResponse<Coupon>>(`${this.apiUrl}/validate`, { code, originalPrice });
+  validateCoupon(code: string, originalPrice: number): Observable<ApiResponse<CouponCheck>> {
+    return this.http.post<ApiResponse<CouponCheck>>(`${this.apiUrl}/validate`, {
+      code,
+      originalPrice,
+    });
   }
 
   createCoupon(data: CreateCouponDto): Observable<ApiResponse<Coupon>> {

@@ -19,7 +19,7 @@ const coupon = {
 describe('AdminCouponsComponent', () => {
   let fixture: ComponentFixture<AdminCouponsComponent>;
   let http: HttpTestingController;
-  const toast = { success: jest.fn(), error: jest.fn(), warning: jest.fn() };
+  const toast = { success: jest.fn(), failure: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -78,16 +78,25 @@ describe('AdminCouponsComponent', () => {
     expect(open.request.body.expiresAt).toBeUndefined();
   });
 
-  it('refuses to give away more than the price', () => {
+  it('refuses to give away more than the price', async () => {
     load([]);
     const page = fixture.componentInstance;
+    page.openModal();
     page.newCode = 'FREE';
     page.newValue = 150;
-    page.createCoupon();
-    expect(toast.warning).toHaveBeenCalledWith('coupons.percent_max');
+    const show = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const save = () => fixture.nativeElement.querySelector('[type=submit]').click();
+    await show();
+    save();
+    http.expectNone((r) => r.method === 'POST');
     // $150 off is fine: the price stops at zero.
     page.newType = 'FIXED_AMOUNT';
-    page.createCoupon();
+    await show();
+    save();
     http.expectOne((r) => r.method === 'POST');
   });
 });

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,11 +8,10 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
-import { CreateEndpointPolicyDto, EndpointPolicy } from '../../core/models';
+import { CreateEndpointPolicyDto, EndpointPolicyListItem, UpstreamApi } from '../../core/models';
 import { EndpointPolicyService } from '../../core/services/endpoint-policy.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
-import { UpstreamApi } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
 import { forkJoin } from 'rxjs';
 import { DialogComponent } from '../../core/components/dialog.component';
@@ -87,7 +85,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
               @for (policy of visiblePolicies(); track policy.id) {
                 <tr class="border-b border-slate-800/60 last:border-0">
                   <td class="px-4 py-3 font-mono text-xs text-slate-300">
-                    {{ policy.upstreamApi?.slug }}
+                    {{ policy.upstreamApi.slug }}
                   </td>
                   <td class="px-4 py-3 font-mono text-white">{{ policy.endpointPath }}</td>
                   <td class="px-4 py-3 text-center">
@@ -155,6 +153,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             (ngModelChange)="sample.set($event)"
             [attr.aria-label]="i18n.t('policies.sample_label')"
             rows="7"
+            maxlength="20000"
             class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white"
           ></textarea>
           <pre
@@ -163,7 +162,8 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
         </div>
         <button
           (click)="preview()"
-          class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
+          [disabled]="previewing.busy() || !sample().trim()"
+          class="btn-plain"
         >
           {{ i18n.t('policies.preview_btn') }}
         </button>
@@ -176,13 +176,14 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
           width="28rem"
           [busy]="saving.busy()"
         >
-          <form (ngSubmit)="create()" class="space-y-4">
+          <form ngNativeValidate (ngSubmit)="create()" class="space-y-4">
             <label class="block text-xs text-slate-300">
               {{ i18n.t('policies.field_api') }}
               <select
                 [(ngModel)]="draft.upstreamApiId"
                 name="upstreamApiId"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                required
+                class="mt-1 field"
               >
                 @for (api of apis(); track api.id) {
                   <option [value]="api.id">{{ api.name }} ({{ api.slug }})</option>
@@ -195,17 +196,17 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                 <input
                   [(ngModel)]="draft.endpointPath"
                   name="endpointPath"
+                  required
+                  maxlength="255"
+                  pattern="/[A-Za-z0-9\\/_.*\\-]*"
+                  [title]="i18n.t('policies.pattern_hint')"
                   placeholder="/customers/**"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+                  class="mt-1 field font-mono"
                 />
               </label>
               <label class="block text-xs text-slate-300">
                 {{ i18n.t('policies.th_method') }}
-                <select
-                  [(ngModel)]="draft.httpMethod"
-                  name="httpMethod"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
-                >
+                <select [(ngModel)]="draft.httpMethod" name="httpMethod" class="mt-1 field">
                   @for (m of methods; track m) {
                     <option [value]="m">{{ m }}</option>
                   }
@@ -220,17 +221,12 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
               <button
                 type="button"
                 (click)="formOpen.set(false)"
-                class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs"
+                [disabled]="saving.busy()"
+                class="btn-plain"
               >
                 {{ i18n.t('btn.cancel') }}
               </button>
-              <button
-                type="submit"
-                [disabled]="
-                  saving.busy() || !draft.upstreamApiId || !draft.endpointPath.startsWith('/')
-                "
-                class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
-              >
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
                 {{ i18n.t('common.save') }}
               </button>
             </div>
@@ -251,8 +247,9 @@ export class EndpointPoliciesPage implements OnInit {
   protected readonly listLoad = loader();
   protected readonly saving = new Action();
   protected readonly changing = new Action();
+  protected readonly previewing = new Action();
   protected readonly apis = signal<UpstreamApi[]>([]);
-  protected readonly policies = signal<EndpointPolicy[]>([]);
+  protected readonly policies = signal<EndpointPolicyListItem[]>([]);
   protected readonly filterApiId = signal('');
   protected readonly formOpen = signal(false);
   protected readonly sample = signal(
@@ -301,37 +298,37 @@ export class EndpointPoliciesPage implements OnInit {
         this.toast.success(this.i18n.t('policies.created'));
         this.load();
       },
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('policies.save_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('policies.save_failed')),
     });
   }
 
-  toggle(policy: EndpointPolicy): void {
+  toggle(policy: EndpointPolicyListItem): void {
     this.changing.run(this.policiesApi.togglePolicy(policy.id), {
       next: (updated) =>
         this.policies.update((list) =>
           list.map((p) => (p.id === policy.id ? { ...p, isActive: updated.isActive } : p)),
         ),
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('common.action_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('common.action_failed')),
     });
   }
 
-  async remove(policy: EndpointPolicy): Promise<void> {
+  async remove(policy: EndpointPolicyListItem): Promise<void> {
     const question = this.i18n.t('policies.confirm_delete', {
       method: policy.httpMethod,
       path: policy.endpointPath,
     });
     if (!(await this.confirm.ask(question, this.i18n.t('btn.delete')))) return;
     this.changing.run(this.policiesApi.deletePolicy(policy.id), {
-      next: () => this.policies.update((list) => list.filter((p) => p.id !== policy.id)),
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('policies.delete_failed')),
+      next: () => {
+        this.policies.update((list) => list.filter((p) => p.id !== policy.id));
+        this.toast.success(this.i18n.t('policies.deleted'));
+      },
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('policies.delete_failed')),
     });
   }
 
   preview(): void {
-    this.policiesApi.previewMask(this.sample()).subscribe({
+    this.previewing.run(this.policiesApi.previewMask(this.sample()), {
       next: (result) => {
         try {
           this.masked.set(JSON.stringify(JSON.parse(result.masked), null, 2));
@@ -339,7 +336,7 @@ export class EndpointPoliciesPage implements OnInit {
           this.masked.set(result.masked);
         }
       },
-      error: () => this.toast.error(this.i18n.t('policies.preview_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('policies.preview_failed')),
     });
   }
 }

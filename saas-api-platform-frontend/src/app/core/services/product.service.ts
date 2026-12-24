@@ -1,23 +1,16 @@
-import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ApiResponse, Product, UpsertProductDto } from '../models';
 import { environment } from '../../../environments/environment';
+import { ApiResponse, Product, UpsertProductDto } from '../models';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class ProductService {
-  private http = inject(HttpClient);
-
+  private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiBaseUrl}/products`;
 
   getAllProducts(): Observable<ApiResponse<Product[]>> {
     return this.http.get<ApiResponse<Product[]>>(this.apiUrl);
-  }
-
-  getProductById(id: string): Observable<ApiResponse<Product>> {
-    return this.http.get<ApiResponse<Product>>(`${this.apiUrl}/${id}`);
   }
 
   createProduct(data: UpsertProductDto): Observable<ApiResponse<Product>> {

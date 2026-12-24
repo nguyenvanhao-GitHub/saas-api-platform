@@ -1,6 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
+import { problemText } from './problem';
 
 export type LoadStatus = 'loading' | 'ready' | 'failed';
 
@@ -35,8 +35,8 @@ export class Loader {
           this.current.set('ready');
           show(value);
         },
-        error: (error: HttpErrorResponse) => {
-          this.reason.set(error?.error?.detail ?? '');
+        error: (error: unknown) => {
+          this.reason.set(problemText(error));
           this.current.set('failed');
         },
       }),

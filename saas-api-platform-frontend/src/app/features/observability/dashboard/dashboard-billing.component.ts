@@ -1,23 +1,21 @@
-import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DeveloperDashboard } from '../../../core/models';
+import { LocalizedNumberPipe, MoneyPipe } from '../../../core/pipes/localized-number.pipe';
 import { TranslationService } from '../../../core/services/translation.service';
+import { invoiceBadge } from '../../billing/invoice-badge';
 
-/** Active subscriptions and the latest invoices of the organization, on the dashboard. */
-import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
-
+/** The plan in use and the latest invoices of the organization, on the dashboard. */
 @Component({
   selector: 'app-dashboard-billing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, LocalizedDatePipe],
+  imports: [LocalizedNumberPipe, MoneyPipe, RouterLink],
   template: `
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Active Subscriptions -->
       <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center justify-between">
-          <h3 class="font-bold text-base text-white">{{ i18n.t('dashboard.active_subs') }}</h3>
+          <h2 class="font-bold text-base text-white">{{ i18n.t('dashboard.active_subs') }}</h2>
           <a
             routerLink="/marketplace"
             class="text-xs text-brand-400 hover:underline font-semibold"
@@ -25,13 +23,7 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
           >
         </div>
 
-        @if (dashboard()?.activeSubscriptions?.length === 0) {
-          <div class="text-center py-8 text-slate-400 text-xs">
-            {{ i18n.t('dashboard.no_subs') }}
-          </div>
-        }
-
-        @for (sub of dashboard()?.activeSubscriptions; track sub) {
+        @for (sub of dashboard()?.activeSubscriptions; track sub.id) {
           <div
             class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between"
           >
@@ -41,8 +33,13 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
               }}</span>
               <p class="text-sm font-semibold text-white">{{ sub.product.name }}</p>
               <p class="text-xs text-slate-400">
-                {{ i18n.t('products.req_per_min', { n: sub.product.rateLimitPerMinute }) }} •
-                {{ sub.product.basePrice | currency: 'USD' }}
+                {{
+                  i18n.t('products.req_per_min', { n: (sub.rateLimitPerMinute | appNumber) ?? '' })
+                }}
+                • {{ sub.basePrice | appMoney }}{{ i18n.t('market.per_month') }}
+                @if (sub.couponCode) {
+                  • {{ i18n.t('inv.line_discount', { code: sub.couponCode }) }}
+                }
               </p>
             </div>
             <span
@@ -51,27 +48,24 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
               {{ i18n.t('plan_status.ACTIVE') }}
             </span>
           </div>
+        } @empty {
+          <div class="text-center py-8 text-slate-400 text-xs">
+            {{ i18n.t('dashboard.no_subs') }}
+          </div>
         }
       </div>
 
-      <!-- Recent Invoices -->
       <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center justify-between">
-          <h3 class="font-bold text-base text-white">
+          <h2 class="font-bold text-base text-white">
             {{ i18n.t('dashboard.recent_invoices') }}
-          </h3>
+          </h2>
           <a routerLink="/invoices" class="text-xs text-brand-400 hover:underline font-semibold">{{
-            i18n.t('dashboard.explore_more')
+            i18n.t('dashboard.all_invoices')
           }}</a>
         </div>
 
-        @if (dashboard()?.recentInvoices?.length === 0) {
-          <div class="text-center py-8 text-slate-400 text-xs">
-            {{ i18n.t('dashboard.no_invoices') }}
-          </div>
-        }
-
-        @for (inv of dashboard()?.recentInvoices; track inv) {
+        @for (inv of dashboard()?.recentInvoices; track inv.id) {
           <div
             class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between"
           >
@@ -79,19 +73,20 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
               <span class="text-xs font-mono font-bold text-white block">{{
                 inv.invoiceNumber
               }}</span>
-              <p class="text-xs text-slate-400">{{ inv.createdAt | appDate: 'short' }}</p>
+              <p class="text-xs text-slate-400">
+                {{ i18n.t('admin.th_period') }}: {{ inv.periodStart?.slice(0, 7) ?? '—' }}
+              </p>
             </div>
-            <div class="text-right">
-              <span class="text-sm font-bold text-white block">{{
-                inv.amount | currency: 'USD'
-              }}</span>
-              <span
-                [class]="inv.status === 'PAID' ? 'text-emerald-400' : 'text-amber-400'"
-                class="text-[11px] font-semibold"
-              >
+            <div class="text-right space-y-1.5">
+              <span class="text-sm font-bold text-white block">{{ inv.amount | appMoney }}</span>
+              <span class="text-[11px]" [class]="badge(inv.status)">
                 {{ i18n.t('invoice_status.' + inv.status) }}
               </span>
             </div>
+          </div>
+        } @empty {
+          <div class="text-center py-8 text-slate-400 text-xs">
+            {{ i18n.t('dashboard.no_invoices') }}
           </div>
         }
       </div>
@@ -99,6 +94,7 @@ import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
   `,
 })
 export class DashboardBillingComponent {
-  readonly i18n = inject(TranslationService);
+  protected readonly i18n = inject(TranslationService);
   readonly dashboard = input<DeveloperDashboard | null>(null);
+  protected readonly badge = invoiceBadge;
 }

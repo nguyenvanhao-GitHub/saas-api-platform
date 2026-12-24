@@ -1,29 +1,18 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {
-  BillingEngineService,
-  BillingQuoteResult,
-} from '../../../core/services/billing-engine.service';
-import { TranslationService } from '../../../core/services/translation.service';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
+import { PlanType, Quote } from '../../../core/models';
+import { LocalizedNumberPipe, MoneyPipe } from '../../../core/pipes/localized-number.pipe';
+import { BillingEngineService } from '../../../core/services/billing-engine.service';
+import { TranslationService } from '../../../core/services/translation.service';
 import { loader } from '../../../core/utils/loader';
-
-/** The quote names its price steps in English; these are the ones it can contain. */
-const TIERS: Record<string, string> = {
-  'Fixed Subscription Allowance': 'calc.tier_fixed',
-  'Included Free Quota (0 - 1,000)': 'calc.tier_free',
-  'Standard Metered (> 1,000)': 'calc.tier_metered',
-  'Tier 1 (0 - 1,000)': 'calc.tier_free',
-  'Tier 2 (1,001 - 10,000)': 'calc.tier_2',
-  'Tier 3 (10,001+)': 'calc.tier_3',
-};
+import { tierLabel } from '../../../core/utils/tier-label';
 
 @Component({
   selector: 'app-billing-calculator',
   standalone: true,
-  imports: [CardTableDirective, CommonModule, FormsModule, LoadStateComponent],
+  imports: [CardTableDirective, FormsModule, LoadStateComponent, LocalizedNumberPipe, MoneyPipe],
   template: `
     <div class="space-y-6">
       <div>
@@ -35,13 +24,17 @@ const TIERS: Record<string, string> = {
         </p>
       </div>
 
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+      <form
+        (ngSubmit)="recalculate()"
+        class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5"
+      >
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label class="block text-xs text-slate-400">
             {{ i18n.t('calc.plan') }}
             <select
+              name="planType"
               [(ngModel)]="planType"
-              (change)="recalculate()"
+              (ngModelChange)="recalculate()"
               class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
             >
               <option value="FIXED">{{ i18n.t('plan.FIXED') }}</option>
@@ -53,9 +46,11 @@ const TIERS: Record<string, string> = {
             {{ i18n.t('calc.base_price') }}
             <input
               type="number"
+              name="basePrice"
               min="0"
+              step="any"
               [(ngModel)]="basePriceUsd"
-              (input)="recalculate()"
+              (change)="recalculate()"
               class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
             />
           </label>
@@ -63,10 +58,11 @@ const TIERS: Record<string, string> = {
             {{ i18n.t('calc.calls') }}
             <input
               type="number"
+              name="calls"
               min="0"
-              step="1000"
+              step="1"
               [(ngModel)]="requestsUsed"
-              (input)="recalculate()"
+              (change)="recalculate()"
               class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
             />
           </label>
@@ -74,6 +70,9 @@ const TIERS: Record<string, string> = {
             {{ i18n.t('calc.coupon') }}
             <input
               type="text"
+              name="coupon"
+              maxlength="32"
+              autocomplete="off"
               [(ngModel)]="couponCode"
               (change)="recalculate()"
               [placeholder]="i18n.t('calc.coupon_placeholder')"
@@ -82,43 +81,45 @@ const TIERS: Record<string, string> = {
           </label>
         </div>
         <button
-          (click)="recalculate()"
+          type="submit"
           class="mt-4 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold"
         >
           {{ i18n.t('calc.calculate') }}
         </button>
-      </div>
+      </form>
 
       <app-load-state [of]="quoteLoad" (retry)="recalculate()">
         @if (quote(); as q) {
           <div class="space-y-4">
+            @if (unusableCoupon(); as code) {
+              <p
+                role="status"
+                class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs"
+              >
+                {{ i18n.t('calc.coupon_unusable', { code }) }}
+              </p>
+            }
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
                 <div class="text-xs text-slate-400">{{ i18n.t('calc.subtotal') }}</div>
-                <div class="text-xl font-bold text-white mt-1">
-                  \${{ q.subtotalUsd | number: '1.2-2' }}
-                </div>
+                <div class="text-xl font-bold text-white mt-1">{{ q.subtotalUsd | appMoney }}</div>
               </div>
               <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
                 <div class="text-xs text-slate-400">{{ i18n.t('calc.discount') }}</div>
                 <div class="text-xl font-bold text-amber-400 mt-1">
-                  -\${{ q.discountUsd | number: '1.2-2' }}
+                  {{ -q.discountUsd | appMoney }}
                 </div>
               </div>
               <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
                 <div class="text-xs text-slate-400">{{ i18n.t('calc.vat') }}</div>
-                <div class="text-xl font-bold text-slate-200 mt-1">
-                  +\${{ q.vatUsd | number: '1.2-2' }}
-                </div>
+                <div class="text-xl font-bold text-slate-200 mt-1">{{ q.vatUsd | appMoney }}</div>
               </div>
               <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-4">
                 <div class="text-xs text-emerald-400">{{ i18n.t('calc.total') }}</div>
                 <div class="text-xl font-bold text-emerald-300 mt-1">
-                  \${{ q.totalUsd | number: '1.2-2' }}
+                  {{ q.totalUsd | appMoney }}
                 </div>
-                <div class="text-[11px] text-slate-400">
-                  {{ i18n.t('calc.total_vnd', { amount: (q.totalVnd | number) ?? '' }) }}
-                </div>
+                <div class="text-[11px] text-slate-400">≈ {{ q.totalVnd | appMoney: 'VND' }}</div>
               </div>
             </div>
             <div
@@ -135,14 +136,14 @@ const TIERS: Record<string, string> = {
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800 text-slate-200">
-                  @for (row of q.tierBreakdown; track row.tier) {
+                  @for (row of q.tierBreakdown; track row.code) {
                     <tr>
-                      <td class="px-4 py-3 font-medium">{{ tierLabel(row.tier) }}</td>
-                      <td class="px-4 py-3 font-mono">{{ row.calls | number }}</td>
-                      <td class="px-4 py-3 font-mono">\${{ row.unitPriceUsd }}</td>
-                      <td class="px-4 py-3 font-mono text-right">
-                        \${{ row.amountUsd | number: '1.2-2' }}
+                      <td class="px-4 py-3 font-medium">{{ tierLabel(i18n, row) }}</td>
+                      <td class="px-4 py-3 font-mono">{{ row.calls | appNumber }}</td>
+                      <td class="px-4 py-3 font-mono">
+                        {{ row.unitPriceUsd | appMoney: 'USD' : 4 }}
                       </td>
+                      <td class="px-4 py-3 font-mono text-right">{{ row.amountUsd | appMoney }}</td>
                     </tr>
                   }
                 </tbody>
@@ -156,30 +157,36 @@ const TIERS: Record<string, string> = {
 })
 export class BillingCalculatorComponent implements OnInit {
   protected readonly i18n = inject(TranslationService);
-  private billing = inject(BillingEngineService);
+  private readonly billing = inject(BillingEngineService);
+  protected readonly tierLabel = tierLabel;
 
-  planType: 'FIXED' | 'METERED' | 'TIERED' = 'TIERED';
-  basePriceUsd = 49;
-  requestsUsed = 15000;
+  planType: PlanType = 'TIERED';
+  basePriceUsd: number | null = 49;
+  requestsUsed: number | null = 15000;
   couponCode = '';
-  quote = signal<BillingQuoteResult | null>(null);
+  readonly quote = signal<Quote | null>(null);
+  /** The code that was entered but gives no discount. */
+  protected readonly unusableCoupon = signal('');
   protected readonly quoteLoad = loader();
 
-  ngOnInit() {
+  ngOnInit(): void {
     this.recalculate();
   }
 
-  recalculate() {
+  recalculate(): void {
+    // Calls are whole; the fields can be empty or below zero while somebody types.
+    this.requestsUsed = Math.max(0, Math.floor(this.requestsUsed ?? 0));
+    this.basePriceUsd = Math.max(0, this.basePriceUsd ?? 0);
+    const couponCode = this.couponCode.trim().toUpperCase();
     const quote$ = this.billing.calculateQuote({
       planType: this.planType,
-      basePriceUsd: Number(this.basePriceUsd) || 0,
-      requestsUsed: Number(this.requestsUsed) || 0,
-      couponCode: this.couponCode.trim() || undefined,
+      basePriceUsd: this.basePriceUsd,
+      requestsUsed: this.requestsUsed,
+      couponCode: couponCode || undefined,
     });
-    this.quoteLoad.run(quote$, (res) => this.quote.set(res.data));
-  }
-
-  tierLabel(tier: string): string {
-    return TIERS[tier] ? this.i18n.t(TIERS[tier]) : tier;
+    this.quoteLoad.run(quote$, ({ data }) => {
+      this.quote.set(data);
+      this.unusableCoupon.set(data.appliedCouponCode ? '' : couponCode);
+    });
   }
 }

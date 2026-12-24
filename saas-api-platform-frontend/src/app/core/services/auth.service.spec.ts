@@ -51,11 +51,11 @@ describe('AuthService', () => {
     const restored = firstValueFrom(auth.restoreSession());
     http.expectOne(REFRESH).flush({ data: { ...session(), verificationRequired: true } });
     await restored;
-    const request = firstValueFrom(auth.submitEmailAction('request-verification'));
+    const request = firstValueFrom(auth.requestVerification());
     http.expectOne(environment.apiBaseUrl + '/auth/request-verification').flush(null);
     await request;
     expect(auth.currentUser()?.verificationRequired).toBe(true);
-    const confirm = firstValueFrom(auth.submitEmailAction('verify-email', 'example'));
+    const confirm = firstValueFrom(auth.verifyEmail('example'));
     const req = http.expectOne(environment.apiBaseUrl + '/auth/verify-email');
     expect(req.request.body).toEqual({ token: 'example' });
     expect(auth.currentUser()?.verificationRequired).toBe(true);
@@ -99,6 +99,73 @@ describe('AuthService', () => {
     http.expectOne(REFRESH).flush({}, { status: 401, statusText: 'Unauthorized' });
     await expect(token).resolves.toBeNull();
     expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('says that a session has ended, but not when nobody was signed in', async () => {
+    const none = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({}, { status: 401, statusText: 'Unauthorized' });
+    await none;
+    expect(auth.sessionEnded()).toBe(false);
+
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+    const refused = firstValueFrom(auth.refreshAccessToken());
+    http.expectOne(REFRESH).flush({}, { status: 401, statusText: 'Unauthorized' });
+    await refused;
+    expect(auth.sessionEnded()).toBe(true);
+
+    auth.login({ email: 'dev@test.local', password: 'x' }).subscribe();
+    http.expectOne((r) => r.url.endsWith('/auth/login')).flush({ data: session() });
+    expect(auth.sessionEnded()).toBe(false);
+  });
+
+  it('tells when a refresh brings another organization, chosen in another tab', async () => {
+    const moved: string[] = [];
+    auth.moved$.subscribe((next) => moved.push(next.organization.name));
+    const refresh = async (organization: object) => {
+      const token = firstValueFrom(auth.refreshAccessToken());
+      http.expectOne(REFRESH).flush({ data: { ...session(), organization } });
+      await token;
+    };
+    const acme = session().organization;
+    await refresh(acme);
+    await refresh({ ...acme, role: 'ADMIN' });
+    expect(moved).toEqual([]);
+    await refresh({ ...acme, id: 'org-2', name: 'Bravo' });
+    expect(moved).toEqual(['Bravo']);
+    expect(auth.identity()).toBe('u-1/org-2');
+  });
+
+  it('goes on with the new session after a password change', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+    auth.changePassword({ currentPassword: 'a', newPassword: 'b' }).subscribe();
+    const req = http.expectOne((r) => r.url.endsWith('/auth/change-password'));
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({ data: session('access-2') });
+    expect(auth.getToken()).toBe('access-2');
+  });
+
+  it('opens the organization it creates and shows a new name at once', async () => {
+    const restored = firstValueFrom(auth.restoreSession());
+    http.expectOne(REFRESH).flush({ data: session() });
+    await restored;
+    const created = { id: 'org-2', name: 'Bravo', slug: 'bravo', role: 'OWNER', suspended: false };
+    auth.createOrganization('Bravo').subscribe();
+    http.expectOne((r) => r.url.endsWith('/organizations')).flush({ data: created });
+    const switched = http.expectOne((r) => r.url.endsWith('/auth/switch-organization'));
+    expect(switched.request.body).toEqual({ organizationId: 'org-2' });
+    switched.flush({ data: { ...session('access-2'), organization: created } });
+
+    auth.renameOrganization('Bravo Two').subscribe();
+    http
+      .expectOne((r) => r.url.endsWith('/organizations/current'))
+      .flush({ data: { ...created, name: 'Bravo Two' } });
+    auth.rename('New Name');
+    expect(auth.organization()?.name).toBe('Bravo Two');
+    expect(auth.currentUser()?.fullName).toBe('New Name');
   });
 
   it('keeps the session when the refresh cannot reach the API', async () => {

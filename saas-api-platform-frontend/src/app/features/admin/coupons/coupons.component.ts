@@ -5,6 +5,7 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Coupon, CreateCouponDto } from '../../../core/models';
 import { LocalizedDatePipe } from '../../../core/pipes/localized-date.pipe';
+import { LocalizedNumberPipe, MoneyPipe } from '../../../core/pipes/localized-number.pipe';
 import { TranslationService } from '../../../core/services/translation.service';
 import { DialogComponent } from '../../../core/components/dialog.component';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
@@ -22,6 +23,8 @@ import { Action } from '../../../core/utils/action';
     FormsModule,
     LoadStateComponent,
     LocalizedDatePipe,
+    LocalizedNumberPipe,
+    MoneyPipe,
   ],
   template: `
     <div class="space-y-8">
@@ -35,116 +38,92 @@ import { Action } from '../../../core/utils/action';
           </p>
         </div>
 
-        <button
-          (click)="openModal()"
-          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
-        >
+        <button type="button" (click)="openModal()" class="btn-main shrink-0 whitespace-nowrap">
           {{ i18n.t('coupons.create_btn') }}
         </button>
       </div>
 
-      <!-- Add Coupon Modal -->
       @if (showModal()) {
         <app-dialog
           [heading]="i18n.t('coupons.modal_title')"
           (closed)="showModal.set(false)"
           [busy]="saving.busy()"
         >
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                for="coupon-newCode"
-                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >{{ i18n.t('coupons.field_code') }}</label
-              >
+          <form ngNativeValidate (ngSubmit)="createCoupon()" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="field-label">
+                {{ i18n.t('coupons.field_code') }}
+                <input
+                  name="code"
+                  required
+                  pattern="[A-Za-z0-9_\\-]{3,32}"
+                  [title]="i18n.t('coupons.code_hint')"
+                  [(ngModel)]="newCode"
+                  placeholder="SUMMER50"
+                  class="field font-mono uppercase"
+                />
+              </label>
+              <label class="field-label">
+                {{ i18n.t('coupons.field_type') }}
+                <select name="type" [(ngModel)]="newType" class="field">
+                  <option value="PERCENTAGE">{{ i18n.t('coupons.type_percentage') }}</option>
+                  <option value="FIXED_AMOUNT">{{ i18n.t('coupons.type_fixed') }}</option>
+                </select>
+              </label>
+              <label class="field-label">
+                {{ i18n.t('coupons.field_value') }}
+                <input
+                  type="number"
+                  name="value"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  [attr.max]="newType === 'PERCENTAGE' ? 100 : 1000000"
+                  [(ngModel)]="newValue"
+                  class="field"
+                />
+              </label>
+              <label class="field-label">
+                {{ i18n.t('coupons.field_max_uses') }}
+                <input
+                  type="number"
+                  name="maxUses"
+                  required
+                  min="1"
+                  max="1000000"
+                  step="1"
+                  [(ngModel)]="newMaxUses"
+                  class="field"
+                />
+              </label>
+            </div>
+            <label class="field-label">
+              {{ i18n.t('coupons.field_expires') }}
               <input
-                id="coupon-newCode"
-                [(ngModel)]="newCode"
-                placeholder="SUMMER50"
-                class="w-full px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs font-mono uppercase outline-none focus:border-brand-500"
+                type="date"
+                name="expiry"
+                [min]="today"
+                [(ngModel)]="newExpiry"
+                class="field"
               />
-            </div>
-            <div>
-              <label
-                for="coupon-newType"
-                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >{{ i18n.t('coupons.field_type') }}</label
+            </label>
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                type="button"
+                (click)="showModal.set(false)"
+                [disabled]="saving.busy()"
+                class="btn-plain"
               >
-              <select
-                id="coupon-newType"
-                [(ngModel)]="newType"
-                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-              >
-                <option value="PERCENTAGE">{{ i18n.t('coupons.type_percentage') }}</option>
-                <option value="FIXED_AMOUNT">{{ i18n.t('coupons.type_fixed') }}</option>
-              </select>
+                {{ i18n.t('btn.cancel') }}
+              </button>
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
+                {{ i18n.t('coupons.save_btn') }}
+              </button>
             </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                for="coupon-newValue"
-                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >{{ i18n.t('coupons.field_value') }}</label
-              >
-              <input
-                id="coupon-newValue"
-                type="number"
-                min="0.01"
-                step="0.01"
-                [attr.max]="newType === 'PERCENTAGE' ? 100 : null"
-                [(ngModel)]="newValue"
-                class="w-full px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-              />
-            </div>
-            <div>
-              <label
-                for="coupon-newMaxUses"
-                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-                >{{ i18n.t('coupons.field_max_uses') }}</label
-              >
-              <input
-                id="coupon-newMaxUses"
-                type="number"
-                min="1"
-                [(ngModel)]="newMaxUses"
-                class="w-full px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-              />
-            </div>
-          </div>
-          <div>
-            <label
-              for="coupon-expiry"
-              class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
-              >{{ i18n.t('coupons.field_expires') }}</label
-            >
-            <input
-              id="coupon-expiry"
-              type="date"
-              [min]="today"
-              [(ngModel)]="newExpiry"
-              class="w-full px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
-            />
-          </div>
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-            <button
-              (click)="showModal.set(false)"
-              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
-            >
-              {{ i18n.t('btn.cancel') }}
-            </button>
-            <button
-              (click)="createCoupon()"
-              [disabled]="saving.busy()"
-              class="disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all"
-            >
-              {{ i18n.t('coupons.save_btn') }}
-            </button>
-          </div>
+          </form>
         </app-dialog>
       }
 
-      <!-- Coupons Table -->
       <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
         <app-load-state [of]="couponsLoad" (retry)="loadCoupons()">
           <div appCardTable class="overflow-x-auto">
@@ -174,9 +153,15 @@ import { Action } from '../../../core/utils/action';
                       }}
                     </td>
                     <td class="py-4 px-6 font-bold text-white">
-                      {{ c.discountValue }}{{ c.discountType === 'PERCENTAGE' ? '%' : ' USD' }}
+                      {{
+                        c.discountType === 'PERCENTAGE'
+                          ? (c.discountValue | appNumber) + '%'
+                          : (c.discountValue | appMoney)
+                      }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">{{ c.timesUsed }} / {{ c.maxUses }}</td>
+                    <td class="py-4 px-6 text-slate-400">
+                      {{ c.timesUsed | appNumber }} / {{ c.maxUses | appNumber }}
+                    </td>
                     <td class="py-4 px-6 text-slate-400">
                       {{ (c.expiresAt | appDate: 'mediumDate') ?? i18n.t('coupons.no_expiry') }}
                     </td>
@@ -194,20 +179,12 @@ import { Action } from '../../../core/utils/action';
                     </td>
                     <td class="py-4 px-6 text-right">
                       <button
-                        (click)="deleteCoupon(c.id)"
+                        type="button"
+                        (click)="deleteCoupon(c)"
                         [disabled]="changing.busy()"
-                        [attr.aria-label]="i18n.t('btn.delete')"
-                        class="disabled:opacity-50 p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-all"
-                        [title]="i18n.t('btn.delete')"
+                        class="btn-danger"
                       >
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
+                        {{ i18n.t('btn.delete') }}
                       </button>
                     </td>
                   </tr>
@@ -267,14 +244,6 @@ export class AdminCouponsComponent implements OnInit {
   }
 
   createCoupon(): void {
-    if (!this.newCode) {
-      this.toastService.warning(this.i18n.t('coupons.code_required'));
-      return;
-    }
-    if (this.newType === 'PERCENTAGE' && this.newValue > 100) {
-      this.toastService.warning(this.i18n.t('coupons.percent_max'));
-      return;
-    }
     const code = this.newCode.toUpperCase();
     const coupon = {
       code,
@@ -292,21 +261,21 @@ export class AdminCouponsComponent implements OnInit {
         this.newExpiry = '';
         this.loadCoupons();
       },
-      error: (err) =>
-        this.toastService.error(err.error?.detail || this.i18n.t('coupons.create_failed')),
+      error: (error: unknown) =>
+        this.toastService.failure(error, this.i18n.t('coupons.create_failed')),
     });
   }
 
-  async deleteCoupon(id: string): Promise<void> {
-    const question = this.i18n.t('coupons.confirm_delete');
+  async deleteCoupon({ id, code }: Coupon): Promise<void> {
+    const question = this.i18n.t('coupons.confirm_delete', { code });
     if (!(await this.confirm.ask(question, this.i18n.t('btn.delete')))) return;
     this.changing.run(this.couponService.deleteCoupon(id), {
       next: () => {
         this.toastService.success(this.i18n.t('coupons.deleted'));
         this.loadCoupons();
       },
-      error: (err) =>
-        this.toastService.error(err.error?.detail || this.i18n.t('coupons.delete_failed')),
+      error: (error: unknown) =>
+        this.toastService.failure(error, this.i18n.t('coupons.delete_failed')),
     });
   }
 }

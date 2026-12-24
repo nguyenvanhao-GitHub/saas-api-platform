@@ -4,6 +4,33 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Buttons, fields and labels that every page and dialog shares. */
+@layer components {
+  .btn-main {
+    @apply px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all disabled:opacity-50;
+  }
+
+  .btn-plain {
+    @apply px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all disabled:opacity-50;
+  }
+
+  .btn-quiet {
+    @apply px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 whitespace-nowrap transition-all disabled:opacity-50;
+  }
+
+  .btn-danger {
+    @apply px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold border border-rose-500/20 whitespace-nowrap transition-all disabled:opacity-50;
+  }
+
+  .field {
+    @apply w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-sm outline-none focus:border-brand-500 disabled:opacity-60;
+  }
+
+  .field-label {
+    @apply block space-y-1.5 text-xs font-medium text-slate-300;
+  }
+}
+
 html,
 body {
   height: 100%;

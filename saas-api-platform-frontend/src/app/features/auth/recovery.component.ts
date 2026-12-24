@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TranslationService } from '../../core/services/translation.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 import { AccessIconComponent } from './access-icon.component';
 
 @Component({
@@ -18,6 +19,7 @@ export class RecoveryComponent implements OnDestroy {
   readonly i18n = inject(TranslationService);
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
   readonly step = signal<'email' | 'code' | 'done'>('email');
   readonly visible = signal(false);
   readonly busy = signal(false);
@@ -67,7 +69,8 @@ export class RecoveryComponent implements OnDestroy {
             if (!this.seconds()) clearInterval(this.timer);
           }, 1000);
         },
-        error: () => this.error.set(this.i18n.t('access.unavailable')),
+        error: (error: unknown) =>
+          this.error.set(this.toast.reason(error, this.i18n.t('access.unavailable'))),
       });
   }
   reset() {
@@ -101,7 +104,8 @@ export class RecoveryComponent implements OnDestroy {
           clearInterval(this.timer);
           this.step.set('done');
         },
-        error: () => this.error.set(this.i18n.t('mail.error')),
+        error: (error: unknown) =>
+          this.error.set(this.toast.reason(error, this.i18n.t('mail.error'))),
       });
   }
   startOver() {

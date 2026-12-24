@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -22,15 +24,18 @@ describe('system status', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: StatusService, useValue: { getPublicStatus } },
+        provideHttpClient(),
         { provide: TranslationService, useValue: { t: (key: string) => key } },
       ],
     });
     TestBed.overrideComponent(PublicStatusComponent, {
       remove: { imports: [LanguagePickerComponent] },
-      add: { schemas: [] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     TestBed.overrideTemplate(AppHeaderComponent, '<a>{{ i18n.t(badge().key) }}</a>');
+    jest
+      .spyOn(TestBed.inject(StatusService), 'getPublicStatus')
+      .mockImplementation(getPublicStatus);
   });
   afterEach(() => jest.useRealTimers());
 

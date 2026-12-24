@@ -18,6 +18,8 @@ export interface LiveGatewayLogEvent {
   latencyMs: number;
   ip: string;
   api?: string;
+  /** Slug of the organization that was called. */
+  organization?: string;
 }
 
 /**

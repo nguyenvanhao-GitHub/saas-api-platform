@@ -22,8 +22,16 @@ const LOADERS: Record<Language, () => Promise<{ default: Dictionary }>> = {
   zh: () => import('../i18n/zh.json'),
 };
 
-/** Stored choice first, then the browser's languages, then Vietnamese. */
+/** The language of the page a link came from, for example "/register?lang=ko" on the public site. */
+export function linkedLanguage(search = window.location.search): Language | null {
+  const lang = new URLSearchParams(search).get('lang');
+  return lang && CODES.includes(lang) ? (lang as Language) : null;
+}
+
+/** That of the link first, then the stored choice, the browser's languages, and Vietnamese. */
 export function initialLanguage(): Language {
+  const linked = linkedLanguage();
+  if (linked) return linked;
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored && CODES.includes(stored)) return stored as Language;
@@ -53,6 +61,8 @@ export class TranslationService {
   async init(): Promise<void> {
     await this.load(this.currentLang());
     this.applyDocumentLanguage(this.currentLang());
+    // Later visits come without the link.
+    if (linkedLanguage()) this.remember(this.currentLang());
   }
 
   /** The text for `key` in the current language with `{name}` filled from `params`. */
@@ -69,6 +79,10 @@ export class TranslationService {
     await this.load(lang);
     this.currentLang.set(lang);
     this.applyDocumentLanguage(lang);
+    this.remember(lang);
+  }
+
+  private remember(lang: Language): void {
     try {
       localStorage.setItem(STORAGE_KEY, lang);
     } catch {

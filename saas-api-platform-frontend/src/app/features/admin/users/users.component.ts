@@ -190,7 +190,7 @@ export class AdminUsersComponent implements OnInit {
         this.users.update((list) => list.map((item) => (item.id === user.id ? res.data : item)));
         this.toast.success(res.message);
       },
-      error: (err) => this.toast.error(err.error?.detail || this.i18n.t('admin.status_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('admin.status_failed')),
     });
   }
 

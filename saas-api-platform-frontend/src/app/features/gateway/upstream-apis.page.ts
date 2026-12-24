@@ -1,20 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../core/directives/has-permission.directive';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GatewayApiService } from './gateway-api.service';
-import { UpstreamApi } from './gateway.models';
+import { UpstreamApi } from '../../core/models';
 import { TranslationService } from '../../core/services/translation.service';
 import { DialogComponent } from '../../core/components/dialog.component';
 import { LoadStateComponent } from '../../core/components/load-state.component';
 import { CardTableDirective } from '../../core/directives/card-table.directive';
+import { ClipboardService } from '../../core/services/clipboard.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { loader } from '../../core/utils/loader';
 import { Action } from '../../core/utils/action';
-
-const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 @Component({
   selector: 'app-upstream-apis-page',
@@ -79,7 +77,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
                     </td>
                     <td class="px-4 py-3">
                       <button
-                        (click)="copy(gatewayUrl(api))"
+                        (click)="clipboard.copy(gatewayUrl(api), i18n.t('common.url_copied'))"
                         class="min-h-8 text-right sm:text-left font-mono text-xs text-brand-300 hover:text-brand-200"
                         [title]="i18n.t('common.copy_url')"
                       >
@@ -146,57 +144,76 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
           (closed)="formOpen.set(false)"
           [busy]="saving.busy()"
         >
-          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
-            <label class="block text-xs text-slate-300">
+          <form [formGroup]="form" ngNativeValidate (ngSubmit)="save()" class="space-y-4">
+            <label class="field-label">
               {{ i18n.t('apis.field_name') }}
-              <input
-                formControlName="name"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
-              />
+              <input formControlName="name" required minlength="2" maxlength="120" class="field" />
             </label>
-            <label class="block text-xs text-slate-300">
+            <label class="field-label">
               {{ i18n.t('apis.field_slug') }}
               <input
                 formControlName="slug"
+                required
+                minlength="2"
+                maxlength="64"
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                [title]="i18n.t('apis.slug_hint')"
                 placeholder="fx-rates"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+                class="field font-mono"
               />
-              @if (form.controls.slug.touched && form.controls.slug.invalid) {
-                <span class="text-rose-400">{{ i18n.t('apis.slug_hint') }}</span>
-              }
+              <span class="block text-slate-400 font-normal">{{ i18n.t('apis.slug_hint') }}</span>
             </label>
-            <label class="block text-xs text-slate-300">
+            <label class="field-label">
               {{ i18n.t('apis.field_base_url') }}
               <input
+                type="url"
                 formControlName="baseUrl"
+                required
+                maxlength="500"
+                pattern="https?://.+"
+                [title]="i18n.t('apis.base_url_hint')"
                 placeholder="https://api.example.com/v1"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+                class="field font-mono"
               />
-              <span class="text-slate-500">{{ i18n.t('apis.base_url_hint') }}</span>
+              <span class="block text-slate-400 font-normal">{{
+                i18n.t('apis.base_url_hint')
+              }}</span>
             </label>
             <div class="grid grid-cols-3 gap-3">
-              <label class="block text-xs text-slate-300">
+              <label class="field-label">
                 {{ i18n.t('apis.field_timeout') }}
                 <input
                   type="number"
                   formControlName="timeoutMs"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                  required
+                  min="100"
+                  max="30000"
+                  step="1"
+                  class="field"
                 />
               </label>
-              <label class="block text-xs text-slate-300">
+              <label class="field-label">
                 {{ i18n.t('apis.field_cache') }}
                 <input
                   type="number"
                   formControlName="cacheTtlSeconds"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                  required
+                  min="0"
+                  max="86400"
+                  step="1"
+                  class="field"
                 />
               </label>
-              <label class="block text-xs text-slate-300">
+              <label class="field-label">
                 {{ i18n.t('apis.field_limit') }}
                 <input
                   type="number"
                   formControlName="rateLimitPerMinute"
-                  class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                  required
+                  min="1"
+                  max="100000"
+                  step="1"
+                  class="field"
                 />
               </label>
             </div>
@@ -205,15 +222,12 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
               <button
                 type="button"
                 (click)="formOpen.set(false)"
-                class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs"
+                [disabled]="saving.busy()"
+                class="btn-plain"
               >
                 {{ i18n.t('btn.cancel') }}
               </button>
-              <button
-                type="submit"
-                [disabled]="form.invalid || saving.busy()"
-                class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold disabled:opacity-50"
-              >
+              <button type="submit" [disabled]="saving.busy()" class="btn-main">
                 {{ saving.busy() ? i18n.t('common.saving') : i18n.t('common.save') }}
               </button>
             </div>
@@ -226,6 +240,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export class UpstreamApisPage implements OnInit {
   protected readonly i18n = inject(TranslationService);
   protected readonly auth = inject(AuthService);
+  protected readonly clipboard = inject(ClipboardService);
   private readonly gateway = inject(GatewayApiService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -239,12 +254,12 @@ export class UpstreamApisPage implements OnInit {
   protected readonly editingId = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
-    slug: ['', [Validators.required, Validators.pattern(SLUG_PATTERN)]],
-    baseUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]],
-    timeoutMs: [5000, [Validators.required, Validators.min(100), Validators.max(30000)]],
-    cacheTtlSeconds: [0, [Validators.required, Validators.min(0)]],
-    rateLimitPerMinute: [600, [Validators.required, Validators.min(1)]],
+    name: '',
+    slug: '',
+    baseUrl: '',
+    timeoutMs: 5000,
+    cacheTtlSeconds: 0,
+    rateLimitPerMinute: 600,
   });
 
   ngOnInit(): void {
@@ -279,7 +294,6 @@ export class UpstreamApisPage implements OnInit {
   }
 
   save(): void {
-    if (this.form.invalid) return;
     const id = this.editingId();
     const request$ = id
       ? this.gateway.updateApi(id, this.form.getRawValue())
@@ -290,8 +304,7 @@ export class UpstreamApisPage implements OnInit {
         this.toast.success(this.i18n.t(id ? 'apis.updated' : 'apis.created'));
         this.load();
       },
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('apis.save_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('apis.save_failed')),
     });
   }
 
@@ -299,8 +312,7 @@ export class UpstreamApisPage implements OnInit {
     this.changing.run(this.gateway.updateApi(api.id, { isActive: !api.isActive }), {
       next: (updated) =>
         this.apis.update((list) => list.map((a) => (a.id === api.id ? { ...a, ...updated } : a))),
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('common.action_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('common.action_failed')),
     });
   }
 
@@ -315,14 +327,7 @@ export class UpstreamApisPage implements OnInit {
         this.apis.update((list) => list.filter((a) => a.id !== api.id));
         this.toast.success(this.i18n.t('apis.deleted'));
       },
-      error: (err: HttpErrorResponse) =>
-        this.toast.error(err.error?.detail ?? this.i18n.t('apis.delete_failed')),
+      error: (error: unknown) => this.toast.failure(error, this.i18n.t('apis.delete_failed')),
     });
-  }
-
-  copy(text: string): void {
-    void navigator.clipboard
-      ?.writeText(text)
-      .then(() => this.toast.info(this.i18n.t('common.url_copied')));
   }
 }

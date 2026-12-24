@@ -3,17 +3,31 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { concatMap, finalize, range, Subscription } from 'rxjs';
+import { UpstreamApi } from '../../core/models';
+import { LocalizedNumberPipe } from '../../core/pipes/localized-number.pipe';
 import { AuthService } from '../../core/services/auth.service';
 import { GatewayApiService } from './gateway-api.service';
-import { GatewayCallResult, HttpMethod, UpstreamApi } from './gateway.models';
+import { GatewayCallResult, HttpMethod } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
 import { LoadStateComponent } from '../../core/components/load-state.component';
 import { loader } from '../../core/utils/loader';
+
+/** The gateway knows no other form (ApiKeyRules in the backend). */
+const API_KEY = /^sk_live_[A-Za-z0-9_-]{32}$/;
+const BURST = 20;
+/** More text than this makes the page slow and helps nobody. */
+const SHOWN_CHARACTERS = 100_000;
+
+/** A text as one argument of a shell command. */
+const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
 
 /**
  * Sends real requests through the gateway with an API key, exactly as a
@@ -23,7 +37,7 @@ import { loader } from '../../core/utils/loader';
 @Component({
   selector: 'app-playground-page',
   standalone: true,
-  imports: [FormsModule, KeyValuePipe, LoadStateComponent],
+  imports: [FormsModule, KeyValuePipe, LoadStateComponent, LocalizedNumberPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -107,11 +121,17 @@ import { loader } from '../../core/utils/loader';
               (ngModelChange)="apiKey.set($event)"
               placeholder="sk_live_..."
               autocomplete="off"
+              aria-describedby="key-hint"
               class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
             />
+            <span id="key-hint" class="block mt-1 text-amber-300">
+              @if (apiKey() && !validKey()) {
+                {{ i18n.t('pg.key_hint') }}
+              }
+            </span>
           </label>
 
-          <div class="text-[11px] font-mono text-slate-500 break-all">
+          <div class="text-[11px] font-mono text-slate-400 break-all">
             {{ method() }} {{ previewUrl() }}
           </div>
 
@@ -123,14 +143,21 @@ import { loader } from '../../core/utils/loader';
             >
               {{ sending() ? i18n.t('pg.sending') : i18n.t('pg.send') }}
             </button>
-            <button
-              (click)="burst()"
-              [disabled]="!canSend() || sending()"
-              class="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs disabled:opacity-50"
-              [title]="i18n.t('pg.burst_title')"
-            >
-              {{ i18n.t('pg.burst') }}
-            </button>
+            @if (sending()) {
+              <button type="button" (click)="stop()" class="btn-plain">
+                {{ i18n.t('pg.stop') }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="burst()"
+                [disabled]="!canSend()"
+                class="btn-plain"
+                [title]="i18n.t('pg.burst_title')"
+              >
+                {{ i18n.t('pg.burst') }}
+              </button>
+            }
           </div>
         </div>
 
@@ -143,7 +170,7 @@ import { loader } from '../../core/utils/loader';
                 >{{ r.status || 'ERR' }}</span
               >
               <span class="text-xs text-slate-400">{{
-                i18n.t('pg.browser_ms', { ms: r.durationMs })
+                i18n.t('pg.browser_ms', { ms: r.durationMs | appNumber })
               }}</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
@@ -154,24 +181,31 @@ import { loader } from '../../core/utils/loader';
             </div>
             <pre
               class="text-xs font-mono text-emerald-200 bg-slate-950/60 rounded-xl p-3 overflow-auto max-h-[360px]"
-              >{{ pretty(r.body) }}</pre>
+              >{{ shownBody() }}</pre>
+            @if (r.body.length > shownCharacters) {
+              <p class="text-xs text-slate-400">
+                {{ i18n.t('pg.cut', { n: shownCharacters | appNumber }) }}
+              </p>
+            }
+          } @else if (failed()) {
+            <p role="alert" class="text-sm text-rose-300">{{ i18n.t('pg.failed') }}</p>
           } @else {
-            <p class="text-sm text-slate-500">{{ i18n.t('pg.result_placeholder') }}</p>
+            <p class="text-sm text-slate-400">{{ i18n.t('pg.result_placeholder') }}</p>
           }
 
           @if (!burstSummary()) {
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-slate-400">
               {{ i18n.t('pg.burst_hint') }}
             </p>
           }
           @if (burstSummary(); as b) {
             <div class="text-xs text-slate-300 border-t border-slate-800 pt-3">
-              {{ i18n.t('pg.burst_result', { ok: b.ok, limited: b.limited, other: b.other }) }}
+              {{ i18n.t('pg.burst_result', b) }}
             </div>
           }
 
           <div class="border-t border-slate-800 pt-3">
-            <div class="text-[11px] text-slate-500 mb-1">{{ i18n.t('pg.curl') }}</div>
+            <div class="text-[11px] text-slate-400 mb-1">{{ i18n.t('pg.curl') }}</div>
             <pre class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all">{{
               curl()
             }}</pre>
@@ -185,6 +219,8 @@ export class PlaygroundPage implements OnInit {
   protected readonly i18n = inject(TranslationService);
   private readonly gateway = inject(GatewayApiService);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  private running?: Subscription;
 
   protected readonly methods: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   protected readonly apis = signal<UpstreamApi[]>([]);
@@ -197,25 +233,36 @@ export class PlaygroundPage implements OnInit {
   protected readonly apiKey = signal('');
   protected readonly sending = signal(false);
   protected readonly result = signal<GatewayCallResult | null>(null);
-  protected readonly burstSummary = signal<{ ok: number; limited: number; other: number } | null>(
+  /** The request could not even be sent. */
+  protected readonly failed = signal(false);
+  protected readonly burstSummary = signal<Record<'n' | 'ok' | 'limited' | 'other', number> | null>(
     null,
   );
+  protected readonly shownCharacters = SHOWN_CHARACTERS;
 
   private readonly orgSlug = computed(() => this.auth.organization()?.slug ?? '');
-  protected readonly canSend = computed(
-    () => !!this.apiSlug() && this.apiKey().startsWith('sk_live_'),
-  );
+  protected readonly validKey = computed(() => API_KEY.test(this.apiKey().trim()));
+  protected readonly canSend = computed(() => !!this.apiSlug() && this.validKey());
+  protected readonly shownBody = computed(() => {
+    const { status, body } = this.result() ?? { status: 0, body: '' };
+    if (status === 0) return this.i18n.t('pg.no_answer');
+    try {
+      return JSON.stringify(JSON.parse(body), null, 2).slice(0, SHOWN_CHARACTERS);
+    } catch {
+      return body.slice(0, SHOWN_CHARACTERS);
+    }
+  });
   protected readonly previewUrl = computed(() => {
     const q = this.query().trim().replace(/^\?/, '');
     return `${this.gateway.gatewayUrl(this.orgSlug(), this.apiSlug() || '<api>', this.path())}${q ? `?${q}` : ''}`;
   });
   protected readonly curl = computed(() => {
     const parts = [
-      `curl -X ${this.method()} '${this.previewUrl()}'`,
-      `-H 'X-API-KEY: ${this.apiKey() ? 'sk_live_…' : '<your key>'}'`,
+      `curl -X ${this.method()} ${quoted(this.previewUrl())}`,
+      `-H 'X-API-KEY: <your key>'`,
     ];
     if (this.hasBody())
-      parts.push(`-H 'Content-Type: application/json'`, `-d '${this.body().replace(/\s+/g, ' ')}'`);
+      parts.push(`-H 'Content-Type: application/json'`, `--data-raw ${quoted(this.body())}`);
     return parts.join(' \\\n  ');
   });
 
@@ -233,43 +280,53 @@ export class PlaygroundPage implements OnInit {
   }
 
   send(): void {
-    this.sending.set(true);
-    this.burstSummary.set(null);
-    this.gateway.call(this.request()).subscribe((result) => {
-      this.result.set(result);
-      this.sending.set(false);
-    });
+    this.call(1);
   }
 
-  /** Fires 20 sequential requests so the token bucket's behaviour is visible. */
-  async burst(): Promise<void> {
+  /** One after another, so the token bucket's behaviour is visible. */
+  burst(): void {
+    this.call(BURST);
+  }
+
+  stop(): void {
+    this.running?.unsubscribe();
+  }
+
+  /** Every call is billed: nothing is sent once the page is left or "Stop" is pressed. */
+  private call(times: number): void {
+    const request = this.request();
+    const summary = { n: 0, ok: 0, limited: 0, other: 0 };
     this.sending.set(true);
-    const summary = { ok: 0, limited: 0, other: 0 };
-    for (let i = 0; i < 20; i++) {
-      const result = await new Promise<GatewayCallResult>((resolve) =>
-        this.gateway.call(this.request()).subscribe(resolve),
-      );
-      if (result.status === 429) summary.limited++;
-      else if (result.status >= 200 && result.status < 300) summary.ok++;
-      else summary.other++;
-      this.result.set(result);
-    }
-    this.burstSummary.set(summary);
-    this.sending.set(false);
+    this.failed.set(false);
+    this.burstSummary.set(null);
+    this.running = range(times)
+      .pipe(
+        concatMap(() => this.gateway.call(request)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.sending.set(false);
+          if (times > 1) this.burstSummary.set(summary);
+        }),
+      )
+      .subscribe({
+        next: (result) => {
+          summary.n++;
+          if (result.status === 429) summary.limited++;
+          else if (result.status >= 200 && result.status < 300) summary.ok++;
+          else summary.other++;
+          this.result.set(result);
+        },
+        error: () => {
+          this.result.set(null);
+          this.failed.set(true);
+        },
+      });
   }
 
   statusClass(status: number): string {
     if (status >= 200 && status < 300) return 'bg-emerald-500/15 text-emerald-300';
-    if (status === 429 || status < 500) return 'bg-amber-500/15 text-amber-300';
+    if (status > 0 && status < 500) return 'bg-amber-500/15 text-amber-300';
     return 'bg-rose-500/15 text-rose-300';
-  }
-
-  pretty(body: string): string {
-    try {
-      return JSON.stringify(JSON.parse(body), null, 2);
-    } catch {
-      return body;
-    }
   }
 
   private hasBody(): boolean {
@@ -283,7 +340,7 @@ export class PlaygroundPage implements OnInit {
       method: this.method(),
       path: this.path(),
       query: this.query(),
-      apiKey: this.apiKey(),
+      apiKey: this.apiKey().trim(),
       body: this.hasBody() ? this.body() : undefined,
     };
   }

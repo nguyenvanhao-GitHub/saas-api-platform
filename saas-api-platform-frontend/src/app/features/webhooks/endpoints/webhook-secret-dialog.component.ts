@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { WebhookWithSecret } from '../../../core/models';
-import { ToastService } from '../../../core/services/toast.service';
+import { ClipboardService } from '../../../core/services/clipboard.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { DialogComponent } from '../../../core/components/dialog.component';
 
@@ -25,18 +25,14 @@ import { DialogComponent } from '../../../core/components/dialog.component';
         >
         <button
           type="button"
-          (click)="copy()"
-          class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs"
+          (click)="clipboard.copy(hook().secret, t('btn.copied'))"
+          class="btn-main"
         >
           {{ t('btn.copy') }}
         </button>
       </div>
       <div class="flex justify-end">
-        <button
-          type="button"
-          (click)="closed.emit()"
-          class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
-        >
+        <button type="button" (click)="closed.emit()" class="btn-plain">
           {{ t('wh.secret_saved_btn') }}
         </button>
       </div>
@@ -44,19 +40,9 @@ import { DialogComponent } from '../../../core/components/dialog.component';
   `,
 })
 export class WebhookSecretDialogComponent {
-  private readonly i18n = inject(TranslationService);
-  private readonly toast = inject(ToastService);
+  protected readonly t = inject(TranslationService).t;
+  protected readonly clipboard = inject(ClipboardService);
 
   readonly hook = input.required<WebhookWithSecret>();
   readonly closed = output<void>();
-
-  t(key: string): string {
-    return this.i18n.t(key);
-  }
-
-  copy(): void {
-    void navigator.clipboard
-      ?.writeText(this.hook().secret)
-      .then(() => this.toast.success(this.t('btn.copied')));
-  }
 }
