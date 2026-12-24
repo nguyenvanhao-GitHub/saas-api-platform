@@ -17,6 +17,12 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # pdfkit 0.21 breaks the invoice tests, because Jest cannot load its new version of
+      # fontkit. Update it by hand and check real invoice files. Patches of 0.15 still come.
+      - dependency-name: 'pdfkit'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@types/pdfkit'
+        update-types: ['version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /
     schedule:
