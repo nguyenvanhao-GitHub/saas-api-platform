@@ -48,6 +48,22 @@ describe('API messages', () => {
   });
 });
 
+describe('numbers in messages', () => {
+  it('are written the way the reader writes them', () => {
+    const transfer = { amount: 1525728, reference: '0012.50' };
+    expect(t('notification.payment_review.content', transfer)).toContain('1.525.728 VND');
+    expect(t('notification.payment_review.content', transfer, 'en')).toContain('1,525,728 VND');
+    // A reference is text, whatever it looks like.
+    expect(t('notification.payment_review.content', transfer)).toContain('0012.50');
+  });
+
+  it('keep the cents of an amount in dollars', () => {
+    const invoice = { invoiceNumber: 'INV-7', amount: '1250.50' };
+    expect(t('notification.invoice_issued.content', invoice)).toContain('$1.250,50');
+    expect(t('notification.invoice_issued.content', invoice, 'ja')).toContain('$1,250.50');
+  });
+});
+
 describe('notifications', () => {
   it('stores the key and parameters, and shows each reader their own language', () => {
     const stored = inRequest('vi', () =>

@@ -77,8 +77,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     const mapped = this.map(exception, req);
     if (mapped.status >= 500) {
+      // Without the query string: callers may put tokens or personal data there.
+      const [path] = req.originalUrl.split('?');
       this.logger.error(
-        `${req.method} ${req.originalUrl} -> ${mapped.status}`,
+        `${req.method} ${path} -> ${mapped.status}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
