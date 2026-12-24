@@ -108,7 +108,7 @@ jobs:
         run: node ../deploy/fault-drill.cjs
       - name: Upload coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-coverage
           path: saas-api-platform-backend/coverage
@@ -284,7 +284,7 @@ jobs:
           docker logs caddy-check >> e2e/compose.log 2>&1 || true
       - name: Upload report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
@@ -326,7 +326,7 @@ jobs:
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
         run: node deploy/publish.mjs "ghcr.io/$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SHA.json"
       - name: Upload the manifest for the operator to approve
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-manifest
           path: ${{ github.sha }}.json
