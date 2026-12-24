@@ -1,6 +1,7 @@
 # ADR 0006 — Billing belongs to the organization
 
-- Status: accepted
+- Status: accepted. [ADR 0008](0008-billing-by-month-and-held-plan.md) changes how plans and
+  usage are billed, and who may manage webhooks and alert rules.
 - Date: 2026-12-17
 
 ## Context

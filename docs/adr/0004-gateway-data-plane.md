@@ -72,7 +72,7 @@ explicit allow-list (`OUTBOUND_ALLOW_PRIVATE_HOSTS`).
 ### Recording
 Traces (PostgreSQL), raw events (MongoDB, TTL 30 days) and live events
 (Socket.IO room of the organization) are written after the response, never on
-the request path. Moving this to a BullMQ worker is planned for phase 3.
+the request path.
 On shutdown the process first answers the calls under way, then waits for these
 writes, and only then closes Redis and PostgreSQL, so that a deploy does not lose
 billable calls.

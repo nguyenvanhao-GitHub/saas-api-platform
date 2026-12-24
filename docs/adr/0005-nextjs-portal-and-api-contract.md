@@ -46,7 +46,7 @@ to the portal as a whole.
 ## Consequences
 
 - Two frontends to maintain, sharing colours and wording but not components.
-- The Angular console still uses hand-written types; moving it to the
-  generated contract is the next step for that app.
+- The Angular console generates its types from the same document. Every operation
+  describes its answer, and the integration tests check real answers against it.
 - Vitest 5 requires Node.js 24, so the portal's image and CI job use Node 24
-  while the other packages stay on Node 20.
+  while the backend and the sample upstream use Node 22.

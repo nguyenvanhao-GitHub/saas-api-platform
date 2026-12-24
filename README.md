@@ -36,9 +36,9 @@ for usage. Each team works inside its own **organization**, with roles for its m
    isolation tested against IDOR; SSRF checks at save time and again at connect time
    (DNS rebinding); constant-time signature checks on payment callbacks; idempotent
    settlement under concurrent deliveries ([ADR 0003](docs/adr/0003-security-baseline.md)).
-3. **Tested at three levels, all in CI.** 379 backend unit tests (73.9% line coverage, CI
-   threshold 65%), 61 integration tests against real PostgreSQL and Redis, including one that
-   validates real responses against the OpenAPI document, and a Playwright suite that signs
+3. **Tested at three levels, all in CI.** 530 backend unit tests (77.8% line coverage, CI
+   threshold 65%), 80 integration tests against real PostgreSQL and Redis that also check
+   every answer they get against the OpenAPI document, and a Playwright suite that signs
    up, puts an API behind the gateway, calls it and finds that request in the traces, on
    the full Docker Compose stack and on a phone-sized screen. The console and the portal
    compile against types generated from that document, and CI fails when they drift.
@@ -111,7 +111,8 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 [gateway data plane](docs/adr/0004-gateway-data-plane.md),
 [Next.js portal and API contract](docs/adr/0005-nextjs-portal-and-api-contract.md),
 [billing belongs to the organization](docs/adr/0006-billing-belongs-to-the-organization.md),
-[five languages](docs/adr/0007-five-languages.md).
+[five languages](docs/adr/0007-five-languages.md),
+[billing by month and held plan](docs/adr/0008-billing-by-month-and-held-plan.md).
 
 ## What is in it
 
@@ -125,44 +126,54 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 **Identity and tenancy** (`src/modules/identity`)
 - Organizations with roles `OWNER / ADMIN / DEVELOPER / SUPPORT / VIEWER` and a permission matrix
 - 15-minute access JWT, opaque refresh token in an httpOnly cookie, rotation with reuse detection
-- One-time invitations, Gmail or local mailbox for verification and password reset, audited membership changes
+- One-time invitations, email (Gmail, any SMTP server or a local mailbox) for verification and password reset, audited membership changes
+- Owners rename an organization and hand it over; members leave it; platform admins suspend one, and the gateway refuses its calls at once
+- Wrong passwords and codes are limited per address and per account
 - Platform admins search accounts and lock or unlock them; a lock ends every session at once
-- Invoices, payments, usage alerts and ticket replies are also emailed, in the language the person last used, once Gmail is configured
+- What people should not miss (invoices, payments, usage alerts, tickets, failed webhooks) is also emailed, in the language the person last used
 - [Administrator TOTP and email setup](docs/EMAIL_AND_ACCESS.md) with mandatory platform admin MFA in production
 
-**Billing** (`src/modules/billing`) supports fixed, metered and tiered quotes, coupons, VAT
-and PDF/CSV export. A coupon is redeemed when a plan is bought: its terms are saved on the
-subscription and discount every invoice of that plan until it is cancelled. Trial invoices count delivered 2xx responses, including
-cache hits, per organization. An invoice covers the last closed UTC month, never the running
-one, and freezes its usage and FX. Calls whose delivery was never confirmed are closed after
-15 minutes and not billed.
-Signed payment callbacks and idempotent settlement are tested locally. Production payments
-are disabled.
+**Billing** (`src/modules/billing`) supports fixed, metered and tiered plans, coupons, VAT
+and PDF/CSV export. An organization has one plan at a time and can switch or cancel it. The
+price, type, rate limit and coupon it was bought with stay with the subscription, so a change
+in the catalogue only concerns later buyers. An invoice covers a closed UTC month, never the
+running one: each plan is charged for the time it was held, the included calls count once, and
+usage and FX are frozen. Only delivered 2xx responses count, including cache hits; calls whose
+delivery was never confirmed are closed after 15 minutes and not billed. The console shows the
+running month with the same calculation. With `INVOICING_ENABLED` the invoices of a month are
+issued by themselves.
+Signed payment callbacks and idempotent settlement are tested locally. A transfer that matches
+no invoice is kept for an administrator to decide on. Production payments are disabled.
 
-**Support** (`src/modules/support`): tickets with SLA deadlines by priority and a strict status workflow.
+**Support** (`src/modules/support`): tickets with SLA deadlines by priority and a strict status
+workflow. The owner and administrators of an organization see all of its tickets; a reply from
+the customer takes a ticket up again, and time spent waiting for them does not count.
 
-**Observability** (`src/modules/observability`): request traces with a timing waterfall,
-p95 latency and error rates per API, MongoDB telemetry with z-score latency anomaly detection,
-usage alert rules evaluated every five minutes (one notification per rule per month, behind a
-Redis lock), notifications in real time. Every night, request traces and webhook logs older
-than `LOG_RETENTION_DAYS` (30) and notifications older than `NOTIFICATION_RETENTION_DAYS` (90)
-are deleted; usage events, invoices and audit logs are kept.
+**Observability** (`src/modules/observability`): request traces with a timing waterfall and
+filters, p95 latency and error rates per API, MongoDB telemetry with z-score latency anomaly
+detection, usage alert rules evaluated every five minutes (one notification per rule per month,
+behind a Redis lock), notifications in real time. Every night, request traces and webhook logs
+older than `LOG_RETENTION_DAYS` (30) and notifications older than `NOTIFICATION_RETENTION_DAYS`
+(90) are deleted; usage events, invoices and audit logs are kept.
 
-**Webhooks** (`src/modules/webhooks`) uses signed deliveries with retries. Subscription
-creation and invoice settlement use a transactional outbox with audited replay. The signing
-secret is shown once and owners can rotate it.
+**Webhooks** (`src/modules/webhooks`): signed deliveries for invoices, subscriptions and usage
+alerts from a transactional outbox, eight attempts in about 21 hours, then a notice to the
+owner. An endpoint can be paused and edited, and everything that was not delivered can be sent
+again. The signing secret is shown once, encrypted in the database and can be rotated.
 
 **Console** (Angular 21, signals): upstream APIs, API keys, endpoint policies, IP firewall,
 playground that calls the gateway with an API key, live logs, team management with an
 organization switcher. Buttons and routes follow the member's permissions. Pages are grouped
-by domain under `features/`, platform admins also see every customer's plans and invoices, API shapes come from the generated OpenAPI types, texts live in
-`core/i18n/{vi,en,ja,ko,zh}.json` (loaded on demand, sent to the API as `Accept-Language`),
-and below the `md` breakpoint the menu becomes a drawer.
+by domain under `features/`, platform admins also see every customer's plans and invoices, API
+shapes come from the generated OpenAPI types, texts live in `core/i18n/{vi,en,ja,ko,zh}.json`
+(loaded on demand, sent to the API as `Accept-Language`), numbers and dates follow the chosen
+language, and below the `md` breakpoint the menu becomes a drawer.
 
 **Portal** (Next.js 16, App Router): the public site, with landing, pricing with a live
-estimator (Server Action → billing engine), developer docs and a status page regenerated
-every 60 seconds, in five languages under `/{lang}` (`proxy.ts` sends visitors to theirs). It calls the API through types generated from `contracts/openapi.json`,
-which CI keeps in sync with the backend. See [`saas-api-platform-portal/`](saas-api-platform-portal/).
+estimator (Server Action → billing engine), developer docs, a status page regenerated every 60
+seconds and drafts of the terms and the privacy notice, in five languages under `/{lang}`
+(`proxy.ts` sends visitors to theirs). It calls the API through types generated from
+`contracts/openapi.json`, which CI keeps in sync with the backend. See [`saas-api-platform-portal/`](saas-api-platform-portal/).
 
 `services/sample-upstream` is a small plain Express service (routers, an async handler, error
 middleware; FX rates, CRM customers, a "lab" API with slow and failing endpoints) so the
@@ -177,7 +188,7 @@ local mailbox, recovery checks and outstanding release gates.
 ### Docker Compose
 
 ```bash
-docker compose up -d --build                          # the backend applies migrations on start
+docker compose up -d --build --wait                   # the backend applies migrations on start
 docker compose exec backend npm run prisma:seed:prod  # demo data; prints a demo API key once
 ```
 
@@ -216,7 +227,7 @@ KEY=sk_live_...   # printed by the seed, or create one on the API keys page
 
 curl -i http://localhost:3000/gw/acme/fx-rates/rates -H "X-API-KEY: $KEY"
 curl -i http://localhost:3000/gw/acme/crm/customers/1 -H "X-API-KEY: $KEY"   # email/phone masked
-curl -i http://localhost:3000/gw/acme/lab/slow?ms=3000 -H "X-API-KEY: $KEY"  # 504 after the API's timeout
+curl -i "http://localhost:3000/gw/acme/lab/slow?ms=3000" -H "X-API-KEY: $KEY"  # 504 after the API's timeout
 ```
 
 ### Demo accounts (from the seed)
@@ -238,12 +249,13 @@ docker compose -f docker-compose.test.yml up -d --wait
 cd saas-api-platform-backend
 export REDIS_PORT=16379
 npm run lint && npm run format:check && npm run typecheck
-npm run test:cov    # 379 unit tests, CI fails under 65% line coverage
-npm run test:e2e    # 61 integration tests against real PostgreSQL + Redis and a stub upstream
+npm run test:cov    # 530 unit tests, CI fails under 65% line coverage
+npm run test:e2e    # 80 integration tests against real PostgreSQL + Redis and a stub upstream
 
-cd saas-api-platform-frontend && npm run lint && npm test   # console: 144 Jest tests
-cd saas-api-platform-portal && npm run lint && npm test     # portal: 48 Vitest tests
-cd services/sample-upstream && npm test                     # Express: 13 Supertest tests
+cd saas-api-platform-frontend && npm run lint && npm test   # console: 232 Jest tests
+cd saas-api-platform-portal && npm run lint && npm test     # portal: 148 Vitest tests
+cd services/sample-upstream && npm test                     # Express: 14 Supertest tests
+node --test deploy/*.test.mjs                               # release, backup and proxy scripts
 
 cd e2e              # browser tests against a running stack (docker compose up first)
 npm ci && npx playwright install chromium && npx playwright test
@@ -259,13 +271,13 @@ npm ci && npx playwright install chromium && npx playwright test
 | Load (k6) | cache hits, calls through the upstream, rate-limit accuracy under concurrency ([results](loadtest/README.md)) |
 
 The portal has its own checks (`npm run lint`, `typecheck`, `test` with Vitest and React
-Testing Library, `build`). CI (`.github/workflows/ci-cd.yml`) runs all of the above,
-checks that migrations match the Prisma schema and that the OpenAPI contract and the
+Testing Library, `build`). CI (`.github/workflows/ci-cd.yml`) runs all of the above except the
+load test, checks that migrations match the Prisma schema and that the OpenAPI contract and the
 generated types of the portal and the console are current, that the production console
 bundle carries no admin or owner demo password, that no dependency has a high or critical
-advisory nobody reviewed (`deploy/check-dependencies.mjs`), validates the production compose file and Caddyfile, runs the
-Playwright suite on the full Docker Compose stack, and deploys to the VPS from `main` when
-enabled. Commits follow Conventional Commits (enforced by commitlint + husky).
+advisory nobody reviewed (`deploy/check-dependencies.mjs`), validates the production compose
+file and Caddyfile, and runs the Playwright suite on the full Docker Compose stack. From `main`
+it can also build and publish the images and deploy them to the VPS; both are off until enabled. Commits follow Conventional Commits (enforced by commitlint + husky).
 
 ## Repository layout
 
@@ -280,7 +292,7 @@ saas-api-platform/
 ├── e2e/                           Playwright browser tests
 ├── loadtest/                      k6 load test and reference results
 ├── nginx/default.conf             Reverse proxy for local Docker Compose
-├── deploy/                        Caddyfile and environment template for the VPS
+├── deploy/                        VPS: Caddy, settings, release, backup, restore check and monitoring scripts
 ├── docs/adr/                      Architecture decision records
 ├── docs/deploy-vps.md             Deployment template and backups
 ├── docker-compose.yml             Local stack
@@ -291,7 +303,6 @@ saas-api-platform/
 
 See [phase progress and release criteria](docs/PRODUCTION_READINESS.md). Remaining work includes the following.
 
-- Document the remaining responses (teams, notifications, traces, admin reports) in the
-  OpenAPI document so the last hand-written console types can go
-- Build images in CI and publish them to GHCR instead of building on the server
+- Staging with real services: email, payment partner, off-site backups and a restore rehearsal
+- Legal review of the terms and the privacy notice
 - OpenTelemetry export and Grafana dashboards

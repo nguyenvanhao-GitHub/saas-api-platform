@@ -2,7 +2,7 @@
 
 ## Tiến độ triển khai trên mã hiện tại
 
-**Quyết định hiện tại — tiếp tục thử nghiệm cục bộ với dữ liệu giả.** Cả sáu giai đoạn đã có thay đổi trong mã hoặc công cụ kiểm thử. P0-A chưa đạt để nhận dữ liệu thật. P0-B chưa đạt để mở bán. Đã cấu hình Gmail cho thử nghiệm gửi tới chính tài khoản trên máy phát triển. Chưa duyệt dịch vụ email cho khách hàng, đối tác thanh toán hoặc môi trường staging. Giữ thu tiền thật, thanh toán giả lập trên production và tự động triển khai ở trạng thái tắt.
+**Quyết định hiện tại — tiếp tục thử nghiệm cục bộ với dữ liệu giả.** Cả sáu giai đoạn đã có thay đổi trong mã hoặc công cụ kiểm thử. P0-A chưa đạt để nhận dữ liệu thật. P0-B chưa đạt để mở bán. Đã cấu hình Gmail cho thử nghiệm gửi tới chính tài khoản trên máy phát triển. Mã cũng hỗ trợ máy chủ SMTP bất kỳ. Chưa duyệt dịch vụ email cho khách hàng, đối tác thanh toán hoặc môi trường staging. Giữ thu tiền thật, thanh toán giả lập trên production và tự động triển khai ở trạng thái tắt.
 
 Các Phase dưới đây tương ứng với sáu hàng của lịch ở mục 5. Trạng thái phản ánh **kết quả kiểm tra tại máy phát triển**, không suy ra số tuần đã trôi qua hay phần trăm sẵn sàng. Xem [hướng dẫn chạy, xử lý lỗi và phục hồi](PILOT_RUNBOOK.md) và [giao diện xác thực](EMAIL_AND_ACCESS.md#ảnh-giao-diện-thử-nghiệm).
 
@@ -10,19 +10,19 @@ Các Phase dưới đây tương ứng với sáu hàng của lịch ở mục 5
 |---|---|---|
 | 1 · Môi trường và quy tắc (A1, B1) | Tách Compose thử nghiệm, kiểm tra tên và máy chủ DB trước khi xóa dữ liệu, cổng local chỉ bind loopback. Production chặn seed, bỏ tài khoản demo và upstream mẫu, tắt thanh toán. Định nghĩa cách đếm lượt bên dưới. | Dựng staging từ SHA đã qua CI, nghiệm thu tài khoản DB riêng và cấp quản trị trên staging với người vận hành, duyệt ma trận quyền và chính sách gói. |
 | 2 · Danh tính và gateway (A2–A4) | Tách trang khôi phục, hỗ trợ liên kết và mã một lần. Có hộp thư thử và hàng đợi Gmail với giới hạn người nhận ở development. Ở production, kiểm tra xác minh email cho quyền ghi và route theo vai trò, yêu cầu TOTP cho quản trị viên nền tảng. Kiểm tra lại phiên và quyền ở HTTP, socket, thu hồi khi đổi mật khẩu, đăng xuất gửi cả hai token. Phân tách cache theo key và ngữ cảnh, bỏ qua trường hợp nhạy cảm, từ chối khi không thể kiểm tra body bắt buộc che, giới hạn lúc chờ header upstream. | Diễn tập cấp và thu hồi TOTP, khôi phục quyền quản trị, theo dõi thư lỗi và giao thư đầu cuối trên staging. Mở rộng ma trận đã thử trên hai tổ chức sang các route nhạy cảm còn lại, nhiều instance và định dạng PII thực tế. |
-| 3 · Vận hành (A5–A8) | Tách liveness và readiness, Redis reconnect và hạn chế fallback trong production. CI và Docker dùng Node 22 cho backend và sample, Node 24 cho Angular 21 và Portal. Đã diễn tập ngắt Redis và PostgreSQL cục bộ. Job deploy kiểm tra SHA và digest trong manifest, chờ dịch vụ, thăm dò API. Có script smoke qua proxy, kiểm tra SQL và diễn tập khôi phục PostgreSQL trên máy. | Diễn tập mất Redis và PostgreSQL trên staging, kiểm tra nguồn gốc image và build sạch qua CI, rollback thực tế, backup ngoài máy và PITR, cảnh báo đến người trực. |
-| 4 · Sử dụng và hóa đơn (B1–B3) | Áp RPM theo tổ chức bên cạnh giới hạn key và API. Thêm UsageEvent, báo cáo ngày UTC, cảnh báo và hóa đơn từ lượt đã hoàn tất. Lưu chi tiết phí, VAT, tỷ giá và VND. Làm tròn thập phân ở từng bậc, giảm giá và thuế. Báo giá và hóa đơn cùng đọc tỷ giá cấu hình. Ràng buộc duy nhất theo tổ chức và tháng. Có báo cáo chỉ đọc cho kỳ đã kết thúc và phát hiện chênh lệch. | Chốt kỳ đã kết thúc, xử lý sự kiện đến muộn, biểu giá theo thời điểm, đổi gói giữa kỳ, coupon, đối soát dữ liệu cũ và thống nhất chính sách với nghiệp vụ. |
-| 5 · Thanh toán và webhook (B4–B5) | Sandbox bỏ QR bên ngoài và tài khoản nhận. Callback khớp VND của hóa đơn PENDING mới được xác nhận. Khoản thừa hoặc trả đúng số tiền cho hóa đơn bị hủy vào REVIEW_REQUIRED. Lưu sự kiện tạo thuê bao và trả hóa đơn cùng giao dịch trong PostgreSQL. Worker thử lại, API liệt kê lỗi và phát lại có kiểm tra quyền, audit. | Đối tác và giao dịch sandbox của đối tác, sao kê, quy trình duyệt tiền thừa và hoàn tiền, sự kiện đến muộn, chuyển hết luồng còn dùng Bull, kiểm tra sự cố khi chạy nhiều worker. |
-| 6 · Hợp đồng và nghiệm thu (P1–P2) | Xuất lại OpenAPI và kiểu cho Angular, Next.js. 84 đường dẫn, 99 thao tác, 49 schema. 27 thao tác có schema trực tiếp cho ít nhất một phản hồi 2xx. Thêm Playwright cục bộ và kiểm tra sử dụng với 201 lượt gọi. | Bổ sung hợp đồng còn thiếu, kiểm tra qua Caddy, MongoDB và k6 ở tải kéo dài, theo dõi OpenTelemetry, vòng đời dữ liệu, onboarding và pilot có giám sát. Quyết định HA theo SLO. |
+| 3 · Vận hành (A5–A8) | Tách liveness và readiness, Redis reconnect và hạn chế fallback trong production. CI và Docker dùng Node 22 cho backend và sample, Node 24 cho Angular 21 và Portal. Đã diễn tập ngắt Redis và PostgreSQL cục bộ. CI dựng và đẩy image theo SHA khi được bật. Job deploy kiểm tra SHA và digest trong manifest, chờ dịch vụ, thăm dò API. Có script sao lưu mã hóa ra ngoài máy, kiểm tra khôi phục hằng tuần và theo dõi máy chủ gửi cảnh báo. Có script smoke qua proxy, kiểm tra SQL và diễn tập khôi phục PostgreSQL trên máy. | Diễn tập mất Redis và PostgreSQL trên staging, kiểm tra nguồn gốc image và build sạch qua CI, rollback thực tế, chạy thật sao lưu ngoài máy và cảnh báo đến người trực, PITR. |
+| 4 · Sử dụng và hóa đơn (B1–B3) | Áp RPM theo tổ chức bên cạnh giới hạn key và API. Thêm UsageEvent, báo cáo ngày UTC, cảnh báo và hóa đơn từ lượt đã hoàn tất. Lưu chi tiết phí, VAT, tỷ giá và VND. Làm tròn thập phân ở từng bậc, giảm giá và thuế. Báo giá và hóa đơn cùng đọc tỷ giá cấu hình. Ràng buộc duy nhất theo tổ chức và tháng. Có báo cáo chỉ đọc cho kỳ đã kết thúc và phát hiện chênh lệch. | Đã có một gói mỗi thời điểm, giữ giá lúc mua, tính theo thời gian giữ gói và tự lập hóa đơn ([ADR 0008](adr/0008-billing-by-month-and-held-plan.md)). Còn duyệt chính sách với nghiệp vụ, thuế và hóa đơn hợp lệ, đối soát dữ liệu cũ. |
+| 5 · Thanh toán và webhook (B4–B5) | Sandbox bỏ QR bên ngoài và tài khoản nhận. Callback khớp VND của hóa đơn PENDING mới được xác nhận. Khoản thừa hoặc trả đúng số tiền cho hóa đơn bị hủy vào REVIEW_REQUIRED. Khoản chuyển không khớp hóa đơn nào được lưu lại để quản trị viên quyết định. Mọi sự kiện webhook lưu cùng giao dịch trong PostgreSQL, thử 8 lần trong khoảng 21 giờ, phát lại từng sự kiện hoặc tất cả, có kiểm tra quyền và audit. | Đối tác và giao dịch sandbox của đối tác, sao kê, quy trình hoàn tiền ở ngân hàng, kiểm tra sự cố khi chạy nhiều worker. |
+| 6 · Hợp đồng và nghiệm thu (P1–P2) | Xuất lại OpenAPI và kiểu cho Angular, Next.js. Cả 113 thao tác đều mô tả phản hồi, và bộ tích hợp đối chiếu từng phản hồi thật với tài liệu. Thêm Playwright cho console và portal, kiểm tra sử dụng với 201 lượt gọi. | Kiểm tra qua Caddy, MongoDB và k6 ở tải kéo dài, theo dõi OpenTelemetry, vòng đời dữ liệu, onboarding và pilot có giám sát. Quyết định HA theo SLO. |
 
 ### Quyết định áp dụng cho thử nghiệm
 
 - Đơn vị là một phản hồi gateway 2xx có sự kiện hoàn tất gửi ở máy chủ, gồm cả cache hit. Thời điểm tính kỳ là lúc bắt đầu yêu cầu theo UTC. Không tính 3xx, 4xx, 5xx, kết nối ngắt trước khi gửi xong hoặc lượt đang chờ. Sự kiện hoàn tất tại máy chủ chưa chứng minh client đã đọc đủ dữ liệu.
 - Ghi trước khi gửi 2xx vào PostgreSQL. Sổ bị lỗi có thể làm tăng độ trễ hoặc chặn phản hồi. Nếu còn PENDING trong kỳ, dừng tạo hóa đơn. Job đối soát chuyển lượt PENDING quá 15 phút thành ABORTED, không tính tiền và ghi log để điều tra. Trace vẫn phục vụ phân tích.
-- RPM lấy mức lớn nhất trong các gói đang hoạt động, áp cho cả tổ chức. Không có gói thì giữ giới hạn theo key và API. Phí nền tính trên các gói đang hoạt động, lượt dùng gán cho gói đầu tiên khác FIXED.
+- Mỗi tổ chức có một gói tại một thời điểm. RPM của gói áp cho cả tổ chức. Không có gói thì giữ giới hạn theo key và API. Mua gói khác nghĩa là đổi gói ngay. Mỗi tháng tính phí nền của từng gói theo thời gian giữ, còn 1.000 lượt miễn phí và bậc giá chỉ tính một lần cho cả tháng.
 - Áp dụng ROUND_HALF_UP tới cent cho từng bậc giá, chiết khấu và VAT, rồi làm tròn VND tới đồng. Kiểm thử 999, 1.000, 1.001, 1.003, 9.999, 10.000, 10.001 và 10.002 lượt cho METERED và TIERED. Kiểm tra 19,99 USD × 25.450 cho 508.746 đồng khi VAT bằng 0. Đây là chính sách thử nghiệm, cần duyệt trước khi áp dụng thương mại.
 - HTTP E2E xác nhận bốn yêu cầu tạo đồng thời trả cùng một hóa đơn. Tập dữ liệu kiểm tra loại trừ tổ chức khác, lượt của kỳ trước, ABORTED và chặn tạo khi còn PENDING.
-- Hóa đơn thử nghiệm tính cho tháng UTC gần nhất đã kết thúc, chờ thêm 15 phút sau khi hết tháng để đối soát lượt cuối. Gọi lại trả hóa đơn cũ. Gói đang có lúc hết tháng được tính, kể cả khi hủy sau đó. Ngày hủy lưu ở `cancelled_at`, hủy lại không làm đổi ngày này. Mua lại gói vừa hủy trong khi tháng trước còn phải trả thì gói chạy tiếp với giá cũ. Các trường hợp khác tính như mua mới từ ngày mua lại. Mã giảm giá được lưu vào gói khi mua, trừ vào phí của gói (trước VAT) mỗi tháng cho đến khi hủy. Chưa có lịch sử đơn giá, nên giá lấy tại lúc tạo và chưa đủ cho kết toán thương mại. Chỉ gửi một thư thử qua SMTP đến chính tài khoản cấu hình theo phê duyệt. Chưa triển khai bên ngoài hoặc thu tiền.
+- Hóa đơn thử nghiệm tính cho tháng UTC gần nhất đã kết thúc, chờ thêm 15 phút sau khi hết tháng để đối soát lượt cuối. Gọi lại trả hóa đơn cũ. Gói đang có lúc hết tháng được tính, kể cả khi hủy sau đó. Ngày hủy lưu ở `cancelled_at`, hủy lại không làm đổi ngày này. Mua lại gói tạo một đăng ký mới từ ngày mua lại. Giá, loại gói, RPM và mã giảm giá được lưu vào đăng ký lúc mua, nên sửa bảng giá chỉ ảnh hưởng người mua sau. Mã giảm giá trừ vào phí của gói (trước VAT) mỗi tháng cho đến khi hủy. Chỉ gửi một thư thử qua SMTP đến chính tài khoản cấu hình theo phê duyệt. Chưa triển khai bên ngoài hoặc thu tiền.
 
 ### Nhật ký nghiệm thu cục bộ
 
@@ -40,9 +40,31 @@ Các Phase dưới đây tương ứng với sáu hàng của lịch ở mục 5
 | Docker tại máy | Kiểm tra cấu hình ba Compose đạt. Đã sao lưu PostgreSQL trong volume cục bộ trước khi áp migration thứ 7. Đã đối chiếu bảy migration và hàng đợi thư rỗng trước khi cập nhật riêng backend và console, giữ tag cũ trên máy. Backend và Portal báo healthy, nginx đã nạp lại cấu hình. Trang đăng nhập, đăng ký, khôi phục, API live, health và trang chủ Portal đều trả HTTP 200 sau khi theo chuyển hướng. Backend nhận đúng cấu hình Gmail development. |
 | Giới hạn | Bộ HTTP dùng PostgreSQL và Redis riêng. Backend dùng bản TypeScript biên dịch tại máy với image runtime Node 22 có cùng khai báo dependency và schema. Console dùng đầu ra build Angular trên máy đóng gói với nginx. Portal giữ nguyên image đang chạy với kiểm tra sức khỏe IPv4. Chưa kiểm tra bản dựng sạch toàn bộ Compose, CI trên SHA thực, Caddy và TLS, giao thư khôi phục thật, canary, rollback hoặc sao lưu ngoài máy. |
 
+### Cập nhật 24/12/2026 · Hoàn thiện toàn bộ luồng
+
+Bảng số liệu bên trên là của lần nghiệm thu 21/12. Đợt này chạy trên PostgreSQL 16 riêng, **không có Redis, MongoDB, Docker và email thật**.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Backend | 530/530 unit, 77,8% dòng. Tích hợp 79/80: ca `/health` cần Redis thật. |
+| Console, Portal, upstream mẫu | 232/232, 148/148 và 14/14 |
+| Trình duyệt | 37/37 Playwright trên Chrome, gồm cả portal |
+| Script triển khai | 40/40 |
+
+- **Gateway.** Chuyển tiếp đúng đường dẫn và phần thân như khách gửi. Tường lửa và danh sách IP của key hiểu IPv6. Sửa được API key. Cache có thể nằm ở Redis riêng, lỗi cache không làm hỏng cuộc gọi.
+- **Tính tiền.** Xem [ADR 0008](adr/0008-billing-by-month-and-held-plan.md). Quản trị viên hủy được hóa đơn chưa trả và xử lý khoản chuyển không khớp.
+- **Webhook.** Tám lần thử trong khoảng 21 giờ, tạm dừng và sửa endpoint, gửi lại tất cả. Khóa ký được mã hóa bằng `DATA_ENCRYPTION_KEY`, **bắt buộc trên production**.
+- **Hỗ trợ.** Ticket thuộc tổ chức. Hai phía đều nhận thông báo. Thời gian chờ khách không tính vào hạn SLA.
+- **Tổ chức và tài khoản.** Đổi tên, chuyển quyền sở hữu, rời tổ chức, tạm ngưng tổ chức. Giới hạn số lần đoán mật khẩu và mã. Chủ sở hữu đọc được nhật ký hoạt động của tổ chức.
+- **Hợp đồng API.** Phản hồi chỉ gồm các trường đã mô tả, không còn cột nội bộ.
+- **Console và portal.** Số, tiền và ngày viết theo ngôn ngữ đang chọn. Portal có tài liệu đầy đủ, bản nháp điều khoản và quyền riêng tư (ẩn với công cụ tìm kiếm, **chưa được duyệt pháp lý**).
+- **Vận hành.** Gửi thư qua SMTP bất kỳ, MongoDB là tùy chọn, CI dựng image, [sao lưu](../deploy/backup.mjs), [kiểm tra khôi phục](../deploy/restore-check.mjs) và [theo dõi máy chủ](../deploy/watch.mjs). Các script này mới chạy qua kiểm thử, chưa chạy trên máy chủ thật.
+- **Trước khi cập nhật backend**, chạy bốn migration ngày 23/12 bằng `npx prisma migrate deploy`.
+- **Đường dẫn API đã đổi:** `users/change-password` thành `auth/change-password`, `payments/sandbox` thành `payments/options`. Lệnh `first-admin.js` thành `admin-access.js first`.
+
 ### Cập nhật 22/12/2026 · Sửa lỗi sau đợt rà soát
 
-Các số liệu bên trên là của lần nghiệm thu trước. Đợt này chạy trên PostgreSQL 16 và Redis 7.4 riêng, **không có MongoDB, Docker và email thật**: 379/379 unit backend, 144/144 console, 48/48 Portal, 26/26 trình duyệt, 6/6 kiểm tra phát hành và thư viện. Tích hợp đạt 60/61 ở lần chạy cuối vì máy không còn Redis: ca `/health` cần Redis thật, trước đó đã đạt khi có Redis. Diễn tập ngắt Redis và PostgreSQL đạt ở lần chạy trước. Cần chạy lại trên staging đủ dịch vụ trước khi phát hành.
+Đợt này chạy trên PostgreSQL 16 và Redis 7.4 riêng, **không có MongoDB, Docker và email thật**: 379/379 unit backend, 144/144 console, 48/48 Portal, 26/26 trình duyệt, 6/6 kiểm tra phát hành và thư viện. Tích hợp đạt 60/61 ở lần chạy cuối vì máy không còn Redis: ca `/health` cần Redis thật, trước đó đã đạt khi có Redis. Diễn tập ngắt Redis và PostgreSQL đạt ở lần chạy trước. Cần chạy lại trên staging đủ dịch vụ trước khi phát hành.
 
 - Khách ngắt kết nối trước khi upstream trả lời từng làm dừng cả tiến trình backend. Đã xử lý lỗi của luồng phản hồi upstream và thêm kiểm thử.
 - Lỗi do phía khách (ngắt giữa chừng, gửi thân yêu cầu quá chậm) không còn mở circuit breaker của API.
@@ -111,19 +133,19 @@ Các số liệu bên trên là của lần nghiệm thu trước. Đợt này c
 #### A8 · Kiểm soát gói phát hành
 
 - [Kiểm tra phiên bản phát hành](../deploy/release.mjs) buộc manifest khớp SHA và dùng digest cho bảy image. Backend và job migration dùng cùng image. Job triển khai cần môi trường production, biến cho phép và manifest do người vận hành chuẩn bị. Giữ tắt triển khai. Không gửi image hoặc mã nguồn ra ngoài.
-- [Ba kiểm thử](../deploy/release.test.mjs) đạt, gồm từ chối tag có thể thay đổi, sai SHA, kiểm tra Compose đã render và giới hạn rollback vào ba dịch vụ ứng dụng. Đây là kiểm tra cấu hình và lệnh. Chưa thực hiện phát hành, chưa xác minh nguồn gốc image, rollback thực, cảnh báo ngoài máy hoặc phê duyệt của người trực.
+- [Kiểm thử phát hành](../deploy/release.test.mjs) đạt, gồm từ chối tag có thể thay đổi, sai SHA, kiểm tra Compose đã render và giới hạn rollback vào ba dịch vụ ứng dụng. Đây là kiểm tra cấu hình và lệnh. Chưa thực hiện phát hành, chưa xác minh nguồn gốc image, rollback thực, cảnh báo ngoài máy hoặc phê duyệt của người trực.
 
 #### B1–B3 · Đối soát kỳ đã kết thúc
 
 - [Công cụ chỉ đọc](../saas-api-platform-backend/src/operations/review-period.ts) nhận UUID tổ chức, tháng UTC và tỷ giá đối chiếu. Đọc cùng một snapshot, chỉ tính DELIVERED 2xx trong [đầu tháng, đầu tháng tiếp theo), phát hiện lượt đến muộn so với hóa đơn và giữ nguyên số tiền đã phát hành. Nếu gói hoặc giá đã thay đổi, có nhiều gói tính usage, thiếu gói hoặc còn PENDING, yêu cầu rà soát.
 - [Hai kiểm thử PostgreSQL](../saas-api-platform-backend/test/period.e2e-spec.ts) đạt. Đã kiểm tra giao năm, ngày nhuận, biên tháng, tổ chức khác, cache hit, ABORTED, thay giá, hủy gói, giao hàng muộn, chạy lại không đổi kết quả. Không phát hành hóa đơn mới, không gọi đối tác.
-- Bản xem trước đã tính mã giảm giá lưu trên gói, chưa có lịch sử đơn giá hoặc phân bổ phí giữa kỳ. Cần thống nhất chính sách và kiểm tra trước khi cho phép kết toán thương mại. Cơ chế tạo hóa đơn thử vẫn bị khóa trên production.
+- Bản xem trước dùng chung phép tính với hóa đơn, gồm giá lúc mua và phân bổ phí giữa kỳ. Cần thống nhất chính sách trước khi kết toán thương mại. Production chỉ lập hóa đơn khi `INVOICING_ENABLED=true`.
 
 ### Ưu tiên cho đợt kế tiếp
 
 1. Hoàn thiện A1–A4 trên staging với dữ liệu giả. Chạy toàn bộ nghiệp vụ với role runtime, thử mất thiết bị TOTP và khôi phục quản trị theo quy trình có giám sát. Kiểm tra các route chưa phủ, quyền socket trên nhiều instance, dữ liệu PII đại diện và cảnh báo thư lỗi.
 2. Nghiệm thu A5–A8. Chạy CI từ SHA cố định, kiểm tra image, thử qua Caddy với TLS, đo tải dài và mất phụ thuộc. Phục hồi từ bản sao ngoài máy, kiểm tra PITR, rollback ứng dụng và ghi thời gian khôi phục cùng mức mất dữ liệu.
-3. Chốt chính sách B1–B3. Lưu phiên bản đơn giá theo thời điểm, xử lý thay đổi gói, coupon và sự kiện muộn trước khi cho phép khóa sổ. Chuyển các webhook còn lại sang outbox, diễn tập nhiều worker và kiểm tra B4–B5 với sandbox khi có đối tác. Đối soát song song trước khi xem xét mở bán.
+3. Duyệt chính sách B1–B3 đã ghi ở [ADR 0008](adr/0008-billing-by-month-and-held-plan.md). Diễn tập nhiều worker và kiểm tra B4–B5 với sandbox khi có đối tác. Đối soát song song trước khi xem xét mở bán.
 
 ---
 
