@@ -401,13 +401,15 @@ describe('Gateway data plane & multi-tenancy (e2e)', () => {
       Buffer.alloc(1024 * 1024, 'x'),
       Buffer.from('\r\n'),
     ]);
-    const chunked = (count: number) =>
+    const tenMegabytesAnd = (rest: string) =>
       raw(
         'POST /lab/echo HTTP/1.1\r\nTransfer-Encoding: chunked',
-        Buffer.concat([...Array<Buffer>(count).fill(chunk), Buffer.from('0\r\n\r\n')]),
+        Buffer.concat([...Array<Buffer>(10).fill(chunk), Buffer.from(`${rest}0\r\n\r\n`)]),
       );
-    expect(await chunked(10)).toMatchObject({ status: 200 });
-    expect(await chunked(12)).toMatchObject({ status: 413 });
+    expect(await tenMegabytesAnd('')).toMatchObject({ status: 200 });
+    // One byte too many, at the very end: the refusal closes the connection, and a client
+    // that is still sending by then may see a broken pipe instead of the answer.
+    expect(await tenMegabytesAnd('1\r\nx\r\n')).toMatchObject({ status: 413 });
   });
 
   it('changes a key in use: its limits apply at once and callers keep the secret', async () => {
