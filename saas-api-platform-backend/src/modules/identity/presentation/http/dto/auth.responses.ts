@@ -46,3 +46,27 @@ export class AuthSessionResponse {
   @ApiProperty({ type: [String], example: ['apikey:read', 'usage:read'] })
   permissions!: string[];
 }
+
+/** Who the access token belongs to, where it is used and what it allows. */
+export class SessionClaimsResponse {
+  @ApiProperty({ format: 'uuid' })
+  userId!: string;
+
+  @ApiProperty({ example: 'dev@acme.test' })
+  email!: string;
+
+  @ApiProperty({ enum: UserRole, description: 'Platform role (ADMIN runs the platform)' })
+  role!: UserRole;
+
+  @ApiProperty({ format: 'uuid', description: 'The organization the session acts in' })
+  orgId!: string;
+
+  @ApiProperty({ enum: MemberRole, description: 'Role in that organization' })
+  orgRole!: MemberRole;
+
+  @ApiProperty({ description: 'Most changes are refused until the email address is verified' })
+  verificationRequired!: boolean;
+
+  @ApiProperty({ type: [String], example: ['apikey:read', 'usage:read'] })
+  permissions!: string[];
+}

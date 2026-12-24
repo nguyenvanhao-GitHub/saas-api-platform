@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { EndpointPolicy } from '@prisma/client';
+import { EndpointPolicy, Prisma } from '@prisma/client';
 import { AuditAction } from '../../../shared/audit/audit-actions';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
@@ -13,6 +13,28 @@ import { t } from '../../../shared/i18n/translate';
 
 /** `null` organization = platform-wide rules, managed by platform admins only. */
 type FirewallScope = { organizationId: string | null };
+
+/** The only fields of a rule that leave the server. */
+const RULE_FIELDS = {
+  id: true,
+  ruleType: true,
+  cidrIp: true,
+  description: true,
+  isActive: true,
+  blockedHits: true,
+  createdAt: true,
+} satisfies Prisma.IpFirewallRuleSelect;
+
+/** The only fields of a policy that leave the server. */
+const POLICY_FIELDS = {
+  id: true,
+  upstreamApiId: true,
+  endpointPath: true,
+  httpMethod: true,
+  isPiiMaskingEnabled: true,
+  isActive: true,
+  createdAt: true,
+} satisfies Prisma.EndpointPolicySelect;
 
 @Injectable()
 export class GatewayPoliciesService {
@@ -28,6 +50,7 @@ export class GatewayPoliciesService {
     return this.prisma.ipFirewallRule.findMany({
       where: { organizationId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
+      select: RULE_FIELDS,
     });
   }
 
@@ -40,6 +63,7 @@ export class GatewayPoliciesService {
         description: dto.description ?? '',
         createdBy: user.email,
       },
+      select: RULE_FIELDS,
     });
     await this.audit.record(user, {
       action: 'FIREWALL_RULE_CREATED',
@@ -56,6 +80,7 @@ export class GatewayPoliciesService {
     const updated = await this.prisma.ipFirewallRule.update({
       where: { id },
       data: { isActive: !rule.isActive },
+      select: RULE_FIELDS,
     });
     await this.audit.record(user, {
       action: updated.isActive ? 'FIREWALL_RULE_RESUMED' : 'FIREWALL_RULE_PAUSED',
@@ -92,7 +117,7 @@ export class GatewayPoliciesService {
   listPolicies(user: AuthUser, upstreamApiId?: string) {
     return this.prisma.endpointPolicy.findMany({
       where: { organizationId: user.orgId, ...(upstreamApiId ? { upstreamApiId } : {}) },
-      include: { upstreamApi: { select: { slug: true, name: true } } },
+      select: { ...POLICY_FIELDS, upstreamApi: { select: { slug: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -105,6 +130,7 @@ export class GatewayPoliciesService {
     if (!api) throw new NotFoundException(t('gateway.api_not_found'));
     const policy = await this.prisma.endpointPolicy.create({
       data: { ...dto, organizationId: user.orgId },
+      select: POLICY_FIELDS,
     });
     await this.auditPolicy(user, 'ENDPOINT_POLICY_CREATED', policy);
     await this.cache.evictPolicies(api.id);
@@ -116,6 +142,7 @@ export class GatewayPoliciesService {
     const updated = await this.prisma.endpointPolicy.update({
       where: { id },
       data: { isActive: !policy.isActive },
+      select: POLICY_FIELDS,
     });
     await this.auditPolicy(
       user,
@@ -133,7 +160,11 @@ export class GatewayPoliciesService {
     await this.cache.evictPolicies(policy.upstreamApiId);
   }
 
-  private auditPolicy(user: AuthUser, action: AuditAction, policy: EndpointPolicy) {
+  private auditPolicy(
+    user: AuthUser,
+    action: AuditAction,
+    policy: Pick<EndpointPolicy, 'id' | 'httpMethod' | 'endpointPath' | 'isPiiMaskingEnabled'>,
+  ) {
     return this.audit.record(user, {
       action,
       resourceType: 'ENDPOINT_POLICY',

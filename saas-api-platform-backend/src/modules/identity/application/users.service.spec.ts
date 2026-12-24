@@ -27,6 +27,19 @@ function setup(user: Record<string, unknown> | null, changed = 1) {
   return { service, db, audit };
 }
 
+describe('UsersService.getProfile', () => {
+  it('sends what describes the account and nothing else of the row', async () => {
+    const shown = { fullName: 'Dev', status: UserStatus.ACTIVE, createdAt: new Date() };
+    const { service } = setup({ ...shown, sessionVersion: 3, updatedBy: admin.email });
+    await expect(service.getProfile({ userId: 'u-1' } as AuthUser)).resolves.toEqual({
+      ...shown,
+      id: 'u-1',
+      email: 'dev@test.local',
+      role: 'USER',
+    });
+  });
+});
+
 describe('UsersService.setStatus', () => {
   it.each([
     [UserStatus.LOCKED, 'USER_LOCKED'],

@@ -10,7 +10,22 @@ import {
   ListAuditLogsQuery,
 } from '../presentation/http/dto/observability.dto';
 import { t } from '../../../shared/i18n/translate';
-import { localizeNotification, notificationContent } from '../../../shared/i18n/notifications';
+import {
+  localizeNotification,
+  notificationContent,
+  notificationPage,
+} from '../../../shared/i18n/notifications';
+
+const ALERT_FIELDS = {
+  id: true,
+  userId: true,
+  thresholdPercentage: true,
+  channel: true,
+  destination: true,
+  isTriggered: true,
+  lastTriggeredAt: true,
+  createdAt: true,
+} satisfies Prisma.UsageAlertSelect;
 
 @Injectable()
 export class AlertsService {
@@ -23,6 +38,7 @@ export class AlertsService {
     return this.prisma.usageAlert.findMany({
       where: { organizationId: user.orgId, isDeleted: false },
       orderBy: { createdAt: 'desc' },
+      select: ALERT_FIELDS,
     });
   }
 
@@ -36,6 +52,7 @@ export class AlertsService {
         destination: dto.destination ?? null,
         createdBy: user.email,
       },
+      select: ALERT_FIELDS,
     });
   }
 
@@ -67,8 +84,22 @@ export class AlertsService {
   }
 }
 
-/** Bookkeeping of the email copy, of no use to the reader. */
-const NOT_SHOWN = { emailNextAt: true, emailAttempts: true, emailedAt: true } as const;
+const NOTIFICATION_FIELDS = {
+  id: true,
+  title: true,
+  content: true,
+  messageKey: true,
+  params: true,
+  type: true,
+  isRead: true,
+  readAt: true,
+  createdAt: true,
+} satisfies Prisma.NotificationSelect;
+
+/** In the language of the request, with the page it is about. */
+function toView(item: Prisma.NotificationGetPayload<{ select: typeof NOTIFICATION_FIELDS }>) {
+  return { ...localizeNotification(item), page: notificationPage(item.messageKey) };
+}
 
 @Injectable()
 export class NotificationsService {
@@ -79,15 +110,14 @@ export class NotificationsService {
     const [items, total] = await Promise.all([
       this.prisma.notification.findMany({
         where,
-        omit: NOT_SHOWN,
+        select: NOTIFICATION_FIELDS,
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
       }),
       this.prisma.notification.count({ where }),
     ]);
-    const content = items.map((item) => localizeNotification(item));
-    return toPageResponse(content, total, query.page, query.size);
+    return toPageResponse(items.map(toView), total, query.page, query.size);
   }
 
   unreadCount(user: AuthUser) {
@@ -104,9 +134,9 @@ export class NotificationsService {
     const updated = await this.prisma.notification.update({
       where: { id },
       data: { isRead: true, readAt: new Date() },
-      omit: NOT_SHOWN,
+      select: NOTIFICATION_FIELDS,
     });
-    return localizeNotification(updated);
+    return toView(updated);
   }
 
   async markAllRead(user: AuthUser): Promise<void> {

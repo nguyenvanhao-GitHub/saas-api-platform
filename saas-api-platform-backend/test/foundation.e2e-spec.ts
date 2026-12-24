@@ -320,7 +320,17 @@ describe('Foundation (e2e, real PostgreSQL + Redis)', () => {
         expect((await get(`${path}?status=${closed}`)).body.data.totalElements).toBe(0);
         await get(`${path}?status=ANY`).expect(400);
         await get(path, token).expect(403);
+        // By the name, the slug or the owner of the customer, in any case.
+        for (const [search, hits] of [
+          ['BUYER@acme', 1],
+          ['workspace', 1],
+          ['other@', 0],
+        ])
+          expect((await get(`${path}?search=${search}`)).body.data.totalElements).toBe(hits);
       }
+      const invoice = await prisma.invoice.findFirstOrThrow();
+      const byNumber = await get(`invoices/admin?search=${invoice.invoiceNumber.toLowerCase()}`);
+      expect(byNumber.body.data.totalElements).toBe(1);
     });
 
     it('deletes old logs and keeps what proves a bill', async () => {

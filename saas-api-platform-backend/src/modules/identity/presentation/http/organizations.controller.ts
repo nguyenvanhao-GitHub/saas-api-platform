@@ -18,7 +18,12 @@ import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { OrganizationSummaryResponse } from './dto/auth.responses';
-import { AdminOrganizationResponse } from './dto/organization.responses';
+import {
+  AdminOrganizationResponse,
+  MyOrganizationResponse,
+  TeamMemberResponse,
+  TeamResponse,
+} from './dto/organization.responses';
 import { ApiOkEnvelope, ApiOkMessage } from '../../../../shared/http/openapi';
 import { OrganizationsService } from '../../application/organizations.service';
 import {
@@ -40,7 +45,7 @@ export class OrganizationsController {
 
   @Get()
   @ApiOperation({ summary: 'Organizations the current user belongs to' })
-  @ApiOkEnvelope(OrganizationSummaryResponse, { isArray: true })
+  @ApiOkEnvelope(MyOrganizationResponse, { isArray: true })
   async mine(@CurrentUser() user: AuthUser) {
     return ok(await this.organizations.listMine(user));
   }
@@ -104,6 +109,7 @@ export class TeamsController {
   @Get()
   @RequirePermission('member:read')
   @ApiOperation({ summary: 'Active organization and its members' })
+  @ApiOkEnvelope(TeamResponse)
   async current(@CurrentUser() user: AuthUser) {
     return ok(await this.organizations.getCurrent(user));
   }
@@ -130,12 +136,16 @@ export class TeamsController {
   @Post('invite')
   @RequirePermission('member:manage')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Invite somebody by email, or send the invitation again' })
+  @ApiOkEnvelope(TeamMemberResponse, { status: 201 })
   async invite(@CurrentUser() user: AuthUser, @Body() dto: InviteMemberDto) {
     return ok(await this.organizations.invite(user, dto), t('org.invited'));
   }
 
   @Patch('members/:memberId/role')
   @RequirePermission('member:manage')
+  @ApiOperation({ summary: 'Change the role of a member; every session of theirs ends' })
+  @ApiOkEnvelope(TeamMemberResponse)
   async updateRole(
     @CurrentUser() user: AuthUser,
     @Param('memberId', ParseUUIDPipe) memberId: string,
@@ -147,6 +157,8 @@ export class TeamsController {
   @Delete('members/:memberId')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('member:manage')
+  @ApiOperation({ summary: 'Remove a member, or take an invitation back' })
+  @ApiOkMessage()
   async remove(@CurrentUser() user: AuthUser, @Param('memberId', ParseUUIDPipe) memberId: string) {
     await this.organizations.removeMember(user, memberId);
     return ok(null, t('org.member_removed'));

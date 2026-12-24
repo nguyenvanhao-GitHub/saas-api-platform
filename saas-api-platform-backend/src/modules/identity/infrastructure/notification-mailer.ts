@@ -3,9 +3,9 @@ import { Interval } from '@nestjs/schedule';
 import { Notification } from '@prisma/client';
 import { DEFAULT_LOCALE, isLocale } from '../../../shared/i18n/locales';
 import {
-  EMAIL_PAGES,
+  isEmailed,
   localizeNotification,
-  NotificationKey,
+  notificationPage,
 } from '../../../shared/i18n/notifications';
 import { t } from '../../../shared/i18n/translate';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -20,7 +20,7 @@ const FRESH_MS = 24 * 3600_000;
 type Due = Notification & { user: { email: string; locale: string } };
 
 /**
- * Emails the notifications people should not miss (EMAIL_PAGES), in the language they
+ * Emails the notifications people should not miss (isEmailed), in the language they
  * last used. The in-app notification is the record; the email only points to it, so a
  * failure here never affects the invoice or the ticket behind it.
  */
@@ -70,9 +70,9 @@ export class NotificationMailer {
     const finish = (data: { emailNextAt: Date | null; emailedAt?: Date }) =>
       this.prisma.notification.updateMany({ where: { id: item.id, emailAttempts: attempt }, data });
 
-    const page = EMAIL_PAGES[item.messageKey as NotificationKey];
+    const page = notificationPage(item.messageKey);
     // Outside production only the configured mailbox receives anything.
-    if (!page || !this.gmail.allows(item.user.email)) {
+    if (!page || !isEmailed(item.messageKey) || !this.gmail.allows(item.user.email)) {
       await finish({ emailNextAt: null });
       return;
     }

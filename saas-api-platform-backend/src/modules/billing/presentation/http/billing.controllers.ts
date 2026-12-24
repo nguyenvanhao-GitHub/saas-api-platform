@@ -22,7 +22,7 @@ import { AuthUser } from '../../../../shared/auth/auth-user';
 import { CurrentUser, Public, RequirePermission, Roles } from '../../../../shared/auth/decorators';
 import { ok } from '../../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../../shared/http/pagination.dto';
-import { ApiOkEnvelope } from '../../../../shared/http/openapi';
+import { ApiOkEnvelope, ApiOkFile, ApiOkMessage } from '../../../../shared/http/openapi';
 import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { CatalogService } from '../../application/catalog.service';
 import { InvoicesService } from '../../application/invoices.service';
@@ -168,6 +168,7 @@ export class SubscriptionsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('billing:manage')
   @ApiOperation({ summary: 'Cancel a plan now; the month is invoiced up to this moment' })
+  @ApiOkMessage()
   async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.catalog.cancelSubscription(user, id);
     return ok(null, t('billing.subscription_cancelled'));
@@ -272,6 +273,8 @@ export class InvoicesController {
 
   @Get('export/csv')
   @RequirePermission('billing:read')
+  @ApiOperation({ summary: 'Every invoice of the active organization as a CSV file' })
+  @ApiOkFile('text/csv')
   async exportCsv(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
     res.set({
       'Content-Type': 'text/csv; charset=UTF-8',
@@ -282,6 +285,8 @@ export class InvoicesController {
 
   @Get(':id/pdf')
   @RequirePermission('billing:read')
+  @ApiOperation({ summary: 'One invoice as a PDF file' })
+  @ApiOkFile('application/pdf')
   async pdf(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

@@ -12,6 +12,7 @@ import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
 import { PaginationQueryDto } from '../../../shared/http/pagination.dto';
 import { t } from '../../../shared/i18n/translate';
+import { customerMatches } from '../../../shared/prisma/customer-search';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { NotifierService } from '../../../shared/realtime/notifier.service';
 import { Period, VAT_RATE } from '../domain/period-billing';
@@ -22,11 +23,9 @@ import {
 } from '../domain/pricing.rules';
 import { WebhooksService } from '../../webhooks/application/webhooks.service';
 import { ListInvoicesQuery } from '../presentation/http/dto/billing.dto';
+import { ADMIN_INVOICE_FIELDS, INVOICE_FIELDS } from './billing.fields';
 import { renderInvoicePdf } from './invoice-pdf';
 import { organizationBill } from './period-bill';
-
-const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
-const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
 
 /** Who an invoice is issued for, and the name the audit log shows. */
 export interface InvoiceIssuer {
@@ -118,7 +117,7 @@ export class InvoicesService {
     const find = () =>
       this.prisma.invoice.findFirst({
         where: { organizationId, periodStart, status: { not: 'CANCELLED' } },
-        include: { user: PUBLIC_USER },
+        select: INVOICE_FIELDS,
       });
     const existing = await find();
     if (existing) return existing;
@@ -189,7 +188,7 @@ export class InvoicesService {
             db,
           );
           return db.invoice.update({
-            include: { user: PUBLIC_USER },
+            select: INVOICE_FIELDS,
             where: { id: invoice.id },
             data: { s3PdfUrl: '/api/v1/invoices/' + invoice.id + '/pdf' },
           });
@@ -239,7 +238,7 @@ export class InvoicesService {
       await this.webhooks.publish(organizationId, 'invoice.cancelled', data, db);
       return db.invoice.findUniqueOrThrow({
         where: { id },
-        include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
+        select: ADMIN_INVOICE_FIELDS,
       });
     });
     this.notifier.announce([customer], { event: 'invoice:cancelled', invoiceId: id });
@@ -251,7 +250,7 @@ export class InvoicesService {
     const [items, total] = await Promise.all([
       this.prisma.invoice.findMany({
         where,
-        include: { user: PUBLIC_USER },
+        select: INVOICE_FIELDS,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: query.skip,
         take: query.size,
@@ -262,11 +261,23 @@ export class InvoicesService {
   }
 
   async all(query: ListInvoicesQuery) {
-    const where = { isDeleted: false, status: query.status };
+    const { status, search } = query;
+    const where: Prisma.InvoiceWhereInput = {
+      isDeleted: false,
+      status,
+      ...(search
+        ? {
+            OR: [
+              { invoiceNumber: { contains: search, mode: 'insensitive' } },
+              { organization: customerMatches(search) },
+            ],
+          }
+        : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.invoice.findMany({
         where,
-        include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
+        select: ADMIN_INVOICE_FIELDS,
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
@@ -279,7 +290,7 @@ export class InvoicesService {
   async renderPdf(user: AuthUser, id: string): Promise<{ fileName: string; buffer: Buffer }> {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, isDeleted: false },
-      include: { user: PUBLIC_USER, organization: ORG_SUMMARY },
+      select: ADMIN_INVOICE_FIELDS,
     });
     if (!invoice || (invoice.organizationId !== user.orgId && user.role !== UserRole.ADMIN)) {
       throw new NotFoundException(t('billing.invoice_not_found'));

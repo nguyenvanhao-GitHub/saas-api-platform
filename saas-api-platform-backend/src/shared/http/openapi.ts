@@ -1,6 +1,7 @@
 import { applyDecorators, INestApplication, Type } from '@nestjs/common';
 import {
   ApiExtraModels,
+  ApiProduces,
   ApiProperty,
   ApiResponse,
   DocumentBuilder,
@@ -52,11 +53,12 @@ export class PageDto {
 /**
  * Documents a success response as the envelope with `data` of the given
  * model, so generated clients (portal and console) get the real response
- * type. `status` is 201 for POST routes that create something.
+ * type. `status` is 201 for POST routes that create something, and 503 for a health check
+ * that tells what is wrong in the usual answer.
  */
 export function ApiOkEnvelope<T extends Type<unknown>>(
   model: T,
-  options: { isArray?: boolean; isPage?: boolean; status?: 200 | 201 } = {},
+  options: { isArray?: boolean; isPage?: boolean; status?: 200 | 201 | 503 } = {},
 ) {
   const item = { $ref: getSchemaPath(model) };
   const list = { type: 'array', items: item };
@@ -71,7 +73,7 @@ export function ApiOkEnvelope<T extends Type<unknown>>(
     ApiExtraModels(ApiEnvelopeDto, ...(options.isPage ? [PageDto] : []), model),
     ApiResponse({
       status: options.status ?? 200,
-      description: options.status === 201 ? 'Created' : 'OK',
+      description: { 200: 'OK', 201: 'Created', 503: 'Not ready' }[options.status ?? 200],
       schema: {
         allOf: [
           { $ref: getSchemaPath(ApiEnvelopeDto) },
@@ -95,6 +97,18 @@ export function ApiOkMessage() {
           { type: 'object', required: ['data'], properties: { data: { nullable: true } } },
         ],
       },
+    }),
+  );
+}
+
+/** Documents a download: the file as it is, without the envelope. */
+export function ApiOkFile(contentType: string) {
+  return applyDecorators(
+    ApiProduces(contentType),
+    ApiResponse({
+      status: 200,
+      description: 'OK',
+      schema: { type: 'string', format: 'binary' },
     }),
   );
 }

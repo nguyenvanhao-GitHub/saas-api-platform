@@ -8,6 +8,7 @@ import { MemberRole, MemberStatus, Prisma, TeamMember } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
+import { customerMatches } from '../../../shared/prisma/customer-search';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { NotifierService } from '../../../shared/realtime/notifier.service';
 import { RedisService } from '../../../shared/redis/redis.service';
@@ -19,11 +20,18 @@ import {
   SetOrganizationStatusDto,
   UpdateMemberRoleDto,
 } from '../presentation/http/dto/organization.dto';
+import { TeamMemberResponse, TeamResponse } from '../presentation/http/dto/organization.responses';
 import { EmailActions } from './email-actions.service';
 import { makeOrgSlug } from './auth.service';
 import { t } from '../../../shared/i18n/translate';
 
 const MEMBER_USER = { select: { id: true, email: true, fullName: true } } as const;
+
+/** What clients see of a member. The rest of the row stays here. */
+function toMember(member: TeamMember & Pick<TeamMemberResponse, 'user'>): TeamMemberResponse {
+  const { id, invitedEmail, role, status, createdAt, user } = member;
+  return { id, invitedEmail, role, status, createdAt, user };
+}
 
 /** Enough for real use; stops a script from creating them without end. */
 const MAX_OWNED = 20;
@@ -185,8 +193,9 @@ export class OrganizationsService {
     });
   }
 
-  async getCurrent(user: AuthUser) {
-    return this.prisma.organization.findUniqueOrThrow({
+  /** Every member may read this, so it does not say who suspended the organization or why. */
+  async getCurrent(user: AuthUser): Promise<TeamResponse> {
+    const { id, name, slug, members } = await this.prisma.organization.findUniqueOrThrow({
       where: { id: user.orgId },
       include: {
         members: {
@@ -196,6 +205,7 @@ export class OrganizationsService {
         },
       },
     });
+    return { id, name, slug, members: members.map(toMember) };
   }
 
   async invite(user: AuthUser, dto: InviteMemberDto) {
@@ -242,7 +252,7 @@ export class OrganizationsService {
           },
           db,
         );
-        return member;
+        return toMember({ ...member, user: null });
       },
       { isolationLevel: 'Serializable' },
     );
@@ -250,7 +260,7 @@ export class OrganizationsService {
 
   async updateRole(user: AuthUser, memberId: string, dto: UpdateMemberRoleDto) {
     if (dto.role === MemberRole.OWNER) throw new ForbiddenException(t('org.cannot_change_owner'));
-    return this.changeMember(user, memberId, dto.role);
+    return toMember(await this.changeMember(user, memberId, dto.role));
   }
 
   async removeMember(user: AuthUser, memberId: string): Promise<void> {
@@ -261,6 +271,7 @@ export class OrganizationsService {
     return this.prisma.$transaction(async (db) => {
       const member = await db.teamMember.findFirst({
         where: { id: memberId, organizationId: user.orgId, isDeleted: false },
+        include: { user: MEMBER_USER },
       });
       if (!member) throw new NotFoundException(t('org.member_not_found'));
       if (member.role === MemberRole.OWNER)
@@ -290,7 +301,7 @@ export class OrganizationsService {
         },
         db,
       );
-      return updated;
+      return { ...updated, user: member.user };
     });
   }
 
@@ -313,13 +324,10 @@ export class OrganizationsService {
   // ---- platform administrators ----------------------------------------------
 
   async listAll(query: ListOrganizationsQuery) {
-    const contains = { contains: query.search, mode: 'insensitive' as const };
     const where: Prisma.OrganizationWhereInput = {
       isDeleted: false,
       ...(query.suspended ? { suspendedAt: { not: null } } : {}),
-      ...(query.search
-        ? { OR: [{ name: contains }, { slug: contains }, { owner: { email: contains } }] }
-        : {}),
+      ...(query.search ? customerMatches(query.search) : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.organization.findMany({

@@ -14,13 +14,14 @@ import { NotifierService } from '../../../shared/realtime/notifier.service';
 import { generateSecretKey } from '../../../shared/utils/crypto.util';
 import { SecretBox } from '../../../shared/utils/secret-box';
 import { retryDelay, subscribesTo, WebhookEvent } from '../domain/webhook-events';
-import { WebhookDispatcher } from '../infrastructure/webhook-dispatcher';
+import { DELIVERY_FIELDS, WebhookDispatcher } from '../infrastructure/webhook-dispatcher';
 import { CreateWebhookDto, UpdateWebhookDto } from '../presentation/http/dto/webhook.dto';
 import { t } from '../../../shared/i18n/translate';
 
-export type WebhookEndpointView = Omit<WebhookEndpoint, 'secretKey' | 'userId' | 'isDeleted'> & {
-  secretPreview: string;
-};
+export type WebhookEndpointView = Pick<
+  WebhookEndpoint,
+  'id' | 'organizationId' | 'targetUrl' | 'events' | 'status' | 'createdBy' | 'createdAt'
+> & { secretPreview: string };
 
 /** An endpoint that is paused keeps its events and looks again this much later. */
 const PAUSED_WAIT_MS = 5 * 60_000;
@@ -51,9 +52,10 @@ export class WebhooksService {
    * prefix afterwards.
    */
   private view(endpoint: WebhookEndpoint): WebhookEndpointView {
-    const { secretKey, userId: _userId, isDeleted: _isDeleted, ...rest } = endpoint;
-    const secret = this.secrets.open(secretKey);
-    return { ...rest, secretPreview: `${secret.length <= 10 ? '' : secret.slice(0, 10)}••••` };
+    const { id, organizationId, targetUrl, events, status, createdBy, createdAt } = endpoint;
+    const secret = this.secrets.open(endpoint.secretKey);
+    const secretPreview = `${secret.length <= 10 ? '' : secret.slice(0, 10)}••••`;
+    return { id, organizationId, targetUrl, events, status, secretPreview, createdBy, createdAt };
   }
 
   /** Each endpoint with the number of its events that could not be delivered. */
@@ -340,6 +342,7 @@ export class WebhooksService {
       where: { endpointId: id, isDeleted: false },
       orderBy: { createdAt: 'desc' },
       take: 50,
+      select: DELIVERY_FIELDS,
     });
   }
 

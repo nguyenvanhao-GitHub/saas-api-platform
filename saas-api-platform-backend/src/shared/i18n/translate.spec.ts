@@ -1,6 +1,11 @@
 import { RequestContext } from '../http/request-context';
 import { SUPPORTED_LOCALES } from './locales';
-import { localizeNotification, notificationContent } from './notifications';
+import {
+  isEmailed,
+  localizeNotification,
+  notificationContent,
+  notificationPage,
+} from './notifications';
 import { CATALOGS, t } from './translate';
 import { vi } from './messages/vi';
 
@@ -65,6 +70,14 @@ describe('notifications', () => {
       expect.any(Date),
     );
     expect(notificationContent('alert_test', { threshold: 80 }).emailNextAt).toBeNull();
+  });
+
+  it('knows the page of every notification, and none for an old one without a key', () => {
+    expect(notificationPage('alert_test')).toBe('/alerts');
+    for (const key of [null, 'removed_long_ago', 'toString']) {
+      expect(notificationPage(key)).toBeNull();
+      expect(isEmailed(key)).toBe(false);
+    }
   });
 
   it('renders in the language asked for when there is no request', () => {

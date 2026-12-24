@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { UpstreamApi } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import {
@@ -13,6 +13,20 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { GatewayConfigRepository } from '../infrastructure/gateway-config.repository';
 import { CreateUpstreamApiDto, UpdateUpstreamApiDto } from '../presentation/http/dto/gateway.dto';
 import { t } from '../../../shared/i18n/translate';
+
+/** The only fields of an API that leave the server. */
+const API_FIELDS = {
+  id: true,
+  slug: true,
+  name: true,
+  description: true,
+  baseUrl: true,
+  timeoutMs: true,
+  cacheTtlSeconds: true,
+  rateLimitPerMinute: true,
+  isActive: true,
+  createdAt: true,
+} satisfies Prisma.UpstreamApiSelect;
 
 @Injectable()
 export class UpstreamApisService {
@@ -35,7 +49,7 @@ export class UpstreamApisService {
       this.prisma.upstreamApi.findMany({
         where: { organizationId: user.orgId, isDeleted: false },
         orderBy: { createdAt: 'asc' },
-        include: { _count: { select: { policies: true } } },
+        select: API_FIELDS,
       }),
       this.prisma.organization.findUniqueOrThrow({
         where: { id: user.orgId },
@@ -45,9 +59,10 @@ export class UpstreamApisService {
     return apis.map((api) => ({ ...api, gatewayPath: `/gw/${organization.slug}/${api.slug}` }));
   }
 
-  async get(user: AuthUser, id: string): Promise<UpstreamApi> {
+  async get(user: AuthUser, id: string) {
     const api = await this.prisma.upstreamApi.findFirst({
       where: { id, organizationId: user.orgId, isDeleted: false },
+      select: API_FIELDS,
     });
     if (!api) throw new NotFoundException(t('gateway.api_not_found'));
     return api;
@@ -57,6 +72,7 @@ export class UpstreamApisService {
     await this.assertReachableSafely(dto.baseUrl);
     const created = await this.prisma.upstreamApi.create({
       data: { ...dto, organizationId: user.orgId, createdBy: user.email },
+      select: API_FIELDS,
     });
     await this.audit.record(user, {
       action: 'UPSTREAM_CREATED',
@@ -72,7 +88,11 @@ export class UpstreamApisService {
     const existing = await this.get(user, id);
     if (dto.baseUrl) await this.assertReachableSafely(dto.baseUrl);
     const { updated, keys } = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.upstreamApi.update({ where: { id: existing.id }, data: dto });
+      const updated = await tx.upstreamApi.update({
+        where: { id: existing.id },
+        data: dto,
+        select: API_FIELDS,
+      });
       const renamed = updated.slug !== existing.slug;
       // Keys name the APIs they may call by slug, so a rename has to follow in them.
       const keys = renamed

@@ -24,6 +24,23 @@ export class ServiceStatusResponse {
   latencyMs!: number;
 }
 
+export class LivenessResponse {
+  @ApiProperty({ enum: ['UP'] })
+  status!: 'UP';
+}
+
+/** The same with status 200 and 503. */
+export class ReadinessResponse {
+  @ApiProperty({ enum: ['UP', 'DOWN'] })
+  status!: 'UP' | 'DOWN';
+
+  @ApiProperty({ example: 86400, description: 'Seconds since the API process started' })
+  uptimeSeconds!: number;
+
+  @ApiProperty({ type: [ServiceStatusResponse] })
+  components!: ServiceStatusResponse[];
+}
+
 export class PublicStatusResponse {
   @ApiProperty({ enum: OVERALL_STATUSES })
   overallStatus!: OverallStatus;

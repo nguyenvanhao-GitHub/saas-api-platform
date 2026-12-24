@@ -1,10 +1,31 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
 
 const REQUESTS_KEY = 'dashboard:requests-30d';
-const PUBLIC_USER_FIELDS = { id: true, email: true, fullName: true } as const;
+
+const PLAN_FIELDS = {
+  id: true,
+  basePrice: true,
+  planType: true,
+  rateLimitPerMinute: true,
+  couponCode: true,
+  couponDiscountType: true,
+  couponDiscountValue: true,
+  createdAt: true,
+  product: { select: { code: true, name: true } },
+} satisfies Prisma.SubscriptionSelect;
+
+const INVOICE_FIELDS = {
+  id: true,
+  invoiceNumber: true,
+  amount: true,
+  status: true,
+  periodStart: true,
+  createdAt: true,
+} satisfies Prisma.InvoiceSelect;
 
 @Injectable()
 export class DashboardService {
@@ -66,12 +87,12 @@ export class DashboardService {
       await Promise.all([
         this.prisma.subscription.findMany({
           where: { organizationId: current.orgId, status: 'ACTIVE', isDeleted: false },
-          include: { product: true, user: { select: PUBLIC_USER_FIELDS } },
+          select: PLAN_FIELDS,
           orderBy: { createdAt: 'desc' },
         }),
         this.prisma.invoice.findMany({
           where: { organizationId: current.orgId, isDeleted: false },
-          include: { user: { select: PUBLIC_USER_FIELDS } },
+          select: INVOICE_FIELDS,
           orderBy: { createdAt: 'desc' },
           take: 10,
         }),

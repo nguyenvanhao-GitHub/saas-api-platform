@@ -29,6 +29,7 @@ export const PAYMENT_STATUSES = [
 ] as const;
 /** Far above any real plan, and small enough for every money column. */
 const MAX_USD = 1_000_000;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
@@ -37,6 +38,13 @@ export class ListSubscriptionsQuery extends PaginationQueryDto {
   @Optional()
   @IsIn(SUBSCRIPTION_STATUSES)
   status?: (typeof SUBSCRIPTION_STATUSES)[number];
+
+  @ApiPropertyOptional({ description: 'Part of the customer name, slug or owner email' })
+  @Optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class ListInvoicesQuery extends PaginationQueryDto {
@@ -44,6 +52,15 @@ export class ListInvoicesQuery extends PaginationQueryDto {
   @Optional()
   @IsIn(INVOICE_STATUSES)
   status?: (typeof INVOICE_STATUSES)[number];
+
+  @ApiPropertyOptional({
+    description: 'Part of the invoice number, or of the customer name, slug or owner email',
+  })
+  @Optional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class CancelInvoiceDto {

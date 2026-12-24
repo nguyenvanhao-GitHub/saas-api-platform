@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CookieOptions, Request, Response } from 'express';
 import { ExtractJwt } from 'passport-jwt';
@@ -19,8 +19,12 @@ import {
   ResetDto,
 } from './dto/auth.dto';
 import { SwitchOrganizationDto } from './dto/organization.dto';
-import { ApiOkEnvelope } from '../../../../shared/http/openapi';
-import { AuthSessionResponse, OrganizationSummaryResponse } from './dto/auth.responses';
+import { ApiOkEnvelope, ApiOkMessage } from '../../../../shared/http/openapi';
+import {
+  AuthSessionResponse,
+  OrganizationSummaryResponse,
+  SessionClaimsResponse,
+} from './dto/auth.responses';
 import { t } from '../../../../shared/i18n/translate';
 
 export const REFRESH_COOKIE = 'refresh_token';
@@ -52,6 +56,10 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(204)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Send a password reset link by email',
+    description: 'Also answers 204 when no account has this address; no email is sent then.',
+  })
   async forgot(@Body() dto: RecoveryDto) {
     await this.actions.request(dto.email, 'RESET');
   }
@@ -59,17 +67,22 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(204)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Set a new password with the emailed token; every session ends' })
   async reset(@Body() dto: ResetDto) {
     await this.actions.consume(dto.token, 'RESET', undefined, dto.password);
   }
   @Post('request-verification')
   @HttpCode(204)
+  @ApiBearerAuth()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Send a link to verify the email address of the current user' })
   async requestVerification(@CurrentUser() user: AuthUser) {
     await this.actions.request(user.email, 'VERIFY');
   }
   @Post('verify-email')
   @HttpCode(204)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Verify the email address with the emailed token' })
   async verify(@CurrentUser() user: AuthUser, @Body() dto: ActionTokenDto) {
     await this.actions.consume(dto.token, 'VERIFY', user.userId);
   }
@@ -127,6 +140,7 @@ export class AuthController {
       '401 when the cookie is invalid, expired or replayed.',
   })
   @ApiOkEnvelope(AuthSessionResponse)
+  @ApiNoContentResponse({ description: 'Nobody is signed in' })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     // A first visit has no session to restore; that is not an error.
     if (!this.cookie(req)) {
@@ -163,6 +177,7 @@ export class AuthController {
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Claims of the current access token and its permissions' })
+  @ApiOkEnvelope(SessionClaimsResponse)
   me(@CurrentUser() user: AuthUser) {
     return ok({ ...user, permissions: permissionsFor(user) });
   }
@@ -171,6 +186,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Revoke the access token and the refresh token family' })
+  @ApiOkMessage()
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(
       ExtractJwt.fromAuthHeaderAsBearerToken()(req) ?? undefined,

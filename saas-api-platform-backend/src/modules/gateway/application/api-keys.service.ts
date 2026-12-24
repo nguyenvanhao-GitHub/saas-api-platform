@@ -8,11 +8,19 @@ import { GatewayConfigRepository } from '../infrastructure/gateway-config.reposi
 import { CreateApiKeyDto, UpdateApiKeyDto } from '../presentation/http/dto/gateway.dto';
 import { t } from '../../../shared/i18n/translate';
 
-export type ApiKeyView = Omit<ApiKey, 'keyHash'> & { maskedKey: string };
+export type ApiKeyView = Omit<ApiKey, 'keyHash' | 'updatedAt' | 'updatedBy' | 'isDeleted'> & {
+  maskedKey: string;
+};
 
+/** The only fields of a key that leave the server; its hash never does. */
 function toView(key: ApiKey): ApiKeyView {
-  const { keyHash: _hash, ...rest } = key;
-  return { ...rest, maskedKey: `${key.keyPrefix}••••••••` };
+  const { id, organizationId, userId, keyName, keyPrefix, allowedApis, ipWhitelist } = key;
+  const { rateLimitPerMinute, isActive, expiresAt, lastUsedAt, createdAt, createdBy } = key;
+  const maskedKey = `${keyPrefix}••••••••`;
+  return {
+    ...{ id, organizationId, userId, keyName, keyPrefix, maskedKey, allowedApis, ipWhitelist },
+    ...{ rateLimitPerMinute, isActive, expiresAt, lastUsedAt, createdAt, createdBy },
+  };
 }
 
 @Injectable()

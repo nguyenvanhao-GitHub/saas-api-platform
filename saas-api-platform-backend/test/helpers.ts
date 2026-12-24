@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { closedBillingPeriod } from '../src/modules/billing/domain/pricing.rules';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
+import { checkContract } from './contract-check';
 
 export async function createTestApp(): Promise<{
   app: NestExpressApplication;
@@ -16,6 +17,7 @@ export async function createTestApp(): Promise<{
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   configureApp(app);
+  checkContract(app);
   await app.init();
   return { app, prisma: app.get(PrismaService) };
 }

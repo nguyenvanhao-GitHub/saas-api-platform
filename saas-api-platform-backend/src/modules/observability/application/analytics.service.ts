@@ -6,6 +6,22 @@ import { ListTracesQuery } from '../presentation/http/dto/observability.dto';
 
 const TRACE_PAGE = 50;
 
+const TRACE_FIELDS = {
+  id: true,
+  traceId: true,
+  spanId: true,
+  parentSpanId: true,
+  serviceName: true,
+  endpoint: true,
+  httpMethod: true,
+  httpStatus: true,
+  durationMs: true,
+  gatewayLatencyMs: true,
+  authLatencyMs: true,
+  upstreamLatencyMs: true,
+  timestamp: true,
+} satisfies Prisma.RequestTraceSelect;
+
 interface HourlyRow {
   bucket: Date;
   total: bigint;
@@ -116,6 +132,7 @@ export class AnalyticsService {
       },
       orderBy: { timestamp: 'desc' },
       take: TRACE_PAGE,
+      select: TRACE_FIELDS,
     });
   }
 

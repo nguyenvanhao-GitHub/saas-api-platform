@@ -7,8 +7,13 @@ import { ApiOkEnvelope } from '../../shared/http/openapi';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
 import { TelemetryMongoService } from '../observability/telemetry/telemetry-mongo.service';
-
-import { OverallStatus, PublicStatusResponse, ServiceStatusResponse } from './health.responses';
+import {
+  LivenessResponse,
+  OverallStatus,
+  PublicStatusResponse,
+  ReadinessResponse,
+  ServiceStatusResponse,
+} from './health.responses';
 
 type ComponentCheck = ServiceStatusResponse;
 
@@ -84,6 +89,8 @@ export class HealthController {
 
   @Public()
   @Get('live')
+  @ApiOperation({ summary: 'Whether the process answers at all' })
+  @ApiOkEnvelope(LivenessResponse)
   live() {
     return ok({ status: 'UP' });
   }
@@ -91,7 +98,9 @@ export class HealthController {
   /** Readiness for Docker and load balancers. Requires PostgreSQL and Redis. */
   @Public()
   @Get('health')
-  @ApiOperation({ summary: 'Readiness probe' })
+  @ApiOperation({ summary: 'Whether PostgreSQL and Redis answer too; 503 if not' })
+  @ApiOkEnvelope(ReadinessResponse)
+  @ApiOkEnvelope(ReadinessResponse, { status: 503 })
   async health(@Res({ passthrough: true }) res: Response) {
     const components = await this.checks();
     const down = components.some(

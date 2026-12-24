@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { WebhookDeliveryLog } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { createHmac, randomUUID } from 'crypto';
 import { Readable } from 'stream';
 import { Agent, request } from 'undici';
@@ -16,6 +16,22 @@ export interface WebhookJob {
   eventType: string;
   payload: Record<string, unknown>;
 }
+
+/** What the owner of an endpoint sees of an attempt. */
+export const DELIVERY_FIELDS = {
+  id: true,
+  eventType: true,
+  payload: true,
+  responseStatus: true,
+  responseBody: true,
+  latencyMs: true,
+  retryCount: true,
+  status: true,
+  success: true,
+  createdAt: true,
+} satisfies Prisma.WebhookDeliveryLogSelect;
+
+type Delivery = Prisma.WebhookDeliveryLogGetPayload<{ select: typeof DELIVERY_FIELDS }>;
 
 /** For the whole attempt, from connecting to the end of the answer. */
 const DELIVERY_TIMEOUT_MS = 5000;
@@ -72,7 +88,7 @@ export class WebhookDispatcher implements OnApplicationShutdown {
   }
 
   /** One delivery attempt. Always records a log row, success or not. */
-  async deliver(job: WebhookJob, attempt: number): Promise<WebhookDeliveryLog> {
+  async deliver(job: WebhookJob, attempt: number): Promise<Delivery> {
     const endpoint = await this.prisma.webhookEndpoint.findUniqueOrThrow({
       where: { id: job.endpointId },
     });
@@ -122,6 +138,7 @@ export class WebhookDispatcher implements OnApplicationShutdown {
         status: success ? 'DELIVERED' : 'FAILED',
         success,
       },
+      select: DELIVERY_FIELDS,
     });
   }
 }

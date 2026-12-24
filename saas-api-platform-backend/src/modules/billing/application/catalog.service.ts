@@ -1,10 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ApiProduct, Coupon, Prisma } from '@prisma/client';
+import { Coupon, Prisma } from '@prisma/client';
 import { AuditAction } from '../../../shared/audit/audit-actions';
 import { AuditService } from '../../../shared/audit/audit.service';
 import { AuthUser } from '../../../shared/auth/auth-user';
 import { toPageResponse } from '../../../shared/http/api-response';
+import { customerMatches } from '../../../shared/prisma/customer-search';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RealtimeGateway } from '../../../shared/realtime/realtime.gateway';
 import { RedisService } from '../../../shared/redis/redis.service';
@@ -19,26 +20,32 @@ import {
 } from '../presentation/http/dto/billing.dto';
 import { t } from '../../../shared/i18n/translate';
 import { notificationContent } from '../../../shared/i18n/notifications';
+import {
+  ADMIN_SUBSCRIPTION_FIELDS,
+  COUPON_FIELDS,
+  PRODUCT_FIELDS,
+  SUBSCRIPTION_FIELDS,
+} from './billing.fields';
 
 const PRODUCTS_CACHE_KEY = 'cache:products:all';
-const PUBLIC_USER = { select: { id: true, email: true, fullName: true } } as const;
-const ORG_SUMMARY = { select: { id: true, name: true, slug: true } } as const;
 
-/** Plans (API products), subscriptions, coupons and price quotes. */
-export type ProductView = Omit<ApiProduct, 'basePrice'> & {
+type Product = Prisma.ApiProductGetPayload<{ select: typeof PRODUCT_FIELDS }>;
+
+export type ProductView = Omit<Product, 'basePrice'> & {
   basePrice: number;
   usageTiers: readonly UsageTier[];
 };
 
-const toProductView = (product: ApiProduct): ProductView => ({
+const toProductView = (product: Product): ProductView => ({
   ...product,
   basePrice: Number(product.basePrice),
   usageTiers: USAGE_TIERS[product.planType as PlanType] ?? [],
 });
 
-const describeProduct = ({ code, planType, basePrice, rateLimitPerMinute }: ApiProduct) =>
+const describeProduct = ({ code, planType, basePrice, rateLimitPerMinute }: Product) =>
   `${code} ${planType} $${Number(basePrice)} ${rateLimitPerMinute}/min`;
 
+/** Plans (API products), subscriptions, coupons and price quotes. */
 @Injectable()
 export class CatalogService {
   constructor(
@@ -62,6 +69,7 @@ export class CatalogService {
     const items = await this.prisma.apiProduct.findMany({
       where: { isDeleted: false },
       orderBy: { createdAt: 'asc' },
+      select: PRODUCT_FIELDS,
     });
     const views = items.map(toProductView);
     await this.redis.setJson(PRODUCTS_CACHE_KEY, views, 120);
@@ -72,8 +80,11 @@ export class CatalogService {
     return toProductView(await this.findProduct(id));
   }
 
-  private async findProduct(id: string): Promise<ApiProduct> {
-    const product = await this.prisma.apiProduct.findFirst({ where: { id, isDeleted: false } });
+  private async findProduct(id: string): Promise<Product> {
+    const product = await this.prisma.apiProduct.findFirst({
+      where: { id, isDeleted: false },
+      select: PRODUCT_FIELDS,
+    });
     if (!product) throw new NotFoundException(t('billing.product_not_found'));
     return product;
   }
@@ -88,6 +99,7 @@ export class CatalogService {
         planType: dto.planType,
         rateLimitPerMinute: dto.rateLimitPerMinute,
       },
+      select: PRODUCT_FIELDS,
     });
     await this.audit.record(user, {
       action: 'PRODUCT_CREATED',
@@ -112,6 +124,7 @@ export class CatalogService {
         planType: dto.planType,
         rateLimitPerMinute: dto.rateLimitPerMinute,
       },
+      select: PRODUCT_FIELDS,
     });
     await this.audit.record(user, {
       action: 'PRODUCT_UPDATED',
@@ -148,14 +161,13 @@ export class CatalogService {
    */
   async subscribe(user: AuthUser, productId: string, couponCode?: string) {
     const product = await this.findProduct(productId);
-    const include = { product: true, user: PUBLIC_USER } as const;
     // A plan belongs to the organization; the member who subscribed is recorded.
     const { subscription, changed } = await this.prisma.$transaction(async (db) => {
       // One plan change at a time per organization, or two clicks could buy two plans.
       await db.$queryRaw`SELECT id FROM organizations WHERE id = ${user.orgId}::uuid FOR NO KEY UPDATE`;
       const active = await db.subscription.findMany({
         where: { organizationId: user.orgId, status: 'ACTIVE', isDeleted: false },
-        include,
+        select: SUBSCRIPTION_FIELDS,
         orderBy: { createdAt: 'asc' },
       });
       const same = active.find((sub) => sub.productId === productId);
@@ -180,7 +192,7 @@ export class CatalogService {
           createdAt: now,
           createdBy: user.email,
         },
-        include,
+        select: SUBSCRIPTION_FIELDS,
       });
       const content = active.length
         ? notificationContent('plan_switched', {
@@ -248,7 +260,7 @@ export class CatalogService {
   mySubscriptions(user: AuthUser) {
     return this.prisma.subscription.findMany({
       where: { organizationId: user.orgId, isDeleted: false },
-      include: { product: true, user: PUBLIC_USER },
+      select: SUBSCRIPTION_FIELDS,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -264,11 +276,15 @@ export class CatalogService {
   }
 
   async allSubscriptions(query: ListSubscriptionsQuery) {
-    const where = { isDeleted: false, status: query.status };
+    const where: Prisma.SubscriptionWhereInput = {
+      isDeleted: false,
+      status: query.status,
+      ...(query.search ? { organization: customerMatches(query.search) } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.subscription.findMany({
         where,
-        include: { product: true, user: PUBLIC_USER, organization: ORG_SUMMARY },
+        select: ADMIN_SUBSCRIPTION_FIELDS,
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.size,
@@ -284,6 +300,7 @@ export class CatalogService {
     return this.prisma.coupon.findMany({
       where: { isDeleted: false },
       orderBy: { createdAt: 'desc' },
+      select: COUPON_FIELDS,
     });
   }
 
@@ -303,6 +320,7 @@ export class CatalogService {
         maxUses: dto.maxUses,
         expiresAt,
       },
+      select: COUPON_FIELDS,
     });
     await this.auditCoupon(user, 'COUPON_CREATED', coupon);
     return coupon;
@@ -313,7 +331,11 @@ export class CatalogService {
     await this.auditCoupon(user, 'COUPON_DELETED', coupon);
   }
 
-  private auditCoupon(user: AuthUser, action: AuditAction, coupon: Coupon) {
+  private auditCoupon(
+    user: AuthUser,
+    action: AuditAction,
+    coupon: Pick<Coupon, 'id' | 'code' | 'discountType' | 'discountValue' | 'maxUses'>,
+  ) {
     const unit = coupon.discountType === 'PERCENTAGE' ? '%' : ' USD';
     return this.audit.record(user, {
       action,
