@@ -37,7 +37,9 @@ jobs:
 
   backend:
     name: Backend (lint, types, tests, build)
-    runs-on: ubuntu-latest
+    # The restore drill needs the PostgreSQL 16 tools, the version of the server. Newer images
+    # have version 18, whose pg_restore sends a setting that a server of version 16 refuses.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: saas-api-platform-backend
