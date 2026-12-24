@@ -1,13 +1,14 @@
 // Load test for the gateway data plane.
 //
-//   k6 run -e BASE_URL=https://app.example.com -e ORG=acme -e API=fx-rates \
+//   k6 run -e BASE_URL=https://app.example.com -e ORG=load-test -e API=fx-rates \
 //          -e API_KEY=sk_live_... loadtest/gateway.k6.js
 //
 // or without installing k6:
 //   docker run --rm -i --network host -e BASE_URL=... -e API_KEY=... grafana/k6 run - < loadtest/gateway.k6.js
 //
 // The key's limit must be high enough for the test (create one with
-// rateLimitPerMinute 100000 in the console), and so must the API's.
+// rateLimitPerMinute 100000 in the console), and so must the API's and the one of the
+// organization's plan. The seeded organization has 600 per minute, see README.md.
 // Set RATE_LIMITED_KEY to a key with a small limit to also check that the
 // token bucket lets exactly that many requests through.
 import http from 'k6/http';

@@ -2,6 +2,15 @@ import { adminKeys } from '../shared/auth/admin-mfa';
 import { z } from 'zod';
 
 const DEV_JWT_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me';
+const SECRETS = [
+  'DATABASE_URL',
+  'MONGODB_URI',
+  'REDIS_PASSWORD',
+  'REDIS_CACHE_PASSWORD',
+  'JWT_SECRET',
+  'PAYMENT_WEBHOOK_SECRET',
+  'SMTP_PASSWORD',
+] as const;
 
 /**
  * Environment contract. The app refuses to boot when a required variable is
@@ -14,6 +23,7 @@ export const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:4200'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     THROTTLE_ENABLED: z.enum(['true', 'false']).default('true'),
+    LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
 
     DATABASE_URL: z.string().url(),
     DATABASE_POOL_SIZE: z.coerce.number().int().positive().default(10),
@@ -28,10 +38,18 @@ export const envSchema = z
           return false;
         }
       }, 'Expected distinct 32-character Base32 keys indexed by administrator UUID'),
-    MAIL_PROVIDER: z.enum(['disabled', 'gmail']).default('disabled'),
+    /** `gmail` needs only GMAIL_USER and GMAIL_APP_PASSWORD, `smtp` the SMTP_* settings. */
+    MAIL_PROVIDER: z.enum(['disabled', 'gmail', 'smtp']).default('disabled'),
     LOCAL_MAILBOX: z.enum(['true', 'false']).default('false'),
     GMAIL_USER: z.string().optional(),
     GMAIL_APP_PASSWORD: z.string().optional(),
+    SMTP_HOST: z.string().optional(),
+    /** 465 uses TLS from the first byte, every other port switches to it with STARTTLS. */
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
+    /** Address the emails come from. */
+    SMTP_FROM: z.string().optional(),
     MAIL_TOKEN_SECRET: z.string().optional(),
     MAIL_CONSOLE_URL: z.string().optional(),
     MONGODB_URI: z.string().optional(),
@@ -90,7 +108,7 @@ export const envSchema = z
         message: 'Production requires throttling and prohibits private upstream exceptions',
       });
     }
-    if (env.MAIL_PROVIDER === 'gmail' && env.NODE_ENV !== 'test') {
+    if (env.MAIL_PROVIDER !== 'disabled' && env.NODE_ENV !== 'test') {
       const origin = env.MAIL_CONSOLE_URL;
       const allowed =
         origin &&
@@ -99,10 +117,18 @@ export const envSchema = z
         (origin.startsWith('https://') ||
           (env.NODE_ENV === 'development' &&
             /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)));
+      const email = z.string().email();
+      const account =
+        env.MAIL_PROVIDER === 'gmail'
+          ? email.safeParse(env.GMAIL_USER).success &&
+            /^[a-z0-9]{16}$/i.test(env.GMAIL_APP_PASSWORD ?? '')
+          : /^[a-z0-9.-]+$/i.test(env.SMTP_HOST ?? '') &&
+            env.SMTP_USER &&
+            env.SMTP_PASSWORD &&
+            email.safeParse(env.SMTP_FROM).success;
       if (
         !allowed ||
-        !z.string().email().safeParse(env.GMAIL_USER).success ||
-        !/^[a-z0-9]{16}$/i.test(env.GMAIL_APP_PASSWORD ?? '') ||
+        !account ||
         !/^[a-f0-9]{64}$/i.test(env.MAIL_TOKEN_SECRET ?? '') ||
         env.MAIL_TOKEN_SECRET === env.JWT_SECRET
       ) {
@@ -110,7 +136,10 @@ export const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['MAIL_PROVIDER'],
           message:
-            'Gmail requires a valid sender, app password, independent 32-byte hex secret and console origin',
+            (env.MAIL_PROVIDER === 'gmail'
+              ? 'Gmail requires a valid sender, app password'
+              : 'SMTP requires a host name, user, password, sender address') +
+            ', independent 32-byte hex secret and console origin',
         });
       }
     }
@@ -123,14 +152,20 @@ export const envSchema = z
     }
     if (
       env.NODE_ENV === 'production' &&
-      (env.PAYMENTS_SANDBOX === 'true' ||
-        env.PAYMENTS_ENABLED === 'true' ||
-        env.JWT_SECRET.startsWith('change-me') ||
-        env.PAYMENT_WEBHOOK_SECRET.startsWith('change-me'))
+      (env.PAYMENTS_SANDBOX === 'true' || env.PAYMENTS_ENABLED === 'true')
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Production requires real secrets and disabled payments until provider approval',
+        message: 'Production requires disabled payments until provider approval',
+      });
+    }
+    // The example files use values with these words. The database passwords are in the URLs.
+    const examples = SECRETS.filter((name) => env[name]?.includes('change-me'));
+    if (env.NODE_ENV === 'production' && examples.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [examples.join(', ')],
+        message: 'Production requires real secrets instead of the example values',
       });
     }
     if (env.NODE_ENV === 'production' && !env.DATA_ENCRYPTION_KEY) {

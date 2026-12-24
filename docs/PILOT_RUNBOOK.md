@@ -48,7 +48,7 @@ npm.cmd run build:seed
 Pop-Location
 ~~~
 
-E2E mặc định chạy migrate deploy. [Migration pilot](../saas-api-platform-backend/prisma/migrations/20261220000000_pilot/migration.sql) thêm bảng hành động email, sổ sử dụng và outbox. [Migration email](../saas-api-platform-backend/prisma/migrations/20261221000000_mail_delivery/migration.sql) thêm trường gửi thư và chỉ mục cho worker. Các trường mới của hóa đơn cũ có thể rỗng. Không tự suy ra số tiền gốc từ tỷ giá hiện tại. Đối chiếu dữ liệu cũ riêng trước khi kết toán. Với DB phát triển cần giữ dữ liệu, tạo bản sao trước, chạy `npx prisma migrate deploy` từ backend trên đúng cụm và kiểm tra trạng thái. Không chạy bộ HTTP E2E trên cụm đó.
+E2E mặc định chạy migrate deploy. [Migration pilot](../saas-api-platform-backend/prisma/migrations/20261220000000_pilot/migration.sql) thêm bảng hành động email, sổ sử dụng và outbox. [Migration email](../saas-api-platform-backend/prisma/migrations/20261221000000_mail_delivery/migration.sql) thêm trường gửi thư và chỉ mục cho worker. Bốn migration ngày 23/12 sửa cả dữ liệu đang có: `20261223000000_billing_terms_and_history` chốt giá và hạn mức theo từng lần mua gói, `20261223010000_webhook_delivery` đánh dấu sự kiện webhook đã ngừng gửi và xóa sự kiện còn chờ của endpoint đã xóa, `20261223020000_support_ticket_organization` gắn ticket với tổ chức, `20261223030000_organization_status` thêm trạng thái tạm ngưng tổ chức và gỡ cảnh báo của người đã rời đi. Chỉ quay lại được bằng cách phục hồi bản sao lưu. Các trường mới của hóa đơn cũ có thể rỗng. Không tự suy ra số tiền gốc từ tỷ giá hiện tại. Đối chiếu dữ liệu cũ riêng trước khi kết toán. Với DB phát triển cần giữ dữ liệu, tạo bản sao trước, chạy `npx prisma migrate deploy` từ backend trên đúng cụm và kiểm tra trạng thái. Không chạy bộ HTTP E2E trên cụm đó.
 
 ~~~powershell
 npm.cmd --prefix services/sample-upstream ci
@@ -82,7 +82,7 @@ Nếu thay đổi API, chạy ba lệnh sinh hợp đồng trong [prompt phát t
 
 ## 3. Trình duyệt và sổ sử dụng
 
-Dùng terminal đã thiết lập E2E ở trên. Cần các bản build mới tại bước 2. Nếu đã có Chrome cục bộ, có thể đặt `CHROME_PATH` thành đường dẫn thực thi. Runner tự mở Nest và upstream trên loopback 15420 và 15421 rồi đóng chúng khi hoàn tất.
+Dùng terminal đã thiết lập E2E ở trên. Cần các bản build mới tại bước 2. Nếu đã có Chrome cục bộ, có thể đặt `CHROME_PATH` thành đường dẫn thực thi. Runner tự mở Nest, upstream và portal trên loopback 15420, 15421 và 15423 rồi đóng chúng khi hoàn tất.
 
 ~~~powershell
 node e2e/local-stack.cjs
@@ -101,8 +101,8 @@ Xem [cấu hình Gmail và TOTP](EMAIL_AND_ACCESS.md). Khi Gmail đã được b
 
 1. Khi chưa bật Gmail, backend chạy development và `LOCAL_MAILBOX=true`, yêu cầu xác minh ở hồ sơ hoặc đặt lại mật khẩu từ trang đăng nhập. Thư là tệp JSON trong `saas-api-platform-backend/node_modules/.local-mail` khi chạy native hoặc `/app/node_modules/.local-mail` bên trong container. Chỉ người vận hành thử nghiệm đọc tệp tương ứng. Mã nhạy cảm, tránh chia sẻ hoặc lưu trong Git. Trong test tự động, thư chỉ nằm trong bộ nhớ.
 2. Mã xác minh và đặt lại có hạn 15 phút, mã mời 24 giờ. Đăng nhập đúng email để nhận lời mời ở hồ sơ. Thử dùng lại mã đã nhận và kiểm tra không thể kích hoạt lần thứ hai. Kiểm tra phiên cũ bị từ chối sau đổi mật khẩu. Khi bật Gmail, hệ thống thử lại nếu SMTP tạm thời không phản hồi. Kiểm tra hàng đợi theo hướng dẫn email.
-3. Với gói có phí và quyền quản lý billing, tạo một hóa đơn thử cho tháng UTC gần nhất đã kết thúc. Gói phải được đăng ký trước khi tháng đó kết thúc, dữ liệu seed đã có sẵn gói như vậy. Gọi lại phải trả về cùng hóa đơn. Lượt gọi của tháng đang chạy chỉ xuất hiện trong báo cáo ngày và thuộc hóa đơn tháng sau. Chỉ mô phỏng khi `GET /api/v1/payments/sandbox` cho biết sandbox đang bật. Màn hình thử nghiệm không lấy ảnh QR bên ngoài và không hiển thị tài khoản nhận tiền. Chỉ số tiền khớp hóa đơn đang chờ mới tự chuyển trạng thái PAID. Khoản thừa hoặc khoản khớp số tiền nhưng hóa đơn đã bị hủy được ghi REVIEW_REQUIRED. Chuyển lần hai cho hóa đơn đã trả được ghi DUPLICATE_PAYMENT. Callback thiếu tiền bị từ chối và còn cần kênh đối chiếu sao kê. Không chuyển tiền. Production chặn cả sandbox lẫn thu tiền thật.
-4. Khi kiểm tra webhook, dùng receiver nội bộ dành riêng cho test. Đối với hai sự kiện `subscription.created` và `invoice.paid`, kiểm tra outbox và log gửi. Khi đã hết 5 lần thử, lấy danh sách qua `GET /api/v1/webhooks/{id}/failed`. Sau khi sửa receiver và kiểm tra khả năng nhận trùng theo event ID, dùng `POST /api/v1/webhooks/{id}/replay/{eventId}` với quyền phù hợp. Replay có thể gửi HTTP thật tới endpoint đã đăng ký.
+3. Với gói có phí và quyền quản lý billing, tạo một hóa đơn thử cho tháng UTC gần nhất đã kết thúc. Gói phải được đăng ký trước khi tháng đó kết thúc, dữ liệu seed đã có sẵn gói như vậy. Gọi lại phải trả về cùng hóa đơn. Lượt gọi của tháng đang chạy chỉ xuất hiện trong báo cáo ngày và thuộc hóa đơn tháng sau. Chỉ mô phỏng khi `GET /api/v1/payments/options` trả về `sandbox: true`. Trong cùng câu trả lời, `canIssue` cho biết có phát hành hóa đơn được không, `automatic` cho biết hóa đơn có tự phát hành hằng tháng không. Production chỉ phát hành khi `INVOICING_ENABLED=true`: mỗi giờ vào phút 20, backend phát hành hóa đơn của tháng UTC vừa kết thúc cho đến khi đủ. Màn hình thử nghiệm không lấy ảnh QR bên ngoài và không hiển thị tài khoản nhận tiền. Chỉ số tiền khớp hóa đơn đang chờ mới tự chuyển trạng thái PAID. Khoản thừa hoặc khoản khớp số tiền nhưng hóa đơn đã bị hủy được ghi REVIEW_REQUIRED. Chuyển lần hai cho hóa đơn đã trả được ghi DUPLICATE_PAYMENT. Callback thiếu tiền bị từ chối và còn cần kênh đối chiếu sao kê. Không chuyển tiền. Production chặn cả sandbox lẫn thu tiền thật.
+4. Khi kiểm tra webhook, dùng receiver nội bộ dành riêng cho test. Các sự kiện gồm `invoice.issued`, `invoice.paid`, `invoice.cancelled`, `subscription.created`, `subscription.cancelled`, `usage.alert` và `webhook.ping` (gửi thử). Kiểm tra outbox và log gửi của ít nhất `subscription.created` và `invoice.paid`. Mỗi sự kiện được gửi tối đa 8 lần với cùng event ID: ngay lập tức, rồi sau 10 giây, 1 phút, 5 phút, 30 phút, 2 giờ, 6 giờ và 12 giờ, tổng cộng khoảng 21 giờ. Hết 8 lần, sự kiện được đánh dấu thất bại và chủ tổ chức nhận thông báo. Lấy danh sách qua `GET /api/v1/webhooks/{id}/failed`. Sau khi sửa receiver và kiểm tra khả năng nhận trùng theo event ID, dùng `POST /api/v1/webhooks/{id}/replay/{eventId}` cho một sự kiện hoặc `POST /api/v1/webhooks/{id}/replay` cho tất cả, với quyền phù hợp. Endpoint đang tạm dừng giữ lại sự kiện và gửi khi được mở lại. Replay có thể gửi HTTP thật tới endpoint đã đăng ký. Khóa ký được mã hóa trong cơ sở dữ liệu khi có `DATA_ENCRYPTION_KEY`; production bắt buộc phải có, và mất khóa này thì mọi khách hàng phải tạo lại khóa ký.
 
 ## 5. Đối soát và phục hồi
 
@@ -133,11 +133,11 @@ psql -X -v ON_ERROR_STOP=1 -d saas_api_platform_test -f deploy/check-operations.
 | failed_webhooks | Kiểm tra log và receiver trước khi phát lại. Giữ event ID để bên nhận xử lý trùng. |
 | transfers_to_review | Mở console, mục Quản trị › Khách hàng & hóa đơn › Giao dịch: gán khoản chuyển vào hóa đơn hoặc ghi nhận đã hoàn tiền. |
 
-Số dòng và bốn chỉ số đối soát ở trên là kiểm tra phạm vi hẹp. Đợt nghiệm thu tiếp theo cần đối chiếu thêm nội dung bản phục hồi, dữ liệu telemetry, bản sao mã hóa ngoài máy và thời gian phục hồi theo mục tiêu đã duyệt. Không phục hồi đè dữ liệu đang phục vụ.
+Số dòng và bốn chỉ số đối soát ở trên là kiểm tra phạm vi hẹp. Đợt nghiệm thu tiếp theo cần đối chiếu thêm nội dung bản phục hồi, dữ liệu telemetry và thời gian phục hồi theo mục tiêu đã duyệt. Trên máy chủ, việc sao lưu mã hóa ra ngoài máy, kiểm tra phục hồi hằng tuần và các bước phục hồi nằm trong [hướng dẫn VPS](deploy-vps.md#backups). Không phục hồi đè dữ liệu đang phục vụ.
 
 ## 6. Kiểm tra stack đầy đủ và kết thúc
 
-Chạy khi stack phát triển có nginx, PostgreSQL, Redis và MongoDB đã sẵn sàng. Script trả mã lỗi nếu thiếu thành phần, trang đăng nhập, liveness hoặc readiness. Hệ thống có thể báo DEGRADED khi MongoDB vắng mặt dù readiness đạt.
+Chạy khi stack phát triển có nginx, PostgreSQL, Redis và MongoDB đã sẵn sàng. Script trả mã lỗi nếu thiếu thành phần, trang đăng nhập, liveness hoặc readiness. Nếu `MONGODB_URI` được đặt mà MongoDB không trả lời, trang trạng thái báo hiệu năng giảm dù readiness vẫn đạt. Nếu để trống, MongoDB không xuất hiện trong danh sách.
 
 ~~~powershell
 node deploy/check-stack.mjs http://127.0.0.1
@@ -156,7 +156,7 @@ Mong đợi hai bản ghi có live=200, unavailable=503, healthy=200 và revocat
 
 ## Diễn tập quyền quản trị trên Docker tạm
 
-Từ thư mục gốc với backend Docker đã build, chạy `node deploy/check-production.mjs --drill`. Có thể đặt DRILL_BACKEND_IMAGE thành tag image ứng viên đã build trên máy. Script tạo dự án riêng, không mở cổng, cấm gửi thư và thanh toán. Ứng dụng dùng saas_runtime để đăng ký tài khoản giả và kiểm tra quyền. Bước đánh dấu email đã xác minh là fixture SQL trong DB trống của dự án tạm, không kiểm tra giao thư thật.
+Từ thư mục gốc với backend Docker đã build, chạy `node deploy/check-production.mjs --drill`. Có thể đặt DRILL_BACKEND_IMAGE thành tag image ứng viên đã build trên máy. Script tạo dự án riêng với PostgreSQL, MongoDB và cả hai Redis (`redis` giữ phiên và hạn mức, `redis-cache` chỉ giữ bản đệm của upstream), không mở cổng, cấm gửi thư và thanh toán. Ứng dụng dùng saas_runtime để đăng ký tài khoản giả và kiểm tra quyền. Bước đánh dấu email đã xác minh là fixture SQL trong DB trống của dự án tạm, không kiểm tra giao thư thật.
 
 Đối chiếu /health, quyền truy cập audit và migration, đăng nhập yêu cầu TOTP, từ chối dùng lại mã, từ chối phiên trước khi cấp quyền và sau khi xoay khóa, đăng nhập lại bằng thiết bị mới. Chờ chu kỳ mới nếu mã của chu kỳ này đã dùng. Script chỉ dọn volume của dự án tạm. Không chạy riêng tệp drill-runtime.cjs.
 

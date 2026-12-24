@@ -17,7 +17,8 @@ RUN npm run build -- --configuration production
 # ==========================================
 # Stage 2: Serve with Nginx Alpine
 # ==========================================
-FROM nginx:1.27-alpine
+# The tag follows the supported stable branch; a release pins the exact image.
+FROM nginx:stable-alpine
 WORKDIR /usr/share/nginx/html
 
 RUN rm -rf ./*
@@ -27,5 +28,7 @@ COPY --from=builder /app/dist/saas-api-platform-frontend/browser ./
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1/login > /dev/null || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

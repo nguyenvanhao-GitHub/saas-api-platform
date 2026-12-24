@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import { createTransport } from 'nodemailer';
@@ -15,6 +16,15 @@ const settings = {
   MAIL_CONSOLE_URL: 'http://localhost',
   GMAIL_APP_PASSWORD: 'x'.repeat(16),
   MAIL_TOKEN_SECRET: 'a'.repeat(64),
+};
+const smtp = {
+  ...settings,
+  MAIL_PROVIDER: 'smtp',
+  SMTP_HOST: 'smtp.example.test',
+  SMTP_PORT: '587',
+  SMTP_USER: 'mailer',
+  SMTP_PASSWORD: 'not-a-real-password',
+  SMTP_FROM: 'No-Reply@example.test',
 };
 function setup(overrides: Record<string, string> = {}) {
   const sendMail = jest.fn().mockResolvedValue({ accepted: [sender] });
@@ -56,6 +66,79 @@ describe('Gmail delivery', () => {
     ]) {
       expect(envSchema.safeParse({ ...settings, ...invalid }).success).toBe(false);
     }
+  });
+  it('validates the SMTP server and its account together', () => {
+    expect(envSchema.safeParse(smtp).success).toBe(true);
+    for (const invalid of [
+      { SMTP_HOST: '' },
+      { SMTP_HOST: 'smtps://smtp.example.test' },
+      { SMTP_PORT: '0' },
+      { SMTP_USER: '' },
+      { SMTP_PASSWORD: '' },
+      { SMTP_FROM: 'No Reply' },
+      { MAIL_TOKEN_SECRET: '' },
+      { MAIL_CONSOLE_URL: 'http://public.example' },
+    ]) {
+      expect(envSchema.safeParse({ ...smtp, ...invalid }).success).toBe(false);
+    }
+  });
+  it('keeps the Gmail server without any SMTP setting', () => {
+    setup({ NODE_ENV: 'production' });
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user: sender, pass: settings.GMAIL_APP_PASSWORD },
+      }),
+    );
+  });
+  it.each([
+    ['production', '465', { secure: true, requireTLS: false }],
+    ['production', '587', { secure: false, requireTLS: true }],
+    ['production', '2525', { secure: false, requireTLS: true }],
+    ['development', '1025', { secure: false, requireTLS: false }],
+  ])('in %s connects to port %s with %p', (NODE_ENV, SMTP_PORT, encryption) => {
+    setup({ ...smtp, NODE_ENV, SMTP_PORT });
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'smtp.example.test',
+        port: Number(SMTP_PORT),
+        auth: { user: 'mailer', pass: 'not-a-real-password' },
+        connectionTimeout: 10000,
+        greetingTimeout: 8000,
+        socketTimeout: 15000,
+        ...encryption,
+      }),
+    );
+  });
+  it('sends from SMTP_FROM, and outside production only to that address', async () => {
+    const { gmail, sendMail } = setup(smtp);
+    expect(gmail.allows('no-reply@example.test')).toBe(true);
+    expect(gmail.allows(sender)).toBe(false);
+    await gmail.send({
+      to: 'no-reply@example.test',
+      locale: 'en',
+      subject: 'Subject',
+      text: 'Text',
+      page: '/profile',
+      button: 'Open',
+      note: 'Note',
+    });
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: { name: 'SaaS Developer API', address: 'no-reply@example.test' },
+      }),
+    );
+  });
+  it('warns when production starts without email', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    setup({ MAIL_PROVIDER: 'disabled' });
+    setup({ NODE_ENV: 'production' });
+    expect(warn).not.toHaveBeenCalled();
+    setup({ NODE_ENV: 'production', MAIL_PROVIDER: 'disabled' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('MAIL_PROVIDER is disabled'));
+    warn.mockRestore();
   });
   it('prevents delivery in automated test mode even with inherited settings', async () => {
     const { gmail, db } = setup({ NODE_ENV: 'test' });

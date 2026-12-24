@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import mongoose, { Connection } from 'mongoose';
 import { TelemetryMongoService } from './telemetry-mongo.service';
 
 describe('TelemetryMongoService (aggregation pipeline)', () => {
@@ -31,5 +32,26 @@ describe('TelemetryMongoService (aggregation pipeline)', () => {
       { statusCode: 200, count: 1 },
       { statusCode: 429, count: 1 },
     ]);
+  });
+
+  it('has MongoDB delete events after LOG_RETENTION_DAYS', async () => {
+    const model = { on: jest.fn(), syncIndexes: jest.fn().mockResolvedValue([]) };
+    const connection = {
+      asPromise: jest.fn().mockResolvedValue(undefined),
+      close: jest.fn().mockResolvedValue(undefined),
+      model: jest.fn().mockReturnValue(model),
+    };
+    jest.spyOn(mongoose, 'createConnection').mockReturnValue(connection as unknown as Connection);
+    const settings = { MONGODB_URI: 'mongodb://mongo/telemetry', LOG_RETENTION_DAYS: 60 };
+    const service = new TelemetryMongoService(new ConfigService(settings));
+    await service.onModuleInit();
+
+    const schema = connection.model.mock.calls[0][1];
+    expect(schema.indexes()).toContainEqual([
+      { createdAt: 1 },
+      expect.objectContaining({ expireAfterSeconds: 60 * 24 * 3600 }),
+    ]);
+    expect(model.syncIndexes).toHaveBeenCalledTimes(1);
+    await service.onApplicationShutdown();
   });
 });

@@ -8,6 +8,12 @@
 # Only Caddy publishes ports (80, 443). Databases are reachable from the
 # containers alone. See docs/deploy-vps.md.
 
+# The memory limits fit a server with 4 GB. deploy/check-production.mjs adds them up.
+
+# A name of its own: without one, a forgotten -f would replace these containers with the
+# development stack, or delete their data.
+name: saas-production
+
 x-logging: &logging
   driver: json-file
   options:
@@ -19,6 +25,7 @@ services:
     networks: [data]
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_DB: saas_api_platform
       POSTGRES_USER: postgres
@@ -26,7 +33,8 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d saas_api_platform']
+      # Over TCP: while a new database is being set up, only the socket answers.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d saas_api_platform']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -36,8 +44,11 @@ services:
     networks: [data]
     image: redis:7-alpine
     restart: unless-stopped
+    mem_limit: 256m
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    # When it is full it refuses writes. It must never drop keys, because they are sessions
+    # and revoked tokens.
     command:
       - sh
       - -ec
@@ -47,7 +58,7 @@ services:
         umask 077
         printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
         chown redis:redis /tmp/redis.conf
-        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes --maxmemory 200mb --maxmemory-policy noeviction
     volumes:
       - redis_data:/data
     healthcheck:
@@ -57,15 +68,45 @@ services:
       retries: 20
     logging: *logging
 
+  # Only cached upstream answers. Customers decide how many there are, so it drops the
+  # least used ones when it is full, and keeps nothing on disk.
+  redis-cache:
+    networks: [data]
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?set REDIS_CACHE_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$REDIS_PASSWORD" in *[!a-fA-F0-9]*) exit 1;; esac
+        test "$${#REDIS_PASSWORD}" -ge 32
+        umask 077
+        printf 'requirepass %s\nsave ""\nappendonly no\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q "^PONG"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Optional: starts only with COMPOSE_PROFILES=telemetry in deploy/.env.prod.
   mongo:
+    profiles: [telemetry]
     networks: [data]
     image: mongo:7
     restart: unless-stopped
+    mem_limit: 700m
     command: ['--wiredTigerCacheSizeGB', '0.25']
     environment:
       MONGO_INITDB_ROOT_USERNAME: saas_root
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD}
-      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD}
+      # No `:?` here: Compose reads these lines even when the profile is off.
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-}
     volumes:
       - ./deploy/mongo-init.js:/docker-entrypoint-initdb.d/01-telemetry.js:ro
       - mongo_data:/data/db
@@ -81,6 +122,7 @@ services:
     networks: [data]
     build: ./saas-api-platform-backend
     restart: 'no'
+    mem_limit: 512m
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/saas_api_platform?schema=public
     volumes:
@@ -95,29 +137,52 @@ services:
     networks: [edge, data]
     command: ['node', 'dist/main']
     build: ./saas-api-platform-backend
+    # Node ignores the signal that ends a shutdown when it is process 1 itself.
+    init: true
     restart: unless-stopped
+    mem_limit: 768m
+    # Every setting of src/config/env.validation.ts; deploy/compose.test.mjs compares them.
     environment:
       NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=512
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       ADMIN_TOTP_SECRETS: ${ADMIN_TOTP_SECRETS:-}
       MAIL_PROVIDER: ${MAIL_PROVIDER:-disabled}
       MAIL_CONSOLE_URL: https://${APP_DOMAIN}
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       MAIL_TOKEN_SECRET: ${MAIL_TOKEN_SECRET:-}
       PORT: 3000
       CORS_ORIGIN: https://${APP_DOMAIN:?set APP_DOMAIN}
       DATABASE_URL: postgresql://saas_runtime:${RUNTIME_DB_PASSWORD:?set RUNTIME_DB_PASSWORD}@postgres:5432/saas_api_platform?schema=public
-      MONGODB_URI: mongodb://saas_telemetry:${MONGO_APP_PASSWORD}@mongo:27017/saas_api_telemetry?authSource=saas_api_telemetry
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
+      # Empty without the password: the API then runs without MongoDB.
+      MONGODB_URI: ${MONGO_APP_PASSWORD:+mongodb://saas_telemetry:${MONGO_APP_PASSWORD}@mongo:27017/saas_api_telemetry?authSource=saas_api_telemetry}
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       REDIS_PORT: 6379
+      REDIS_CACHE_HOST: redis-cache
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD:?set REDIS_CACHE_PASSWORD}
+      REDIS_CACHE_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
-      JWT_ACCESS_TTL_SECONDS: 900
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+      JWT_REFRESH_REUSE_GRACE_SECONDS: ${JWT_REFRESH_REUSE_GRACE_SECONDS:-20}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
       PAYMENTS_SANDBOX: 'false'
       PAYMENTS_ENABLED: 'false'
       INVOICING_ENABLED: ${INVOICING_ENABLED:-false}
+      USD_VND_RATE: ${USD_VND_RATE:-25450}
+      VIETQR_BANK_ID: ${VIETQR_BANK_ID:-vietcombank}
+      VIETQR_BANK_NAME: ${VIETQR_BANK_NAME:-Vietcombank}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0000000000}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-SAAS API PLATFORM}
       TRUST_PROXY_HOPS: 1
       LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-30}
       NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS:-90}
@@ -127,8 +192,6 @@ services:
       migrate:
         condition: service_completed_successfully
       redis:
-        condition: service_healthy
-      mongo:
         condition: service_healthy
     stop_grace_period: 30s
     logging: *logging
@@ -140,6 +203,7 @@ services:
       args:
         PORTAL_URL: https://${SITE_DOMAIN:?set SITE_DOMAIN}
     restart: unless-stopped
+    mem_limit: 64m
     logging: *logging
 
   portal:
@@ -150,7 +214,10 @@ services:
         NEXT_PUBLIC_CONSOLE_URL: https://${APP_DOMAIN}
         NEXT_PUBLIC_GATEWAY_ORIGIN: https://${APP_DOMAIN}
         NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN}
+        NEXT_PUBLIC_PROMO_CODE: ${PROMO_CODE:-}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       API_BASE_URL: http://backend:3000/api/v1
     depends_on:
@@ -161,6 +228,7 @@ services:
     networks: [edge]
     image: caddy:2-alpine
     restart: unless-stopped
+    mem_limit: 128m
     ports:
       - '80:80'
       - '443:443'
@@ -170,7 +238,8 @@ services:
       SITE_DOMAIN: ${SITE_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The folder: a mounted file stays the old one when an update replaces it.
+      - ./deploy/caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

@@ -6,23 +6,32 @@
 |---|---|---|
 | `cache_hit` | the same GET over and over | gateway overhead when Redis serves the response |
 | `upstream` | a unique query string per request | the full path: key check, rate limit, proxy to the upstream, trace |
-| `rate_limit` | 300 requests on a key limited to a small number per minute | the token bucket lets exactly the limit through, even under concurrency |
+| `rate_limit` | 300 requests on a key limited to 100 per minute; only with `RATE_LIMITED_KEY` | the token bucket lets exactly the limit through, even under concurrency |
 
 ## Run it
 
-Create an API with a high limit and a key for it in the console (or use the seeded
-`fx-rates` API after raising its limit), then:
+Three limits apply at once: the one of the key, the one of the API, and the one of the plan,
+which all calls of the organization share. All three must be higher than the load, or most
+answers are `429`. The seeded organization `acme` has the Growth plan with 600 calls per
+minute, which one second of this test uses up, and a later change of the product does not change
+a plan that was already bought. So:
+
+1. Create an organization of its own and leave it without a plan.
+2. Add an API that answers `GET /rates`, such as the sample upstream, with a high limit and a
+   cache time.
+3. Create a key with `rateLimitPerMinute` 100000, and one with 100 for the last scenario.
 
 ```bash
+# Without RATE_LIMITED_KEY the last scenario is left out.
 k6 run \
-  -e BASE_URL=https://app.example.com -e ORG=acme -e API=fx-rates \
+  -e BASE_URL=https://app.example.com -e ORG=load-test -e API=fx-rates \
   -e API_KEY=sk_live_... \
-  -e RATE_LIMITED_KEY=sk_live_...   # optional: a key with rateLimitPerMinute 100
+  -e RATE_LIMITED_KEY=sk_live_... \
   loadtest/gateway.k6.js
 
 # without installing k6
 docker run --rm -i --network host \
-  -e BASE_URL=http://localhost -e API_KEY=sk_live_... \
+  -e BASE_URL=http://localhost -e ORG=load-test -e API=fx-rates -e API_KEY=sk_live_... \
   grafana/k6 run - < loadtest/gateway.k6.js
 ```
 

@@ -21,3 +21,23 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Base images of the Dockerfiles and the images of the compose files. A new major version
+  # of a database needs a migration of its data, so majors are left out here as well.
+  - package-ecosystem: docker
+    directories:
+      - /saas-api-platform-backend
+      - /saas-api-platform-frontend
+      - /saas-api-platform-portal
+      - /services/sample-upstream
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

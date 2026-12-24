@@ -14,12 +14,15 @@ const env = {
   MAIL_TOKEN_SECRET: "",
   ADMIN_TOTP_SECRETS: "{}",
 };
+// The example file switches MongoDB on; a shell setting would win over it.
+delete env.COMPOSE_PROFILES;
 for (const key of [
   "POSTGRES_PASSWORD",
   "RUNTIME_DB_PASSWORD",
   "MONGO_APP_PASSWORD",
   "MONGO_ROOT_PASSWORD",
   "REDIS_PASSWORD",
+  "REDIS_CACHE_PASSWORD",
   "JWT_SECRET",
   "PAYMENT_WEBHOOK_SECRET",
   "DATA_ENCRYPTION_KEY",
@@ -56,7 +59,7 @@ function docker(args, input, overrides = {}) {
   }
   return result.stdout.trim();
 }
-const compose = (args, input) =>
+const compose = (args, input, overrides) =>
   docker(
     [
       "compose",
@@ -69,14 +72,18 @@ const compose = (args, input) =>
       ...args,
     ],
     input,
+    overrides,
   );
-const rendered = JSON.parse(compose(["config", "--format", "json"]));
+const render = (overrides) =>
+  JSON.parse(compose(["config", "--format", "json"], undefined, overrides));
+const rendered = render();
 const s = rendered.services;
 assert.equal(rendered.name, project);
 assert.equal(rendered.networks.data.internal, true);
 for (const service of [
   "postgres",
   "redis",
+  "redis-cache",
   "mongo",
   "migrate",
   "backend",
@@ -102,6 +109,25 @@ assert.ok(!JSON.stringify(s.backend).includes(env.POSTGRES_PASSWORD));
 assert.ok(!JSON.stringify(s.backend).includes(env.MONGO_ROOT_PASSWORD));
 assert.ok(backend.REDIS_PASSWORD === env.REDIS_PASSWORD);
 assert.ok(
+  backend.REDIS_CACHE_HOST === "redis-cache" &&
+    backend.REDIS_CACHE_PASSWORD === env.REDIS_CACHE_PASSWORD &&
+    backend.DATA_ENCRYPTION_KEY === env.DATA_ENCRYPTION_KEY,
+);
+// Only the cache may drop keys: the other Redis holds sessions and revoked tokens.
+for (const [service, limit] of [
+  ["redis", /--maxmemory 200mb --maxmemory-policy noeviction/],
+  ["redis-cache", /--maxmemory 256mb --maxmemory-policy allkeys-lru/],
+])
+  assert.match(s[service].command.join(" "), limit);
+// Without a limit the kernel picks what to stop when memory runs out, maybe PostgreSQL.
+let memory = 0;
+for (const [service, { mem_limit: limit }] of Object.entries(s)) {
+  assert.ok(Number(limit) > 0, service + " needs a memory limit");
+  // It has ended before the backend starts.
+  if (service !== "migrate") memory += Number(limit);
+}
+assert.ok(memory <= 3.6 * 1024 ** 3, "The limits must fit a server with 4 GB");
+assert.ok(
   backend.NODE_ENV === "production" &&
     backend.PAYMENTS_ENABLED === "false" &&
     backend.PAYMENTS_SANDBOX === "false",
@@ -111,6 +137,15 @@ assert.equal(
   "service_completed_successfully",
 );
 assert.ok(!s["sample-upstream"]);
+const withoutMongo = render({
+  COMPOSE_PROFILES: "",
+  MONGO_ROOT_PASSWORD: "",
+  MONGO_APP_PASSWORD: "",
+}).services;
+assert.ok(s.mongo && !withoutMongo.mongo);
+assert.ok(
+  backend.MONGODB_URI && !withoutMongo.backend.environment.MONGODB_URI,
+);
 console.log(
   "Production template: internal data network, independent credentials and separated migration job verified.",
 );
@@ -132,7 +167,7 @@ if (process.argv.includes("--drill")) {
   const network = rendered.networks.data.name;
   assert.ok(network.startsWith(project + "_"));
   try {
-    console.log("Starting disposable PostgreSQL, Redis and MongoDB...");
+    console.log("Starting disposable PostgreSQL, both Redis and MongoDB...");
     compose([
       "up",
       "-d",
@@ -142,6 +177,7 @@ if (process.argv.includes("--drill")) {
       "135",
       "postgres",
       "redis",
+      "redis-cache",
       "mongo",
     ]);
     const pg = (sql) =>
@@ -187,9 +223,19 @@ if (process.argv.includes("--drill")) {
       "SELECT has_table_privilege('saas_runtime','users','INSERT'), has_table_privilege('saas_runtime','audit_logs','UPDATE'), has_table_privilege('saas_runtime','_prisma_migrations','UPDATE');",
     );
     assert.equal(result, "t|f|f");
-    assert.ok(
-      compose(["exec", "-T", "redis", "redis-cli", "ping"]).includes("NOAUTH"),
-    );
+    for (const [service, policy] of [
+      ["redis", "noeviction"],
+      ["redis-cache", "allkeys-lru"],
+    ]) {
+      assert.ok(
+        compose(["exec", "-T", service, "redis-cli", "ping"]).includes("NOAUTH"),
+      );
+      const script =
+        'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli config get maxmemory-policy';
+      assert.ok(
+        compose(["exec", "-T", service, "sh", "-c", script]).includes(policy),
+      );
+    }
     for (const key of ["DATABASE_URL", "MONGODB_URI", "REDIS_PASSWORD"])
       env[key] = backend[key];
     const probe = `const {Client}=require('pg'), Redis=require('ioredis'), mongoose=require('mongoose');

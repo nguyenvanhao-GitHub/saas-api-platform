@@ -3,8 +3,15 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
+import {
+  environmentProblems,
+  hasTelemetry,
+  mailDisabled,
+  readEnvironment,
+} from "./environment.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
-const components = [
+/** Every image of a manifest. The other two services use one of these. */
+export const components = [
   "backend",
   "frontend",
   "portal",
@@ -13,12 +20,14 @@ const components = [
   "redis",
   "caddy",
 ];
-export function releaseOverlay(manifest, sha) {
+export function releaseOverlay(manifest, sha, telemetry = true) {
   if (!/^[a-f0-9]{40}$/.test(sha) || manifest?.sha !== sha)
     throw Error("Release SHA mismatch");
   const services = {};
   for (const component of components) {
     const image = manifest.images?.[component];
+    // A server without MongoDB needs no approval of its image.
+    if (component === "mongo" && !telemetry && image === undefined) continue;
     if (
       typeof image !== "string" ||
       !/^[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]{1,5})?(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*@sha256:[a-f0-9]{64}$/.test(
@@ -29,6 +38,7 @@ export function releaseOverlay(manifest, sha) {
     services[component] = { image };
   }
   services.migrate = { image: services.backend.image };
+  services["redis-cache"] = { image: services.redis.image };
   return { services };
 }
 
@@ -39,6 +49,16 @@ export function commands(mode) {
       ["config", "--quiet"],
       ["pull", "--policy", "missing"],
       ["up", "-d", "--no-build", "--wait", "--wait-timeout", "240"],
+      // A new Caddyfile does not restart the container.
+      [
+        "exec",
+        "-T",
+        "caddy",
+        "caddy",
+        "reload",
+        "--config",
+        "/etc/caddy/Caddyfile",
+      ],
     ];
   // Previous application binaries must have already passed compatibility checks
   // against the current database. Never touch database containers or run a down migration.
@@ -67,10 +87,20 @@ function run() {
   const steps = commands(mode);
   if (rest.length || !/^[a-f0-9]{40}$/.test(sha))
     throw Error("Expected a full lowercase commit SHA");
+  const env = readEnvironment(join(root, "deploy", ".env.prod"));
+  if (mode !== "--rollback-app") {
+    const problems = environmentProblems(env);
+    if (problems.length)
+      throw Error("Correct deploy/.env.prod first.\n  " + problems.join("\n  "));
+    if (mailDisabled(env))
+      console.warn(
+        "Email is disabled: nobody can confirm an address, so new accounts cannot change anything and there can be no administrator. Set MAIL_PROVIDER in deploy/.env.prod.",
+      );
+  }
   const metadata = JSON.parse(
     readFileSync(join(root, "deploy", "approved", sha + ".json"), "utf8"),
   );
-  const overlay = releaseOverlay(metadata, sha);
+  const overlay = releaseOverlay(metadata, sha, hasTelemetry(env));
   if (
     mode === "--rollback-app" &&
     metadata.rollbackCompatibleWith !== process.env.CURRENT_RELEASE_SHA

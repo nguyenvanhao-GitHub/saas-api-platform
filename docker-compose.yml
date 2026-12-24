@@ -10,6 +10,12 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: while a new database is being set up, only the socket answers.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d saas_api_platform']
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   mongo:
     image: mongo:7
@@ -51,10 +57,15 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      - postgres
-      - mongo
-      - redis
-      - sample-upstream
+      # The backend applies the migrations when it starts.
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+      sample-upstream:
+        condition: service_started
 
   # Demo upstream behind the gateway (services/sample-upstream, plain Express).
   sample-upstream:
@@ -73,6 +84,8 @@ services:
         NEXT_PUBLIC_CONSOLE_URL: http://localhost
         NEXT_PUBLIC_GATEWAY_ORIGIN: http://localhost
         NEXT_PUBLIC_SITE_URL: http://localhost:3001
+        # From the demo data (npm run prisma:seed).
+        NEXT_PUBLIC_PROMO_CODE: WELCOME50
     restart: unless-stopped
     environment:
       API_BASE_URL: http://backend:3000/api/v1
@@ -82,7 +95,7 @@ services:
       - backend
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:stable-alpine
     restart: unless-stopped
     ports:
       - "127.0.0.1:80:80"

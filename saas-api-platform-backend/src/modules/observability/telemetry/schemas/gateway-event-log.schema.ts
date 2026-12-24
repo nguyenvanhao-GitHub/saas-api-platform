@@ -3,7 +3,8 @@ import { HydratedDocument } from 'mongoose';
 
 export type GatewayEventLogDocument = HydratedDocument<GatewayEventLog>;
 
-@Schema({ collection: 'gateway_event_logs', timestamps: true })
+// The service creates the indexes: one of them depends on the settings.
+@Schema({ collection: 'gateway_event_logs', timestamps: true, autoIndex: false })
 export class GatewayEventLog {
   @Prop({ type: String, required: true, index: true })
   organizationId: string;
@@ -30,12 +31,14 @@ export class GatewayEventLog {
   clientIp: string;
 }
 
-export const GatewayEventLogSchema = SchemaFactory.createForClass(GatewayEventLog);
-
-// Compound indexes for high-throughput analytics queries
-GatewayEventLogSchema.index({ endpoint: 1, createdAt: -1 });
-GatewayEventLogSchema.index({ statusCode: 1, createdAt: -1 });
-GatewayEventLogSchema.index({ organizationId: 1, createdAt: -1 });
-// Raw request logs are only useful for a limited window: MongoDB deletes
-// documents automatically 30 days after creation.
-GatewayEventLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
+export function gatewayEventLogSchema(retentionDays: number) {
+  const schema = SchemaFactory.createForClass(GatewayEventLog);
+  // Compound indexes for high-throughput analytics queries
+  schema.index({ endpoint: 1, createdAt: -1 });
+  schema.index({ statusCode: 1, createdAt: -1 });
+  schema.index({ organizationId: 1, createdAt: -1 });
+  // Raw request logs are only useful for a limited window: MongoDB deletes
+  // documents automatically this long after creation.
+  schema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * retentionDays });
+  return schema;
+}

@@ -21,6 +21,7 @@
 **/.env.production
 **/.env.testing
 **/.env.prod
+**/.env.backup
 /deploy/approved/
 !**/.env.example
 

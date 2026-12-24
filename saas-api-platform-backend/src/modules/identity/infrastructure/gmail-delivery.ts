@@ -81,6 +81,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => HTML_ENT
 
 // SMTP is intentionally outside the database transaction. The queue contains a
 // nonce, not a usable reset token. A retry after a crash sends the same token.
+// Gmail is one preset of the account; MAIL_PROVIDER=smtp uses any other server.
 @Injectable()
 export class GmailDelivery {
   private readonly logger = new Logger(GmailDelivery.name);
@@ -92,21 +93,48 @@ export class GmailDelivery {
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
   ) {
-    this.enabled = config.get('NODE_ENV') !== 'test' && config.get('MAIL_PROVIDER') === 'gmail';
-    this.sender = config.get<string>('GMAIL_USER', '').toLowerCase();
+    const provider = config.get<string>('MAIL_PROVIDER');
+    const production = config.get('NODE_ENV') === 'production';
+    this.enabled =
+      config.get('NODE_ENV') !== 'test' && (provider === 'gmail' || provider === 'smtp');
+    this.sender = (
+      config.get<string>(provider === 'smtp' ? 'SMTP_FROM' : 'GMAIL_USER') ?? ''
+    ).toLowerCase();
     if (this.enabled) {
+      const server =
+        provider === 'smtp'
+          ? {
+              host: config.getOrThrow<string>('SMTP_HOST'),
+              port: Number(config.getOrThrow('SMTP_PORT')),
+              user: config.getOrThrow<string>('SMTP_USER'),
+              pass: config.getOrThrow<string>('SMTP_PASSWORD'),
+            }
+          : {
+              host: 'smtp.gmail.com',
+              port: 465,
+              user: this.sender,
+              pass: config.getOrThrow<string>('GMAIL_APP_PASSWORD'),
+            };
+      const secure = server.port === 465;
       this.transport = createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
+        host: server.host,
+        port: server.port,
+        secure,
+        // Without it a server that offers no STARTTLS would get the password in clear text.
+        requireTLS: production && !secure,
         tls: { minVersion: 'TLSv1.2' },
-        auth: { user: this.sender, pass: config.getOrThrow<string>('GMAIL_APP_PASSWORD') },
+        auth: { user: server.user, pass: server.pass },
         disableFileAccess: true,
         disableUrlAccess: true,
         connectionTimeout: 10000,
         greetingTimeout: 8000,
         socketTimeout: 15000,
       });
+    } else if (production) {
+      this.logger.warn(
+        'MAIL_PROVIDER is disabled: nobody can confirm an email address, so new accounts ' +
+          'cannot change anything and no administrator can be set up.',
+      );
     }
   }
   allows(email: string) {

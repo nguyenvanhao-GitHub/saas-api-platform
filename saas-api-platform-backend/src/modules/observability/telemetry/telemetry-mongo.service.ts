@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import mongoose, { Connection, Model } from 'mongoose';
-import { GatewayEventLog, GatewayEventLogSchema } from './schemas/gateway-event-log.schema';
+import { GatewayEventLog, gatewayEventLogSchema } from './schemas/gateway-event-log.schema';
 
 export interface TelemetryEventInput {
   organizationId: string;
@@ -47,8 +47,18 @@ export class TelemetryMongoService implements OnModuleInit, OnApplicationShutdow
     try {
       await connection.asPromise();
       if (this.stopped) throw new Error('Shutting down');
+      const model = connection.model<GatewayEventLog>(
+        GatewayEventLog.name,
+        gatewayEventLogSchema(Number(this.config.get('LOG_RETENTION_DAYS', 30))),
+      );
       this.connection = connection;
-      this.model = connection.model<GatewayEventLog>(GatewayEventLog.name, GatewayEventLogSchema);
+      this.model = model;
+      // Mongoose reports a failed index here as well, and without a listener that throws.
+      model.on('error', () => undefined);
+      // Also replaces the expiry index of an older LOG_RETENTION_DAYS.
+      void model
+        .syncIndexes()
+        .catch((error: Error) => this.logger.warn(`MongoDB indexes failed: ${error.message}`));
       this.logger.log('Connected to MongoDB for Gateway Telemetry & Analytics');
       return true;
     } catch {

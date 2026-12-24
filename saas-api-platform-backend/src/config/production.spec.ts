@@ -29,6 +29,20 @@ describe('deployment boundaries', () => {
     for (const key of [undefined, '', 'short', 'z'.repeat(64)])
       expect(envSchema.safeParse({ ...env, DATA_ENCRYPTION_KEY: key }).success).toBe(false);
   });
+  it.each<Record<string, string>>([
+    { JWT_SECRET: 'local-compose-secret-change-me-local-compose' },
+    { PAYMENT_WEBHOOK_SECRET: 'my-change-me-before-deploy' },
+    { REDIS_PASSWORD: 'change-me-redis' },
+    { REDIS_CACHE_PASSWORD: 'change-me-redis-cache' },
+    { DATABASE_URL: 'postgresql://saas_runtime:change-me-runtime@postgres/service' },
+    { MONGODB_URI: 'mongodb://saas_telemetry:change-me-telemetry@mongo/telemetry' },
+  ])('refuses the example value in %p and names only the setting', (example) => {
+    const result = envSchema.safeParse({ ...env, ...example });
+    const [name] = Object.keys(example);
+    expect(result.error?.issues).toMatchObject([{ path: [name] }]);
+    expect(JSON.stringify(result.error?.issues)).not.toContain('change-me');
+    expect(envSchema.safeParse({ ...env, NODE_ENV: 'development', ...example }).success).toBe(true);
+  });
   it('defaults to payment off', () =>
     expect(envSchema.parse(env)).toMatchObject({
       PAYMENTS_ENABLED: 'false',

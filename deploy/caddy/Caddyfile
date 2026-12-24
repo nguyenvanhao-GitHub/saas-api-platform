@@ -1,0 +1,68 @@
+# Reverse proxy for the VPS deployment (docker-compose.prod.yml).
+# Caddy obtains and renews Let's Encrypt certificates for both hostnames on its
+# own, redirects HTTP to HTTPS, and replaces any X-Forwarded-For sent by the
+# client with the real address, so the gateway firewall sees the true IP.
+{
+	email {$ACME_EMAIL}
+}
+
+# Console and API: app.example.com
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Gateway data plane: stream both ways, never buffer.
+	handle /gw/* {
+		# Above the 10 MiB of the backend, so that the caller gets its documented error.
+		request_body {
+			max_size 11MiB
+		}
+		reverse_proxy backend:3000 {
+			flush_interval -1
+			# A release restarts the backend: requests wait for the new one instead of
+			# failing. Caddy tries again when the connection was refused, and otherwise
+			# only for GET, so no other call runs twice.
+			lb_try_duration 45s
+			lb_try_interval 250ms
+		}
+	}
+
+	# API, Swagger UI with its JSON, and live logs and notifications (Socket.IO upgrades
+	# to WebSocket).
+	@api path /api/* /docs* /socket.io/*
+	handle @api {
+		reverse_proxy backend:3000 {
+			lb_try_duration 45s
+			lb_try_interval 250ms
+		}
+	}
+
+	# Angular console (static files, SPA fallback inside the container). It sets its own
+	# Content-Security-Policy, X-Frame-Options and Permissions-Policy, see its nginx.conf.
+	handle {
+		reverse_proxy frontend:80
+	}
+}
+
+# Public site: example.com
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header {
+		# No includeSubDomains: other subdomains may belong to services without HTTPS.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# Replaces the same headers of the portal, so keep them equal to its next.config.ts.
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	reverse_proxy portal:3001
+}
