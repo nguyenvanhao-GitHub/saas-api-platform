@@ -29,6 +29,14 @@ describe('sample upstream (Express)', () => {
       expect(res.body.result).toBe(50900);
     });
 
+    it('takes currency codes in lower case, VND included', async () => {
+      const res = await request(app)
+        .post('/fx/convert')
+        .send({ from: 'vnd', to: 'usd', amount: 50900 })
+        .expect(200);
+      expect(res.body.result).toBe(2);
+    });
+
     it('rejects an invalid body with 400', async () => {
       await request(app).post('/fx/convert').send({ from: 'USD', to: 'VND' }).expect(400);
       await request(app)

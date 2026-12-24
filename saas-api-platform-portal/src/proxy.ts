@@ -21,6 +21,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip Next internals and files at the root (icon, robots, sitemap).
-  matcher: ['/((?!_next|api|.*\\..*).*)'],
+  // All but Next's own files and those at the root. A page that does not exist, such as
+  // /pricing.html, also goes to a language first: the 404 page there is translated.
+  matcher: ['/((?!_next/|(?:favicon\\.ico|icon\\.svg|robots\\.txt|sitemap\\.xml)$).*)'],
 };

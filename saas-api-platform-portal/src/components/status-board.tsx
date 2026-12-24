@@ -19,6 +19,46 @@ const COMPONENT_DOT: Record<ComponentStatus, string> = {
   DOWN: 'bg-rose-500',
 };
 
+/** "Updated {time}", in Vietnam time and the reader's notation. */
+function CheckedAt({ iso, lang, t }: { iso: string; lang: Locale; t: StatusTexts }) {
+  const time = new Intl.DateTimeFormat(LOCALE_TAGS[lang], {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(iso));
+  const [before, after] = t.updatedAt.split('{time}');
+  return (
+    <p className="text-xs text-slate-400">
+      {before}
+      <time dateTime={iso}>{time}</time>
+      {after}
+    </p>
+  );
+}
+
+/** Shown when the API itself does not answer: for a customer that is an outage. */
+export function StatusOutage({
+  message,
+  checkedAt,
+  lang,
+  t,
+}: {
+  message: string;
+  checkedAt: string;
+  lang: Locale;
+  t: StatusTexts;
+}) {
+  return (
+    <div className="space-y-6">
+      <div role="alert" className={`rounded-2xl border px-5 py-4 ${OVERALL_TONE.MAJOR_OUTAGE}`}>
+        <p className="font-semibold">{t.overall.MAJOR_OUTAGE}</p>
+        <p className="mt-1 text-sm">{message}</p>
+      </div>
+      <CheckedAt iso={checkedAt} lang={lang} t={t} />
+    </div>
+  );
+}
+
 /** Pure presentation of GET /public/status, so it can be unit tested without a server. */
 export function StatusBoard({
   status,
@@ -30,12 +70,7 @@ export function StatusBoard({
   t: StatusTexts;
 }) {
   const operational = status.services.filter((s) => s.status === 'OPERATIONAL').length;
-  const time = new Intl.DateTimeFormat(LOCALE_TAGS[lang], {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(new Date(status.lastUpdated));
-  const [before, after] = t.updatedAt.split('{time}');
+  const serviceNames: Record<string, string> = t.services;
 
   return (
     <div className="space-y-6">
@@ -61,8 +96,10 @@ export function StatusBoard({
                 className={`h-2.5 w-2.5 rounded-full ${COMPONENT_DOT[service.status]}`}
               />
               <div>
-                <p className="font-medium text-white">{service.name}</p>
-                <p className="font-mono text-[11px] text-slate-500">{service.category}</p>
+                <p className="font-medium text-white">
+                  {serviceNames[service.name] ?? service.name}
+                </p>
+                <p className="font-mono text-[11px] text-slate-400">{service.category}</p>
               </div>
             </div>
             <div className="flex items-center gap-5 text-sm">
@@ -75,11 +112,7 @@ export function StatusBoard({
         ))}
       </ul>
 
-      <p className="text-xs text-slate-500">
-        {before}
-        <time dateTime={status.lastUpdated}>{time}</time>
-        {after}
-      </p>
+      <CheckedAt iso={status.lastUpdated} lang={lang} t={t} />
     </div>
   );
 }

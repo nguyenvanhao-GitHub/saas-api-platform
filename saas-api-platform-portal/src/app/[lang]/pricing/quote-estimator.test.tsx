@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ja from '@/i18n/dictionaries/ja.json';
@@ -17,8 +17,14 @@ const quote = {
   totalVnd: 1525728,
   appliedCouponCode: 'WELCOME50',
   tierBreakdown: [
-    { tier: 'Tier 1 (0 - 1,000)', calls: 1000, unitPriceUsd: 0, amountUsd: 0 },
-    { tier: 'Tier 2 (1,001 - 10,000)', calls: 9000, unitPriceUsd: 0.005, amountUsd: 45 },
+    { code: 'TIERED_1', tier: 'Tier 1 (0 - 1,000)', calls: 1000, unitPriceUsd: 0, amountUsd: 0 },
+    {
+      code: 'TIERED_2',
+      tier: 'Tier 2 (1,001 - 10,000)',
+      calls: 9000,
+      unitPriceUsd: 0.005,
+      amountUsd: 45,
+    },
   ],
 };
 
@@ -38,9 +44,9 @@ describe('QuoteEstimator', () => {
     await userEvent.type(screen.getByLabelText('Mã giảm giá (không bắt buộc)'), 'welcome50');
     await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
 
-    expect(await screen.findByText('$59.95')).toBeTruthy();
+    expect(await screen.findByText('$59,95')).toBeTruthy();
     expect(screen.getByText('Giảm giá (WELCOME50)')).toBeTruthy();
-    expect(screen.getByText('Tier 2 (1,001 - 10,000)')).toBeTruthy();
+    expect(screen.getByText('Bậc 2 (1.001 – 10.000)')).toBeTruthy();
 
     const sent = action.mock.calls[0][1];
     expect(sent.get('planType')).toBe('TIERED');
@@ -72,6 +78,48 @@ describe('QuoteEstimator', () => {
     const input = screen.getByLabelText('Số request dự kiến mỗi tháng');
     expect(await screen.findByText('Số request không được âm')).toBeTruthy();
     expect(input.getAttribute('aria-invalid')).toBe('true');
+    // The first field to correct has the focus, so a screen reader reads its error.
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it('keeps the page and the typed values when the action cannot be reached', async () => {
+    const action = async (): Promise<QuoteFormState> => {
+      throw new TypeError('Failed to fetch');
+    };
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
+    const requests = screen.getByLabelText<HTMLInputElement>('Số request dự kiến mỗi tháng');
+    await userEvent.clear(requests);
+    await userEvent.type(requests, '20.000');
+    await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(viTexts.estimator.noAnswer);
+    expect(requests.value).toBe('20.000');
+  });
+
+  it('names a tier it does not know as the API does', async () => {
+    const action = async (): Promise<QuoteFormState> => ({
+      status: 'success',
+      values,
+      quote: {
+        ...quote,
+        tierBreakdown: [{ code: 'NEW', tier: 'New tier', calls: 1, unitPriceUsd: 0, amountUsd: 0 }],
+      },
+    });
+    render(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Tính chi phí' }));
+
+    expect(await screen.findByText('New tier')).toBeTruthy();
+  });
+
+  it('suggests a coupon only when the site has one', () => {
+    const action = async (state: QuoteFormState) => state;
+    const label = 'Mã giảm giá (không bắt buộc)';
+    const { rerender } = render(
+      <QuoteEstimator action={action} lang="vi" t={viTexts.estimator} promoCode="SPRING20" />,
+    );
+    expect(screen.getByLabelText(label).getAttribute('placeholder')).toBe('SPRING20');
+    rerender(<QuoteEstimator action={action} lang="vi" t={viTexts.estimator} promoCode="" />);
+    expect(screen.getByLabelText(label).getAttribute('placeholder')).toBeFalsy();
   });
 
   it('shows the API error as an alert', async () => {
@@ -102,6 +150,8 @@ describe('QuoteEstimator', () => {
     expect(await screen.findByText('割引 (WELCOME50)')).toBeTruthy();
     // Request counts use the reader's number format.
     expect(screen.getByText('9,000')).toBeTruthy();
+    expect(screen.getByText(ja.estimator.tierNames.TIERED_2)).toBeTruthy();
+    expect(screen.queryByText(/^Tier/)).toBeNull();
     expect(action.mock.calls[0][1].get('lang')).toBe('ja');
   });
 });

@@ -12,13 +12,22 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   zh: '简体中文',
 };
 
-/** BCP 47 tags for <html lang>, hreflang and Intl formatters. */
+/** BCP 47 tags for <html lang> and Intl formatters. */
 export const LOCALE_TAGS: Record<Locale, string> = {
   vi: 'vi-VN',
   en: 'en-US',
   ja: 'ja-JP',
   ko: 'ko-KR',
   zh: 'zh-CN',
+};
+
+/** Tags for hreflang: no country, so a reader in London is offered English too. */
+export const HREFLANG: Record<Locale, string> = {
+  vi: 'vi',
+  en: 'en',
+  ja: 'ja',
+  ko: 'ko',
+  zh: 'zh-Hans',
 };
 
 /** Open Graph locale codes. */

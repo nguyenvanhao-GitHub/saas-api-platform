@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { DOC_SLUGS, docsFor, findDoc } from '@/content/docs';
 import { DOC_BODIES } from '@/content/docs/bodies';
 import { getDictionary } from '@/i18n/get-dictionary';
-import { hasLocale, localePath, OG_LOCALES } from '@/i18n/locales';
+import { hasLocale, localePath } from '@/i18n/locales';
 import { alternates } from '@/i18n/metadata';
 
 /** Every doc page is prerendered at build time, in every language (lang comes from the layout). */
@@ -19,16 +19,11 @@ export async function generateMetadata({
   if (!hasLocale(lang)) return {};
   const doc = findDoc(lang, slug);
   if (!doc) return { title: (await getDictionary(lang)).notFound.title };
+  // No openGraph here: it would replace the whole one of the layout, site name included.
   return {
     title: doc.title,
     description: doc.description,
     alternates: alternates(lang, `/docs/${doc.slug}`),
-    openGraph: {
-      title: doc.title,
-      description: doc.description,
-      type: 'article',
-      locale: OG_LOCALES[lang],
-    },
   };
 }
 

@@ -21,7 +21,7 @@ export function RequestFlow({ steps }: { steps: ReadonlyArray<{ step: string; de
           </span>
           <p className="mt-1 font-semibold text-white">{item.step}</p>
           <p className="mt-1 text-sm text-slate-400">{item.detail}</p>
-          <p className="mt-3 font-mono text-[11px] text-slate-500">{PIPELINE_ERRORS[index]}</p>
+          <p className="mt-3 font-mono text-[11px] text-slate-400">{PIPELINE_ERRORS[index]}</p>
         </li>
       ))}
     </ol>

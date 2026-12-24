@@ -1,7 +1,7 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import type { Locale } from '@/i18n/locales';
-import { api, type Product, type PublicStatus, type Result } from './client';
+import { api, type DataError, type Product, type PublicStatus, type Result } from './client';
 
 /**
  * Plans change rarely: cached for an hour and served from the prerendered page.
@@ -32,7 +32,11 @@ export async function getProducts(lang: Locale): Promise<Result<Product[]>> {
 /** The status page is regenerated at most every 60 seconds (ISR). */
 export const STATUS_REVALIDATE_SECONDS = 60;
 
-export async function getPublicStatus(): Promise<Result<PublicStatus>> {
+/** A failed check is a finding too: the page says when it was made. */
+export type StatusResult =
+  { ok: true; data: PublicStatus } | { ok: false; error: DataError; checkedAt: string };
+
+export async function getPublicStatus(): Promise<StatusResult> {
   'use cache';
   cacheTag('status');
   try {
@@ -42,9 +46,9 @@ export async function getPublicStatus(): Promise<Result<PublicStatus>> {
       return { ok: true, data: data.data };
     }
     cacheLife('seconds');
-    return { ok: false, error: 'failed' };
+    return { ok: false, error: 'failed', checkedAt: new Date().toISOString() };
   } catch {
     cacheLife('seconds');
-    return { ok: false, error: 'unreachable' };
+    return { ok: false, error: 'unreachable', checkedAt: new Date().toISOString() };
   }
 }

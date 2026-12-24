@@ -11,7 +11,7 @@ export function LanguageMenu({ lang, label }: { lang: Locale; label: string }) {
   function choose(next: Locale) {
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
     const rest = pathname.replace(/^\/[^/]+/, '');
-    router.push(`/${next}${rest}`);
+    router.push(`/${next}${rest}${window.location.search}${window.location.hash}`);
   }
 
   return (

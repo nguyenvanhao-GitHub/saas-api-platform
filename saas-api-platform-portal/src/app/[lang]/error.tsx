@@ -2,37 +2,45 @@
 
 import { useParams } from 'next/navigation';
 import { DEFAULT_LOCALE, hasLocale, type Locale } from '@/i18n/locales';
+import { config } from '@/lib/config';
+
+type Texts = Record<'title' | 'retry' | 'tryAgain' | 'code' | 'contact', string>;
 
 /** Kept here: error boundaries are client components and cannot load the server dictionaries. */
-const TEXTS: Record<Locale, { title: string; retry: string; tryAgain: string; send: string }> = {
+const TEXTS: Record<Locale, Texts> = {
   vi: {
     title: 'Đã có lỗi xảy ra',
     tryAgain: 'Vui lòng thử lại.',
-    send: 'Nếu lỗi lặp lại, hãy gửi mã',
+    code: 'Mã lỗi:',
+    contact: 'Nếu lỗi lặp lại, hãy viết tới {email}.',
     retry: 'Thử lại',
   },
   en: {
     title: 'Something went wrong',
     tryAgain: 'Please try again.',
-    send: 'If it happens again, send us the code',
+    code: 'Error code:',
+    contact: 'If it happens again, write to {email}.',
     retry: 'Try again',
   },
   ja: {
     title: 'エラーが発生しました',
     tryAgain: 'もう一度お試しください。',
-    send: '繰り返し発生する場合は、次のコードをお知らせください:',
+    code: 'エラーコード:',
+    contact: '繰り返し発生する場合は、{email} までご連絡ください。',
     retry: '再試行',
   },
   ko: {
     title: '오류가 발생했습니다',
     tryAgain: '다시 시도해 주세요.',
-    send: '오류가 반복되면 다음 코드를 알려 주세요:',
+    code: '오류 코드:',
+    contact: '오류가 반복되면 다음 주소로 알려 주세요: {email}',
     retry: '다시 시도',
   },
   zh: {
     title: '出现错误',
     tryAgain: '请重试。',
-    send: '如果反复出现，请把以下代码发给我们：',
+    code: '错误代码：',
+    contact: '如果反复出现，请联系 {email}。',
     retry: '重试',
   },
 };
@@ -45,6 +53,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     error && typeof error === 'object' && 'digest' in error && typeof error.digest === 'string'
       ? error.digest
       : null;
+  const [before, after] = t.contact.split('{email}');
 
   return (
     <div className="container-page py-24 text-center">
@@ -54,10 +63,22 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         {digest ? (
           <>
             {' '}
-            {t.send} <code className="font-mono text-brand-200">{digest}</code>
+            {t.code} <code className="font-mono text-brand-200">{digest}</code>
           </>
         ) : null}
       </p>
+      {config.supportEmail ? (
+        <p className="mt-1 text-slate-400">
+          {before}
+          <a
+            href={`mailto:${config.supportEmail}`}
+            className="text-brand-300 underline-offset-2 hover:underline"
+          >
+            {config.supportEmail}
+          </a>
+          {after}
+        </p>
+      ) : null}
       <button type="button" onClick={() => retry()} className="btn-primary mt-8">
         {t.retry}
       </button>

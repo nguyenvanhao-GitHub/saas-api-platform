@@ -6,9 +6,10 @@ import { format } from '@/i18n/format-message';
 import { hasLocale, type Locale } from '@/i18n/locales';
 import { alternates } from '@/i18n/metadata';
 import { getProducts } from '@/lib/api/public';
-import { config } from '@/lib/config';
+import { config, consoleLink } from '@/lib/config';
 import { formatCount, formatUsd } from '@/lib/format';
 import { estimateQuote } from './actions';
+import { CouponHint } from './coupon-hint';
 import { QuoteEstimator } from './quote-estimator';
 
 export async function generateMetadata({
@@ -28,7 +29,6 @@ export default async function PricingPage({ params }: PageProps<'/[lang]/pricing
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = await getDictionary(lang);
-  const [before, after] = t.pricing.couponHint.split('{code}');
 
   return (
     <div className="container-page py-14">
@@ -44,18 +44,33 @@ export default async function PricingPage({ params }: PageProps<'/[lang]/pricing
         <Suspense fallback={<PlansSkeleton />}>
           <Plans lang={lang} t={t} />
         </Suspense>
+        <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-400">{t.pricing.rpmNote}</p>
       </section>
 
       <section aria-labelledby="estimator" className="mt-16">
         <h2 id="estimator" className="text-2xl font-bold text-white">
           {t.pricing.estimatorTitle}
         </h2>
-        <p className="mt-2 mb-6 max-w-2xl text-slate-400">
-          {before}
-          <code className="font-mono text-brand-200">WELCOME50</code>
-          {after}
-        </p>
-        <QuoteEstimator action={estimateQuote} lang={lang} t={t.estimator} />
+        <CouponHint code={config.promoCode} text={t.pricing.couponHint} />
+        <div className="mt-6">
+          <QuoteEstimator
+            action={estimateQuote}
+            lang={lang}
+            t={t.estimator}
+            promoCode={config.promoCode}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="billing" className="mt-16">
+        <h2 id="billing" className="text-2xl font-bold text-white">
+          {t.pricing.billingTitle}
+        </h2>
+        <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 leading-7 text-slate-400">
+          {t.pricing.billing.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </section>
     </div>
   );
@@ -85,13 +100,13 @@ async function Plans({ lang, t }: { lang: Locale; t: Dictionary }) {
             <p className="mt-2 text-sm leading-6 text-slate-400">{product.description}</p>
           ) : null}
           <p className="mt-5 text-3xl font-bold text-white">
-            {formatUsd(product.basePrice)}
+            {formatUsd(product.basePrice, lang)}
             <span className="text-sm font-normal text-slate-400"> {t.pricing.perMonth}</span>
           </p>
           <p className="mt-1 text-sm text-slate-400">
             {format(t.pricing.maxRpm, { n: formatCount(product.rateLimitPerMinute, lang) })}
           </p>
-          <a href={`${config.consoleUrl}/register`} className="btn-secondary mt-6">
+          <a href={consoleLink('register', lang, product.code)} className="btn-secondary mt-6">
             {t.pricing.startWithPlan}
           </a>
         </li>
@@ -104,7 +119,7 @@ function PlansSkeleton() {
   return (
     <ul aria-busy className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {[0, 1, 2].map((index) => (
-        <li key={index} className="card h-64 animate-pulse" />
+        <li key={index} className="card h-64 animate-pulse motion-reduce:animate-none" />
       ))}
     </ul>
   );

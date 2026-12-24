@@ -1,12 +1,12 @@
 'use client';
 
-import { useActionState, type InputHTMLAttributes } from 'react';
+import { useActionState, useEffect, useRef, type InputHTMLAttributes } from 'react';
 import type vi from '@/i18n/dictionaries/vi.json';
 import { format } from '@/i18n/format-message';
 import type { Locale } from '@/i18n/locales';
 import { formatCount, formatUnitUsd, formatUsd, formatVnd } from '@/lib/format';
 import type { QuoteFormState } from './quote-form';
-import { initialQuoteState, PLAN_TYPES } from './quote-form';
+import { formValues, initialQuoteState, PLAN_TYPES } from './quote-form';
 
 type Action = (state: QuoteFormState, formData: FormData) => Promise<QuoteFormState>;
 export type EstimatorTexts = (typeof vi)['estimator'];
@@ -20,18 +20,37 @@ export function QuoteEstimator({
   action,
   lang,
   t,
+  promoCode,
 }: {
   action: Action;
   lang: Locale;
   t: EstimatorTexts;
+  /** Suggested in the coupon field; empty when there is none. */
+  promoCode?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, initialQuoteState);
+  // Offline, or after a new version of the site, the action itself fails. Uncaught,
+  // that would replace the whole page with the error page.
+  const submit: Action = async (previous, form) => {
+    try {
+      return await action(previous, form);
+    } catch {
+      return { status: 'error', values: formValues(form), message: t.noAnswer };
+    }
+  };
+  const [state, formAction, pending] = useActionState(submit, initialQuoteState);
+  const formRef = useRef<HTMLFormElement>(null);
   const fieldError = (name: string) =>
     state.status === 'invalid' ? state.fieldErrors[name] : undefined;
 
+  useEffect(() => {
+    if (state.status === 'invalid') {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [state]);
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <form action={formAction} className="card space-y-5 p-6" noValidate>
+      <form ref={formRef} action={formAction} className="card space-y-5 p-6" noValidate>
         <input type="hidden" name="lang" value={lang} />
         <fieldset>
           <legend className="label">{t.planType}</legend>
@@ -39,7 +58,7 @@ export function QuoteEstimator({
             {PLAN_TYPES.map((plan) => (
               <label
                 key={plan}
-                className="cursor-pointer rounded-xl border border-slate-700 px-3 py-2.5 text-center has-[:checked]:border-brand-500 has-[:checked]:bg-brand-500/10"
+                className="cursor-pointer rounded-xl border border-slate-700 px-3 py-2.5 text-center has-[:checked]:border-brand-500 has-[:checked]:bg-brand-500/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-400"
               >
                 <input
                   type="radio"
@@ -74,7 +93,7 @@ export function QuoteEstimator({
         <Field
           label={t.coupon}
           name="couponCode"
-          placeholder="WELCOME50"
+          placeholder={promoCode}
           defaultValue={state.values.couponCode}
           error={fieldError('couponCode')}
         />
@@ -142,30 +161,31 @@ function QuoteResult({
   t: EstimatorTexts;
 }) {
   const { quote, values } = state;
+  const tierNames: Record<string, string> = t.tierNames;
   const couponTyped = values.couponCode.trim() !== '';
   return (
     <div className="space-y-5">
       <div>
         <p className="label">{t.totalPerMonth}</p>
         <p className="mt-1 text-4xl font-bold tracking-tight text-white">
-          {formatUsd(quote.totalUsd)}
+          {formatUsd(quote.totalUsd, lang)}
         </p>
         <p className="mt-1 text-sm text-slate-400">≈ {formatVnd(quote.totalVnd, lang)}</p>
       </div>
 
       <dl className="divide-y divide-slate-800 text-sm">
-        <Row term={t.base} value={formatUsd(quote.baseAmountUsd)} />
-        <Row term={t.overage} value={formatUsd(quote.overageAmountUsd)} />
-        <Row term={t.subtotal} value={formatUsd(quote.subtotalUsd)} />
+        <Row term={t.base} value={formatUsd(quote.baseAmountUsd, lang)} />
+        <Row term={t.overage} value={formatUsd(quote.overageAmountUsd, lang)} />
+        <Row term={t.subtotal} value={formatUsd(quote.subtotalUsd, lang)} />
         <Row
           term={
             quote.appliedCouponCode
               ? format(t.discountWithCode, { code: quote.appliedCouponCode })
               : t.discount
           }
-          value={`−${formatUsd(quote.discountUsd)}`}
+          value={`−${formatUsd(quote.discountUsd, lang)}`}
         />
-        <Row term={t.vat} value={formatUsd(quote.vatUsd)} />
+        <Row term={t.vat} value={formatUsd(quote.vatUsd, lang)} />
       </dl>
 
       {couponTyped && !quote.appliedCouponCode ? (
@@ -187,13 +207,15 @@ function QuoteResult({
           </thead>
           <tbody className="divide-y divide-slate-800 text-slate-200">
             {quote.tierBreakdown.map((line) => (
-              <tr key={line.tier}>
-                <td className="py-1.5">{line.tier}</td>
+              <tr key={line.code}>
+                <td className="py-1.5">{tierNames[line.code] ?? line.tier}</td>
                 <td className="py-1.5 text-right tabular-nums">{formatCount(line.calls, lang)}</td>
                 <td className="py-1.5 text-right tabular-nums">
-                  {formatUnitUsd(line.unitPriceUsd)}
+                  {formatUnitUsd(line.unitPriceUsd, lang)}
                 </td>
-                <td className="py-1.5 text-right tabular-nums">{formatUsd(line.amountUsd)}</td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {formatUsd(line.amountUsd, lang)}
+                </td>
               </tr>
             ))}
           </tbody>

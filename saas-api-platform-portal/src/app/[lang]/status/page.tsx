@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { StatusBoard } from '@/components/status-board';
+import { AutoRefresh } from '@/components/auto-refresh';
+import { StatusBoard, StatusOutage } from '@/components/status-board';
 import { type Dictionary, getDictionary } from '@/i18n/get-dictionary';
 import { format } from '@/i18n/format-message';
 import { hasLocale, type Locale } from '@/i18n/locales';
@@ -30,22 +31,31 @@ export default async function StatusPage({ params }: PageProps<'/[lang]/status'>
         {format(t.status.lead, { seconds: STATUS_REVALIDATE_SECONDS })}
       </p>
       <div className="mt-8">
-        <Suspense fallback={<div aria-busy className="card h-80 animate-pulse" />}>
+        <Suspense
+          fallback={
+            <div aria-busy className="card h-80 animate-pulse motion-reduce:animate-none" />
+          }
+        >
           <LiveStatus lang={lang} t={t} />
         </Suspense>
       </div>
+      <AutoRefresh seconds={STATUS_REVALIDATE_SECONDS} />
     </div>
   );
 }
 
 async function LiveStatus({ lang, t }: { lang: Locale; t: Dictionary }) {
   const result = await getPublicStatus();
+  const texts = { ...t.status, duration: t.duration };
   if (!result.ok) {
     return (
-      <p role="alert" className="card p-6 text-sm text-amber-200">
-        {result.error === 'unreachable' ? t.errors.unreachable : t.errors.statusFailed}
-      </p>
+      <StatusOutage
+        message={result.error === 'unreachable' ? t.errors.unreachable : t.errors.statusFailed}
+        checkedAt={result.checkedAt}
+        lang={lang}
+        t={texts}
+      />
     );
   }
-  return <StatusBoard status={result.data} lang={lang} t={{ ...t.status, duration: t.duration }} />;
+  return <StatusBoard status={result.data} lang={lang} t={texts} />;
 }

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Dictionary } from '@/i18n/get-dictionary';
 import { type Locale, localePath } from '@/i18n/locales';
-import { config } from '@/lib/config';
+import { consoleLink } from '@/lib/config';
 import { LanguageMenu } from './language-menu';
 import { NavLink } from './nav-link';
 
@@ -35,11 +35,11 @@ export function SiteHeader({ lang, t }: { lang: Locale; t: Dictionary['nav'] }) 
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <LanguageMenu lang={lang} label={t.language} />
-          <a href={`${config.consoleUrl}/login`} className="btn-secondary px-3 py-2">
+          <a href={consoleLink('login', lang)} className="btn-secondary px-3 py-2">
             {t.signIn}
           </a>
           <a
-            href={`${config.consoleUrl}/register`}
+            href={consoleLink('register', lang)}
             className="btn-primary hidden px-3 py-2 md:inline-flex"
           >
             {t.tryFree}

@@ -57,8 +57,24 @@ describe('public data layer', () => {
     );
     const result = await getPublicStatus();
     // A code, not a sentence: each page words it in its own language.
-    expect(result).toEqual({ ok: false, error: 'unreachable' });
+    expect(result).toEqual({ ok: false, error: 'unreachable', checkedAt: expect.any(String) });
     expect(cacheLife).toHaveBeenCalledWith('seconds');
+  });
+
+  it('gives up on an API that does not answer within 5 seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    vi.stubGlobal(
+      'fetch',
+      // Like the real one, it only ends early when its signal says so.
+      vi.fn((_request: Request, init?: RequestInit) =>
+        init?.signal?.aborted
+          ? Promise.reject(new DOMException('Timed out', 'TimeoutError'))
+          : new Promise(() => {}),
+      ),
+    );
+    expect(await getPublicStatus()).toMatchObject({ ok: false, error: 'unreachable' });
+    expect(timeout).toHaveBeenCalledWith(5000);
+    timeout.mockRestore();
   });
 
   it('regenerates the status page at most every 60 seconds', async () => {

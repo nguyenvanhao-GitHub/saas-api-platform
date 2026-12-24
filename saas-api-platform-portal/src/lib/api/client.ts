@@ -9,6 +9,8 @@ export type QuoteRequest = components['schemas']['CalculateQuoteDto'];
 export type PublicStatus = components['schemas']['PublicStatusResponse'];
 export type ServiceStatus = components['schemas']['ServiceStatusResponse'];
 
+const TIMEOUT_MS = 5000;
+
 /**
  * Typed client generated from contracts/openapi.json (`npm run gen:api`).
  * The paths in `paths` include the /api/v1 prefix, so the base URL is the origin.
@@ -18,7 +20,8 @@ export const api = createClient<paths>({
   headers: { Accept: 'application/json' },
   // Look fetch up on every call rather than once at import, so the current
   // global (Next's instrumented fetch, or a test double) is the one used.
-  fetch: (request) => globalThis.fetch(request),
+  // An API that accepts the call but never answers counts as unreachable.
+  fetch: (request) => globalThis.fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
 });
 
 /**

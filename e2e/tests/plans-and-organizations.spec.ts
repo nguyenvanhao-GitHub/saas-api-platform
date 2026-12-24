@@ -79,20 +79,20 @@ test('a plan is bought at the discounted price shown, and can be cancelled', asy
     .locator('.glass-panel')
     .filter({ has: page.getByRole('heading', { name: 'Growth', exact: true }) });
   const price = card.locator('.text-3xl');
-  await expect(price).toHaveText('$49.00');
+  await expect(price).toHaveText('$49,00');
   await page.getByPlaceholder('Mã giảm giá...').fill('WELCOME50');
   await page.getByRole('button', { name: 'Áp dụng' }).click();
-  await expect(price).toHaveText('$24.50');
+  await expect(price).toHaveText('$24,50');
 
   const question = page.getByTestId('confirm-message');
   await card.getByRole('button', { name: 'Đăng ký gói này' }).click();
-  await expect(question).toContainText('$24.50');
+  await expect(question).toContainText('$24,50');
   await page.getByTestId('confirm-yes').click();
   await expect(card.getByText('Đang áp dụng mã WELCOME50')).toBeVisible();
 
   // The price is part of the plan now, not of the code typed into the page.
   await page.reload();
-  await expect(price).toHaveText('$24.50');
+  await expect(price).toHaveText('$24,50');
 
   await card.getByRole('button', { name: 'Hủy gói' }).click();
   await expect(question).toContainText('Hủy gói Growth?');

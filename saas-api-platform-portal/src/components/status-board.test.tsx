@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import ko from '@/i18n/dictionaries/ko.json';
 import vi from '@/i18n/dictionaries/vi.json';
-import { StatusBoard } from './status-board';
+import { StatusBoard, StatusOutage } from './status-board';
 
 const viTexts = { ...vi.status, duration: vi.duration };
 
@@ -74,5 +74,46 @@ describe('StatusBoard', () => {
     expect(screen.getByText(ko.status.component.DOWN)).toBeTruthy();
     expect(screen.getByText('1일 1시간')).toBeTruthy();
     expect(screen.getByText(/오후 3:00:00/)).toBeTruthy();
+  });
+
+  it('names the services it knows in the chosen language, others as the API does', () => {
+    render(
+      <StatusBoard
+        status={{
+          ...base,
+          overallStatus: 'ALL_SYSTEMS_OPERATIONAL',
+          services: [
+            {
+              name: 'Redis (rate limit, cache, sessions)',
+              category: 'CACHE',
+              status: 'OPERATIONAL',
+              latencyMs: 1,
+            },
+            { name: 'New service', category: 'GATEWAY', status: 'OPERATIONAL', latencyMs: 1 },
+          ],
+        }}
+        lang="ko"
+        t={{ ...ko.status, duration: ko.duration }}
+      />,
+    );
+    expect(screen.getByText('Redis (요청 한도, 캐시, 세션)')).toBeTruthy();
+    expect(screen.getByText('New service')).toBeTruthy();
+  });
+});
+
+describe('StatusOutage', () => {
+  it('calls an API that does not answer a major outage and says when it was checked', () => {
+    render(
+      <StatusOutage
+        message={vi.errors.unreachable}
+        checkedAt="2026-12-16T08:00:00.000Z"
+        lang="vi"
+        t={viTexts}
+      />,
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Đang có sự cố lớn');
+    expect(alert.textContent).toContain('Không kết nối được tới API');
+    expect(screen.getByText(/15:00:00/)).toBeTruthy();
   });
 });

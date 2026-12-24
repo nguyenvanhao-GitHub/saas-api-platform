@@ -1,17 +1,25 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CodeBlock } from '@/components/code-block';
 import { RequestFlow } from '@/components/request-flow';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { hasLocale, localePath } from '@/i18n/locales';
-import { config } from '@/lib/config';
+import { alternates } from '@/i18n/metadata';
+import { config, consoleLink } from '@/lib/config';
+
+/** Title and description come from the layout. */
+export async function generateMetadata({ params }: PageProps<'/[lang]'>): Promise<Metadata> {
+  const { lang } = await params;
+  return hasLocale(lang) ? { alternates: alternates(lang, '/') } : {};
+}
 
 export default async function HomePage({ params }: PageProps<'/[lang]'>) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = (await getDictionary(lang)).home;
 
-  const sample = `curl ${config.gatewayOrigin}/gw/acme/fx-rates/rates \\
+  const sample = `curl -i ${config.gatewayOrigin}/gw/acme/fx-rates/rates \\
   -H "X-API-KEY: sk_live_..."
 
 HTTP/1.1 200 OK
@@ -30,7 +38,7 @@ X-Cache: MISS`;
             </h1>
             <p className="mt-5 max-w-xl text-lg text-slate-400">{t.lead}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={`${config.consoleUrl}/register`} className="btn-primary">
+              <a href={consoleLink('register', lang)} className="btn-primary">
                 {t.createOrg}
               </a>
               <Link href={localePath(lang, '/docs/getting-started')} className="btn-secondary">

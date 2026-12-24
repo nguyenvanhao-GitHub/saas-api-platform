@@ -87,12 +87,12 @@ test('that exact request shows up in the traces with its waterfall', async () =>
   // Traces are written after the response; give the recorder a moment.
   await expect(async () => {
     await page.goto('/tracing');
-    await expect(page.getByText(requestId).first()).toBeVisible({
-      timeout: 2_000,
-    });
+    await page.getByRole('searchbox').fill(requestId);
+    await page.getByRole('button', { name: 'Tìm', exact: true }).click();
+    await expect(page.getByTitle(requestId)).toHaveCount(1, { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 
-  await page.getByText(requestId).first().click();
+  await page.getByTitle(requestId).click();
   await expect(page.getByText(`TRACE: ${requestId}`)).toBeVisible();
   await expect(page.getByText('Upstream').first()).toBeVisible();
 });

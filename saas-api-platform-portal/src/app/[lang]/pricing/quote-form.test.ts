@@ -3,7 +3,7 @@ import en from '@/i18n/dictionaries/en.json';
 import vi from '@/i18n/dictionaries/vi.json';
 import { quoteFormSchema as schemaFor } from './quote-form';
 
-const quoteFormSchema = schemaFor(vi.validation);
+const quoteFormSchema = schemaFor(vi.validation, 'vi');
 
 describe('quoteFormSchema', () => {
   it('turns form strings into the API request body', () => {
@@ -46,12 +46,42 @@ describe('quoteFormSchema', () => {
   });
 
   it('words its messages in the language it is given', () => {
-    const result = schemaFor(en.validation).safeParse({
+    const result = schemaFor(en.validation, 'en').safeParse({
       planType: 'FIXED',
       basePriceUsd: '-1',
       requestsUsed: '0',
       couponCode: '',
     });
     expect(result.error?.issues[0].message).toBe(en.validation.priceMin);
+  });
+
+  it.each([
+    { lang: 'vi', price: '49,5', requests: '15.000', expected: [49.5, 15_000] },
+    { lang: 'vi', price: '1.234,5', requests: '1.000.000', expected: [1234.5, 1_000_000] },
+    { lang: 'en', price: '49.5', requests: '15,000', expected: [49.5, 15_000] },
+    { lang: 'en', price: '1,234.5', requests: ' 15 000 ', expected: [1234.5, 15_000] },
+    // Thousands written the other way still mean thousands: requests are whole numbers.
+    { lang: 'vi', price: '49.5', requests: '15,000', expected: [49.5, 15_000] },
+  ] as const)('reads $price and $requests as $lang writes them', (row) => {
+    const parsed = schemaFor(vi.validation, row.lang).parse({
+      planType: 'TIERED',
+      basePriceUsd: row.price,
+      requestsUsed: row.requests,
+      couponCode: '',
+    });
+    expect([parsed.basePriceUsd, parsed.requestsUsed]).toEqual(row.expected);
+  });
+
+  it.each(['', '  ', 'abc', '1.2.3', '1e5'])('refuses "%s" instead of guessing', (text) => {
+    const result = quoteFormSchema.safeParse({
+      planType: 'TIERED',
+      basePriceUsd: text,
+      requestsUsed: text,
+      couponCode: '',
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      vi.validation.priceNumber,
+      vi.validation.requestsNumber,
+    ]);
   });
 });

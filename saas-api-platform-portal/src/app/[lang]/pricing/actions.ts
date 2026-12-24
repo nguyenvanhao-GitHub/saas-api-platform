@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { getDictionary } from '@/i18n/get-dictionary';
 import { DEFAULT_LOCALE, hasLocale } from '@/i18n/locales';
 import { api, problemMessage } from '@/lib/api/client';
-import { quoteFormSchema, type QuoteFormState } from './quote-form';
+import { formValues, quoteFormSchema, type QuoteFormState } from './quote-form';
 
 /**
  * Server Action behind the price estimator. Runs on the portal's server, so
@@ -20,17 +20,8 @@ export async function estimateQuote(
   const lang = typeof requested === 'string' && hasLocale(requested) ? requested : DEFAULT_LOCALE;
   const t = await getDictionary(lang);
 
-  const raw = {
-    planType: formData.get('planType'),
-    basePriceUsd: formData.get('basePriceUsd'),
-    requestsUsed: formData.get('requestsUsed'),
-    couponCode: formData.get('couponCode'),
-  };
-  const values = Object.fromEntries(
-    Object.entries(raw).map(([key, value]) => [key, typeof value === 'string' ? value : '']),
-  ) as QuoteFormState['values'];
-
-  const parsed = quoteFormSchema(t.validation).safeParse(raw);
+  const values = formValues(formData);
+  const parsed = quoteFormSchema(t.validation, lang).safeParse(values);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {

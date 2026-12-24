@@ -80,8 +80,12 @@ export function createApp() {
   });
   fx.post('/convert', (req, res) => {
     const { from, to, amount } = req.body ?? {};
-    const fromRate = from === 'VND' ? 1 : RATES_TO_VND[String(from).toUpperCase()];
-    const toRate = to === 'VND' ? 1 : RATES_TO_VND[String(to).toUpperCase()];
+    const rateOf = (currency: unknown) => {
+      const code = String(currency).toUpperCase();
+      return code === 'VND' ? 1 : RATES_TO_VND[code];
+    };
+    const fromRate = rateOf(from);
+    const toRate = rateOf(to);
     if (!fromRate || !toRate || typeof amount !== 'number' || amount < 0) {
       throw new HttpError(400, 'Body must be { from, to, amount } with known currencies');
     }
