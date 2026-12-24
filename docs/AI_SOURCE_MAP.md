@@ -279,27 +279,14 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [.env.example](<../saas-api-platform-backend/.env.example>)
 - [.lintstagedrc.json](<../saas-api-platform-backend/.lintstagedrc.json>)
 - [.prettierrc](<../saas-api-platform-backend/.prettierrc>)
-- [DEPLOYMENT.md](<../saas-api-platform-backend/DEPLOYMENT.md>)
 - [Dockerfile](<../saas-api-platform-backend/Dockerfile>)
 - [README.md](<../saas-api-platform-backend/README.md>)
-- [docker-compose.prod.yml](<../saas-api-platform-backend/docker-compose.prod.yml>)
 - [eslint.config.mjs](<../saas-api-platform-backend/eslint.config.mjs>)
 - [nest-cli.json](<../saas-api-platform-backend/nest-cli.json>)
 - [package.json](<../saas-api-platform-backend/package.json>)
 - [tsconfig.build.json](<../saas-api-platform-backend/tsconfig.build.json>)
 - [tsconfig.json](<../saas-api-platform-backend/tsconfig.json>)
 - [tsconfig.seed.json](<../saas-api-platform-backend/tsconfig.seed.json>)
-
-### `saas-api-platform-backend/deploy`
-
-- [backup-postgres.bat](<../saas-api-platform-backend/deploy/backup-postgres.bat>)
-- [backup-postgres.sh](<../saas-api-platform-backend/deploy/backup-postgres.sh>)
-- [deploy.sh](<../saas-api-platform-backend/deploy/deploy.sh>)
-- [nginx.conf](<../saas-api-platform-backend/deploy/nginx.conf>)
-
-### `saas-api-platform-backend/deploy/grafana`
-
-- [saas-prometheus-dashboard.json](<../saas-api-platform-backend/deploy/grafana/saas-prometheus-dashboard.json>)
 
 ### `saas-api-platform-backend/prisma`
 
