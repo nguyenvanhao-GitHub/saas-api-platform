@@ -346,7 +346,7 @@ jobs:
           FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
         run: test -n "$FINGERPRINT" || { echo "Set the secret VPS_FINGERPRINT"; exit 1; }
       - name: SSH and deploy with Docker Compose (see docs/deploy-vps.md)
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
