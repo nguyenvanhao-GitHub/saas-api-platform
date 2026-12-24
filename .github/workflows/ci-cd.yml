@@ -1,53 +1,362 @@
-name: CI/CD Pipeline
+name: CI/CD
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main, develop]
   pull_request:
-    branches: [ "main" ]
+    branches: [main, develop]
+
+# A new push replaces the run of a pull request. A run on main may be deploying, and
+# stopping it halfway would leave the server between two releases.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  backend-ci:
+  commits:
+    name: Commit messages (Conventional Commits)
+    # Dependabot writes longer lines than the rules allow.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx commitlint --from "$FROM" --to "$TO"
+        env:
+          FROM: ${{ github.event.pull_request.base.sha }}
+          TO: ${{ github.event.pull_request.head.sha }}
+
+  backend:
+    name: Backend (lint, types, tests, build)
+    # The restore drill needs the PostgreSQL 16 tools, the version of the server. Newer images
+    # have version 18, whose pg_restore sends a setting that a server of version 16 refuses.
+    runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: ./saas-api-platform-backend
+        working-directory: saas-api-platform-backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['16379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saas_api_platform_test?schema=public
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saas_api_platform_test?schema=public
+      REDIS_PORT: 16379
+      E2E_REDIS_PORT: 16379
+      SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saas_api_platform_shadow?schema=public
+      REDIS_HOST: localhost
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: 22
+          cache: npm
+          cache-dependency-path: saas-api-platform-backend/package-lock.json
+      - run: npm ci
       - run: npx prisma generate
-      - run: npm test
-      - run: npm run test:e2e
-      - run: npm run build
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - name: OpenAPI contract (contracts/openapi.json) is up to date
+        run: |
+          npm run openapi:export
+          git diff --exit-code ../contracts/openapi.json
+      - name: Unit tests with coverage
+        run: npm run test:cov
+      - name: Migrations match schema.prisma
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE saas_api_platform_shadow"
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_DATABASE_URL" \
+            --exit-code
+      - name: E2E tests (real PostgreSQL + Redis)
+        run: npm run test:e2e
+      - name: Verify local payment and usage reconciliation
+        run: PGPASSWORD=postgres psql -X -U postgres -h localhost -d saas_api_platform_test -v ON_ERROR_STOP=1 -f ../deploy/check-pilot.sql
+      - name: Restore synthetic fixtures into an isolated database
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/saas_api_platform_test?schema=public
+        run: node ../deploy/restore-pilot.mjs
+      - name: Build (the Docker image starts dist/main.js)
+        run: |
+          npm run build
+          test -f dist/main.js
+      - name: Local dependency failure and recovery
+        timeout-minutes: 3
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/saas_api_platform_test?schema=public
+        run: node ../deploy/fault-drill.cjs
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: saas-api-platform-backend/coverage
 
-  frontend-ci:
+  frontend:
+    name: Frontend (lint, build)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./saas-api-platform-frontend
+        working-directory: saas-api-platform-frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: 24
+          cache: npm
+          cache-dependency-path: saas-api-platform-frontend/package-lock.json
+      - run: npm ci
+      - name: API types match contracts/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code src/app/core/api/schema.d.ts
+      - run: npm run lint
+      - name: Unit tests (Jest)
+        run: npm test -- --ci
+      - run: npm run build:prod
+      - name: The production bundle carries no demo password
+        run: "! grep -rqE 'Admin@123456|Dev@123456|Viewer@123456' dist/"
+
+  portal:
+    name: Portal (Next.js lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: saas-api-platform-portal
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: saas-api-platform-portal/package-lock.json
+      - run: npm ci
+      - name: API types match contracts/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code src/lib/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build (no API reachable, as in the Docker build)
+        run: npm run build
+
+  sample-upstream:
+    name: Sample upstream (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/sample-upstream
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/sample-upstream/package-lock.json
+      - run: npm ci
+      - name: Tests (supertest against the Express app)
+        run: npm test
       - run: npm run build
 
-  deploy-ec2:
-    needs: [backend-ci, frontend-ci]
+  deploy-config:
+    name: Deploy config (production compose file and Caddyfile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: docker-compose.prod.yml resolves with the example environment
+        run: docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod.example config --quiet
+      - run: docker compose -f docker-compose.test.yml config --quiet
+      - run: node deploy/check-production.mjs
+      - run: node --test deploy/*.test.mjs
+      - name: No unreviewed high or critical advisory in production dependencies
+        run: >-
+          node deploy/check-dependencies.mjs saas-api-platform-backend saas-api-platform-frontend
+          saas-api-platform-portal services/sample-upstream
+      - name: Caddyfile is valid
+        run: |
+          docker run --rm \
+            -e APP_DOMAIN=app.example.com -e SITE_DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
+            -v "$PWD/deploy/caddy:/etc/caddy:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  e2e:
+    name: E2E (Playwright against the full Docker Compose stack)
+    needs: [backend, frontend, portal]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack (nginx on :80)
+        env:
+          # The tests sign up more often than the five times a minute one address may.
+          THROTTLE_ENABLED: 'false'
+        run: docker compose up -d --build
+      - name: Wait for the console, the API and the public site
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost/api/v1/health > /dev/null && curl -fsS http://localhost/ > /dev/null \
+              && curl -fsS http://localhost:3001/vi > /dev/null; then
+              echo "stack is up"; exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color --tail 100
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run typecheck
+      # Before anything opens the pricing page, which keeps the plans it found for an hour.
+      - name: Load the demo plans and coupon (the purchase test needs them)
+        run: docker compose exec -T backend npm run prisma:seed:prod
+      - name: Check public routes and all dependencies through nginx
+        run: |
+          for i in $(seq 1 12); do
+            if node deploy/check-stack.mjs http://127.0.0.1 http://127.0.0.1:3001; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Isolated production database and credential smoke test
+        run: node deploy/check-production.mjs --drill
+      - name: Run the browser tests
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost
+          E2E_UPSTREAM_URL: http://sample-upstream:4000
+        run: npx playwright test
+      - name: The production Caddyfile in front of the stack
+        run: |
+          network=$(docker inspect "$(docker compose ps -q backend)" \
+            --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}')
+          docker run -d --name caddy-check --network "$network" -p 127.0.0.1:8443:443 \
+            -e APP_DOMAIN=app.localhost -e SITE_DOMAIN=site.localhost -e ACME_EMAIL=ci@example.com \
+            -v "$PWD/deploy/caddy:/etc/caddy:ro" caddy:2-alpine
+          node deploy/check-proxy.mjs 8443
+      - name: Requests wait while the backend restarts
+        run: |
+          docker compose restart backend &
+          for i in $(seq 1 30); do
+            curl -fsSk --max-time 60 --resolve app.localhost:8443:127.0.0.1 \
+              https://app.localhost:8443/api/v1/live > /dev/null
+            sleep 1
+          done
+          wait
+      - name: Collect container logs
+        if: failure()
+        run: |
+          docker compose logs --no-color > e2e/compose.log
+          docker logs caddy-check >> e2e/compose.log 2>&1 || true
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/compose.log
+      - name: Stop the stack
+        if: always()
+        run: |
+          docker rm -f caddy-check || true
+          docker compose down -v
+
+  images:
+    name: Build and publish the release images
+    needs: [backend, frontend, portal, sample-upstream, deploy-config, e2e]
+    # The host names are built into the console and the portal, so without them there is
+    # nothing to publish. Never on a pull request: its code is not reviewed yet.
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name == 'push'
+      && vars.APP_DOMAIN != '' && vars.SITE_DOMAIN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sign in to the GitHub registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push the images, and write the manifest for deploy/release.mjs
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+          PROMO_CODE: ${{ vars.PROMO_CODE }}
+          SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+        run: node deploy/publish.mjs "ghcr.io/$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SHA.json"
+      - name: Upload the manifest for the operator to approve
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: ${{ github.sha }}.json
+          if-no-files-found: error
+          retention-days: 90
+
+  deploy:
+    name: Deploy to the VPS
+    needs: images
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    environment: production
+    concurrency: deploy-production
     steps:
-      - name: SSH and Deploy with Docker Compose
+      - name: The host key of the server is known
+        env:
+          FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+        run: test -n "$FINGERPRINT" || { echo "Set the secret VPS_FINGERPRINT"; exit 1; }
+      - name: SSH and deploy with Docker Compose (see docs/deploy-vps.md)
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
+          # The default of 10 minutes is shorter than a slow release.
+          command_timeout: 40m
           script: |
+            set -e
             cd ~/saas-api-platform
-            git pull origin main
-            docker compose up -d --build
+            git fetch --depth 1 origin ${{ github.sha }}
+            git switch --detach ${{ github.sha }}
+            node deploy/release.mjs --apply ${{ github.sha }}

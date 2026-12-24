@@ -1,0 +1,198 @@
+{
+  "meta": {
+    "title": "SaaS API Platform — multi-tenant API gateway",
+    "description": "Put your API behind a gateway: API key authentication, rate limiting, personal data masking, caching and usage-based billing."
+  },
+  "nav": {
+    "pricing": "Pricing",
+    "docs": "Docs",
+    "status": "Status",
+    "signIn": "Sign in",
+    "tryFree": "Try it free",
+    "main": "Main",
+    "mainMobile": "Main (mobile)",
+    "skip": "Skip to content",
+    "language": "Language"
+  },
+  "footer": {
+    "tagline": "SaaS API Platform · multi-tenant API gateway",
+    "label": "Footer",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "support": "Support"
+  },
+  "home": {
+    "eyebrow": "Multi-tenant API gateway",
+    "title": "Ship your API without writing the protection layer yourself",
+    "lead": "Register your backend and hand out API keys to your customers. The gateway handles authentication, rate limits, personal data masking, caching and billing.",
+    "createOrg": "Create a free organization",
+    "readGuide": "Read the 5-minute guide",
+    "sampleLabel": "Calling an API through the gateway",
+    "flowTitle": "How a request goes through the gateway",
+    "flowLead": "The first six steps run before the request reaches your backend; PII masking runs on your backend's answer. A step that refuses a request answers with an RFC 9457 error and a specific error code.",
+    "featuresTitle": "What is included",
+    "pricingTitle": "Want to know what your traffic would cost?",
+    "pricingBody": "The pricing page has an estimator that uses the platform's own billing engine.",
+    "pricingCta": "See pricing",
+    "pipeline": [
+      { "step": "Routing", "detail": "/gw/{organization}/{api}/…" },
+      { "step": "IP firewall", "detail": "Organization and platform CIDR rules" },
+      { "step": "API key", "detail": "SHA-256 hash, scope, IP, expiry" },
+      { "step": "Rate limit", "detail": "Token bucket in Redis" },
+      { "step": "GET cache", "detail": "Answers at once while fresh" },
+      { "step": "Circuit breaker", "detail": "Opens when the upstream keeps failing" },
+      { "step": "Upstream", "detail": "Streamed to your backend, with a timeout" },
+      { "step": "PII masking", "detail": "Per endpoint policy" }
+    ],
+    "features": [
+      {
+        "title": "API keys stored as hashes",
+        "body": "A key is shown exactly once, when it is created. Limit it to some APIs or IP ranges and give it an expiry date."
+      },
+      {
+        "title": "Exact rate limits",
+        "body": "A token bucket runs atomically in Redis. Once the key is accepted, the response carries X-RateLimit-Remaining; going over returns 429 with Retry-After."
+      },
+      {
+        "title": "Personal data masking",
+        "body": "Turned on per endpoint: emails, phone numbers and card numbers in responses are masked before they reach the client."
+      },
+      {
+        "title": "Upstream failures handled",
+        "body": "A per-API timeout returns 504, and a circuit breaker opens after 5 failures in a row and tries again after 30 seconds."
+      },
+      {
+        "title": "Every request traced",
+        "body": "Traces with a timing waterfall, p95 per API, live logs over Socket.IO and alerts when the quota is nearly used."
+      },
+      {
+        "title": "Usage-based billing",
+        "body": "Fixed, metered or tiered plans, coupons, VAT, VietQR payment and PDF invoices."
+      }
+    ]
+  },
+  "pricing": {
+    "metaDescription": "Monthly API plans and an estimator that prices your request volume, VAT and coupons included.",
+    "title": "Pricing",
+    "lead": "Each plan has a monthly fee and a requests-per-minute limit. Fixed plans include every call; metered and tiered plans include 1,000 calls a month and bill the rest per call. Listed prices exclude 10% VAT; the estimator below includes it.",
+    "plansHeading": "Plans",
+    "estimatorTitle": "Cost estimator",
+    "couponHint": "Try the code {code} to see a discount applied.",
+    "perMonth": "/ month",
+    "maxRpm": "Up to {n} requests per minute",
+    "rpmNote": "The plan's limit counts all API keys of the organization together. Each key and each API also has a limit of its own: a new key starts at 60 requests per minute, and you can raise it in the console.",
+    "billingTitle": "What is billed",
+    "billing": [
+      "Only successful calls count: answered with 2xx and delivered to the client in full. Calls that the gateway refuses or that fail are free.",
+      "An answer from the gateway's cache counts as a call too.",
+      "Metered plans: the first 1,000 calls of the month are free, then $0.005 per call. Tiered plans: the first 1,000 are free, then $0.005 per call up to 10,000 and $0.003 after that.",
+      "An organization has one plan at a time. Buying another plan ends the current one at once, and you pay each monthly fee only for the time you had that plan.",
+      "Months follow UTC. The invoice is issued after the month has ended and adds 10% VAT."
+    ],
+    "startWithPlan": "Start with this plan",
+    "noPlans": "No plans have been published yet.",
+    "planTypes": { "FIXED": "Fixed", "METERED": "Metered", "TIERED": "Tiered" }
+  },
+  "estimator": {
+    "planType": "Plan type",
+    "plans": {
+      "FIXED": { "name": "Fixed", "hint": "One price every month" },
+      "METERED": { "name": "Metered", "hint": "1,000 free requests, then $0.005" },
+      "TIERED": { "name": "Tiered", "hint": "The more you use, the lower the unit price" }
+    },
+    "basePrice": "Monthly plan price (USD)",
+    "requests": "Expected requests per month",
+    "coupon": "Coupon code (optional)",
+    "calculating": "Calculating…",
+    "calculate": "Calculate cost",
+    "resultLabel": "Quote",
+    "intro": "Pick a plan type and a request volume, then press \"Calculate cost\". The quote comes from the API's own billing engine, with 10% VAT and coupons.",
+    "totalPerMonth": "Total per month",
+    "base": "Plan fee",
+    "overage": "Overage",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "discountWithCode": "Discount ({code})",
+    "vat": "VAT 10%",
+    "couponNotApplied": "The code \"{code}\" cannot be used (it does not exist, has expired or has no uses left), so no discount was applied.",
+    "tiers": "Breakdown by tier",
+    "tierNames": {
+      "FIXED": "Included in the fixed plan",
+      "METERED_INCLUDED": "Included free (0 – 1,000)",
+      "METERED_OVERAGE": "Metered (over 1,000)",
+      "TIERED_1": "Tier 1 (0 – 1,000)",
+      "TIERED_2": "Tier 2 (1,001 – 10,000)",
+      "TIERED_3": "Tier 3 (10,001 and up)"
+    },
+    "thTier": "Tier",
+    "thRequests": "Requests",
+    "thUnit": "Unit price",
+    "thAmount": "Amount",
+    "failed": "Could not calculate the quote, please try again.",
+    "noAnswer": "The page could not send the request. Check your connection or reload the page, then try again."
+  },
+  "validation": {
+    "planType": "Choose a plan type",
+    "priceNumber": "Enter the plan price as a number",
+    "priceMin": "The plan price cannot be negative",
+    "priceMax": "The plan price can be at most 100,000 USD",
+    "requestsNumber": "Enter the number of requests as a number",
+    "requestsInt": "The number of requests must be a whole number",
+    "requestsMin": "The number of requests cannot be negative",
+    "requestsMax": "At most 1 billion requests per month",
+    "couponMax": "Coupon codes have at most 32 characters",
+    "couponChars": "Coupon codes contain only letters, digits, - and _"
+  },
+  "status": {
+    "title": "System status",
+    "metaDescription": "Current state of the API gateway and the services it depends on.",
+    "lead": "Live checks of the gateway and the services it needs. Results are renewed at most every {seconds} seconds, and an open page updates itself.",
+    "services": {
+      "PostgreSQL": "Database (PostgreSQL)",
+      "Redis (rate limit, cache, sessions)": "Redis (rate limits, cache, sessions)",
+      "MongoDB (request logs)": "MongoDB (request logs)",
+      "API Gateway": "API gateway"
+    },
+    "overall": {
+      "ALL_SYSTEMS_OPERATIONAL": "All services are operating normally",
+      "DEGRADED_PERFORMANCE": "Some services are degraded",
+      "MAJOR_OUTAGE": "Major outage in progress"
+    },
+    "component": { "OPERATIONAL": "Operational", "DEGRADED": "Degraded", "DOWN": "Down" },
+    "uptime": "Uptime",
+    "avgLatency": "Average check latency",
+    "operational": "Services operational",
+    "updatedAt": "Updated {time} (Vietnam time)"
+  },
+  "duration": {
+    "daysHours": "{d} d {h} h",
+    "hoursMinutes": "{h} h {m} min",
+    "minutes": "{m} min"
+  },
+  "docs": {
+    "label": "Docs",
+    "title": "Developer docs",
+    "metaDescription": "How to integrate with the API gateway: authentication, rate limits, caching, PII masking, error codes and webhooks.",
+    "intro": "These pages describe how to call your API through the gateway. The management API (creating APIs, keys, policies) is documented as OpenAPI at",
+    "introLink": "the backend's /docs",
+    "overview": "Overview",
+    "prevNext": "Previous and next page"
+  },
+  "legal": {
+    "draftTitle": "Draft",
+    "draft": "This document is a draft that awaits legal review. It is not in force yet.",
+    "prevailing": "If the language versions differ, the Vietnamese version prevails.",
+    "updated": "Updated on {date}"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The link may have changed or never existed.",
+    "home": "Back to the home page",
+    "docs": "Read the docs"
+  },
+  "errors": {
+    "unreachable": "Could not reach the API. Please try again in a few minutes.",
+    "productsFailed": "The API returned an error while listing the plans.",
+    "statusFailed": "The API returned an error while reading the system status."
+  }
+}

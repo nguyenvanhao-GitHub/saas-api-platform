@@ -1,26 +1,29 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Coupon } from '../models';
+import { ApiResponse, Coupon, CouponCheck, CreateCouponDto } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class CouponService {
-  private readonly apiUrl = `${environment.apiBaseUrl}/coupons`;
+  private http = inject(HttpClient);
 
-  constructor(private http: HttpClient) {}
+  private readonly apiUrl = `${environment.apiBaseUrl}/coupons`;
 
   getAllCoupons(): Observable<ApiResponse<Coupon[]>> {
     return this.http.get<ApiResponse<Coupon[]>>(this.apiUrl);
   }
 
-  validateCoupon(code: string, originalPrice: number): Observable<ApiResponse<Coupon>> {
-    return this.http.post<ApiResponse<Coupon>>(`${this.apiUrl}/validate`, { code, originalPrice });
+  validateCoupon(code: string, originalPrice: number): Observable<ApiResponse<CouponCheck>> {
+    return this.http.post<ApiResponse<CouponCheck>>(`${this.apiUrl}/validate`, {
+      code,
+      originalPrice,
+    });
   }
 
-  createCoupon(data: Partial<Coupon>): Observable<ApiResponse<Coupon>> {
+  createCoupon(data: CreateCouponDto): Observable<ApiResponse<Coupon>> {
     return this.http.post<ApiResponse<Coupon>>(this.apiUrl, data);
   }
 

@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AnalyticsOverview, ApiResponse } from '../models';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AnalyticsService {
   private http = inject(HttpClient);

@@ -1,0 +1,43 @@
+# Weekly updates, one pull request per folder for compatible versions.
+# Major versions are left out: they are planned and tested as work of their own.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /saas-api-platform-backend
+      - /saas-api-platform-frontend
+      - /saas-api-platform-portal
+      - /services/sample-upstream
+      - /e2e
+    schedule:
+      interval: weekly
+    groups:
+      compatible:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # Base images of the Dockerfiles and the images of the compose files. A new major version
+  # of a database needs a migration of its data, so majors are left out here as well.
+  - package-ecosystem: docker
+    directories:
+      - /saas-api-platform-backend
+      - /saas-api-platform-frontend
+      - /saas-api-platform-portal
+      - /services/sample-upstream
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

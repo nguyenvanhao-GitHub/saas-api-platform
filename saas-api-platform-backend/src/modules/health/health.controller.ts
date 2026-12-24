@@ -1,97 +1,143 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ok } from '../../core/http/api-response';
+import { Response } from 'express';
+import { Public } from '../../shared/auth/decorators';
+import { ok } from '../../shared/http/api-response';
+import { ApiOkEnvelope } from '../../shared/http/openapi';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+import { RedisService } from '../../shared/redis/redis.service';
+import { TelemetryMongoService } from '../observability/telemetry/telemetry-mongo.service';
+import {
+  LivenessResponse,
+  OverallStatus,
+  PublicStatusResponse,
+  ReadinessResponse,
+  ServiceStatusResponse,
+} from './health.responses';
 
-@ApiTags('Health & Public Status')
+type ComponentCheck = ServiceStatusResponse;
+
+async function timed(check: () => Promise<boolean>): Promise<{ healthy: boolean; ms: number }> {
+  const started = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), 1500);
+  });
+  try {
+    const healthy = await Promise.race([check(), deadline]);
+    return { healthy, ms: Date.now() - started };
+  } catch {
+    return { healthy: false, ms: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Real dependency checks; nothing on the public status page is hard-coded. */
+@ApiTags('Health')
 @Controller()
 export class HealthController {
-  @Get('health')
-  @ApiOperation({ summary: 'System health check' })
-  checkHealth() {
-    return ok(
-      {
-        status: 'UP',
-        version: '1.0.0',
-        runtime: 'NestJS 10 / Node.js',
-        timestamp: Date.now(),
-      },
-      'Hệ thống SaaS API Platform đang hoạt động bình thường',
-    );
-  }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+    private readonly telemetry: TelemetryMongoService,
+  ) {}
 
-  @Get('public/status')
-  @ApiOperation({ summary: 'Public system status and uptime overview' })
-  getPublicStatus() {
-    const services = [
+  private async checks(): Promise<ComponentCheck[]> {
+    const [db, cache, logs] = await Promise.all([
+      timed(async () => {
+        await this.prisma.$queryRaw`SELECT 1`;
+        return true;
+      }),
+      timed(() => this.redis.ping()),
+      timed(() => this.telemetry.ping()),
+    ]);
+    // In production no call passes without the rate limiter, and that needs Redis.
+    const withoutRedis = process.env.NODE_ENV === 'production' ? 'DOWN' : 'DEGRADED';
+    return [
       {
-        name: 'API Gateway (Redis Token Bucket)',
-        category: 'GATEWAY',
-        status: 'OPERATIONAL',
-        latencyMs: 11,
-        uptime: '99.99%',
-      },
-      {
-        name: 'PostgreSQL 16 + Prisma Engine',
+        name: 'PostgreSQL',
         category: 'DATABASE',
-        status: 'OPERATIONAL',
-        latencyMs: 3,
-        uptime: '100.00%',
+        status: db.healthy ? 'OPERATIONAL' : 'DOWN',
+        latencyMs: db.ms,
       },
       {
-        name: 'Redis Cache & Token Blacklist',
+        name: 'Redis (rate limit, cache, sessions)',
         category: 'CACHE',
-        status: 'OPERATIONAL',
-        latencyMs: 1,
-        uptime: '100.00%',
+        status: cache.healthy ? 'OPERATIONAL' : 'DEGRADED',
+        latencyMs: cache.ms,
       },
+      ...(this.telemetry.isConfigured()
+        ? [
+            {
+              name: 'MongoDB (request logs)',
+              category: 'TELEMETRY',
+              status: logs.healthy ? ('OPERATIONAL' as const) : ('DEGRADED' as const),
+              latencyMs: logs.ms,
+            },
+          ]
+        : []),
       {
-        name: 'Socket.IO Realtime Telemetry Hub',
-        category: 'REALTIME',
-        status: 'OPERATIONAL',
-        latencyMs: 6,
-        uptime: '99.99%',
-      },
-      {
-        name: 'Stripe International Payments',
-        category: 'PAYMENTS',
-        status: 'OPERATIONAL',
-        latencyMs: 82,
-        uptime: '99.95%',
-      },
-      {
-        name: 'VietQR Banking Settlement',
-        category: 'PAYMENTS',
-        status: 'OPERATIONAL',
-        latencyMs: 39,
-        uptime: '99.98%',
-      },
-      {
-        name: 'Developer Webhook HMAC Dispatcher',
-        category: 'WEBHOOKS',
-        status: 'OPERATIONAL',
-        latencyMs: 14,
-        uptime: '99.99%',
-      },
-      {
-        name: 'AWS S3 / MinIO PDF Invoices Storage',
-        category: 'STORAGE',
-        status: 'OPERATIONAL',
-        latencyMs: 26,
-        uptime: '100.00%',
+        name: 'API Gateway',
+        category: 'GATEWAY',
+        status: !db.healthy ? 'DOWN' : cache.healthy ? 'OPERATIONAL' : withoutRedis,
+        // Not measured itself: it can answer once both of these have.
+        latencyMs: Math.max(db.ms, cache.ms),
       },
     ];
+  }
 
-    return ok(
-      {
-        overallStatus: 'ALL_SYSTEMS_OPERATIONAL',
-        overallUptime: '99.98%',
-        avgLatencyMs: 23,
-        servicesCount: services.length,
-        services,
-        lastUpdated: new Date().toISOString(),
-        activeIncidents: [],
-      },
-      'Tải trạng thái hệ thống thành công',
+  @Public()
+  @Get('live')
+  @ApiOperation({ summary: 'Whether the process answers at all' })
+  @ApiOkEnvelope(LivenessResponse)
+  live() {
+    return ok({ status: 'UP' });
+  }
+
+  /** Readiness for Docker and load balancers. Requires PostgreSQL and Redis. */
+  @Public()
+  @Get('health')
+  @ApiOperation({ summary: 'Whether PostgreSQL and Redis answer too; 503 if not' })
+  @ApiOkEnvelope(ReadinessResponse)
+  @ApiOkEnvelope(ReadinessResponse, { status: 503 })
+  async health(@Res({ passthrough: true }) res: Response) {
+    const components = await this.checks();
+    const down = components.some(
+      (c) => c.status === 'DOWN' || (c.category === 'CACHE' && c.status === 'DEGRADED'),
     );
+    res.status(down ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.OK);
+    return ok({
+      status: down ? 'DOWN' : 'UP',
+      uptimeSeconds: Math.round(process.uptime()),
+      components,
+    });
+  }
+
+  @Public()
+  @Get('public/status')
+  @ApiOperation({ summary: 'Public status page data' })
+  @ApiOkEnvelope(PublicStatusResponse)
+  async publicStatus() {
+    const services = await this.checks();
+    const overallStatus: OverallStatus = services.some((s) => s.status === 'DOWN')
+      ? 'MAJOR_OUTAGE'
+      : services.some((s) => s.status === 'DEGRADED')
+        ? 'DEGRADED_PERFORMANCE'
+        : 'ALL_SYSTEMS_OPERATIONAL';
+    const measured = services.filter((s) => s.category !== 'GATEWAY');
+    const uptimeSeconds = Math.round(process.uptime());
+    const hours = Math.floor(uptimeSeconds / 3600);
+    const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+    const body: PublicStatusResponse = {
+      overallStatus,
+      uptimeSeconds,
+      overallUptime: `${hours}h ${minutes}m since last restart`,
+      avgLatencyMs: Math.round(measured.reduce((sum, s) => sum + s.latencyMs, 0) / measured.length),
+      servicesCount: services.length,
+      services,
+      lastUpdated: new Date().toISOString(),
+    };
+    return ok(body);
   }
 }

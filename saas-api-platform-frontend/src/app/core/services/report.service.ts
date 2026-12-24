@@ -1,16 +1,16 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AdminDashboard, ApiResponse, DeveloperDashboard } from '../models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ReportService {
-  private readonly apiUrl = `${environment.apiBaseUrl}/reports`;
+  private http = inject(HttpClient);
 
-  constructor(private http: HttpClient) {}
+  private readonly apiUrl = `${environment.apiBaseUrl}/reports`;
 
   getAdminDashboard(): Observable<ApiResponse<AdminDashboard>> {
     return this.http.get<ApiResponse<AdminDashboard>>(`${this.apiUrl}/admin/dashboard`);

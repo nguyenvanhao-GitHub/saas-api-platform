@@ -1,0 +1,15 @@
+[Unit]
+Description=Look at the SaaS platform and report problems
+Documentation=file:///home/deploy/saas-api-platform/docs/deploy-vps.md
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/home/deploy/saas-api-platform
+ExecStart=/usr/bin/env node deploy/watch.mjs
+StateDirectory=saas-platform
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=2min

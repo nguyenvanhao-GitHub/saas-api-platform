@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the newest backup of the SaaS database every Sunday
+
+[Timer]
+OnCalendar=Sun 04:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

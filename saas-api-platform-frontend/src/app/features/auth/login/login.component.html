@@ -1,0 +1,98 @@
+<form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+  <h1>{{ i18n.t('auth.welcome') }}</h1>
+  <p class="access-desc">{{ i18n.t('auth.login_sub') }}</p>
+  @if (errorMessage() || ended()) {
+    <p class="access-feedback" role="alert">{{ errorMessage() || i18n.t('session.ended') }}</p>
+  }
+
+  <div class="access-field">
+    <div class="access-label">
+      <label for="access-email">{{ i18n.t('auth.email') }}</label>
+    </div>
+    <div class="access-input">
+      <app-access-icon name="mail" />
+      <input
+        id="access-email"
+        formControlName="email"
+        (input)="needsOtp.set(false)"
+        type="email"
+        autocomplete="email"
+        required
+        maxlength="64"
+        placeholder="name@example.com"
+        autocapitalize="none"
+      />
+    </div>
+  </div>
+  <div class="access-field">
+    <div class="access-label">
+      <label for="access-password">{{ i18n.t('auth.password') }}</label><a
+        routerLink="/forgot-password"
+        class="access-link"
+        [state]="{ email: loginForm.value.email }"
+        >{{ i18n.t('mail.forgot') }}</a
+      >
+    </div>
+    <div class="access-input">
+      <app-access-icon name="lock" />
+      <input
+        id="access-password"
+        formControlName="password"
+        [type]="visible() ? 'text' : 'password'"
+        autocomplete="current-password"
+        required
+        maxlength="72"
+        placeholder="••••••••"
+      />
+      <button
+        type="button"
+        (click)="visible.set(!visible())"
+        [attr.aria-label]="i18n.t(visible() ? 'access.hide' : 'access.show')"
+        [attr.aria-pressed]="visible()"
+      >
+        <app-access-icon [name]="visible() ? 'hidden' : 'eye'" />
+      </button>
+    </div>
+  </div>
+  @if (needsOtp()) {
+    <div class="access-field">
+      <div class="access-label">
+        <label for="admin-otp">{{ i18n.t('access.otp') }}</label>
+      </div>
+      <div class="access-input">
+        <app-access-icon name="key" /><input
+          #otpField
+          id="admin-otp"
+          type="text"
+          formControlName="otp"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="one-time-code"
+          required
+          placeholder="000000"
+        />
+      </div>
+    </div>
+  }
+  <button type="submit" [disabled]="isLoading()" class="access-primary">
+    {{ i18n.t(isLoading() ? 'access.working' : 'auth.btn_login') }}<app-access-icon name="arrow" />
+  </button>
+  <p class="access-bottom">
+    {{ i18n.t('auth.no_account') }}
+    <a
+      class="access-link"
+      routerLink="/register"
+      queryParamsHandling="preserve"
+      [preserveFragment]="true"
+      >{{ i18n.t('auth.reg_link') }}</a
+    >
+  </p>
+  @if (demoAccounts.length) {
+    <details class="access-demo">
+      <summary>{{ i18n.t('auth.demo_hint') }}</summary>
+      @for (account of demoAccounts; track account.email) {
+        <button type="button" (click)="fillDemo(account)">{{ account.label }}</button>
+      }
+    </details>
+  }
+</form>

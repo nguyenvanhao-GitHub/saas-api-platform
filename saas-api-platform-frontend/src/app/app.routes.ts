@@ -1,13 +1,16 @@
 import { Routes } from '@angular/router';
-import { authGuard, adminGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, guestGuard, permissionGuard } from './core/guards/auth.guard';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 import { MainLayoutComponent } from './layouts/main-layout/main-layout.component';
 
+/** `title` is the key of a text; PageTitleStrategy shows it in the browser tab. */
 export const routes: Routes = [
   // Public Status Page (Unauthenticated)
   {
     path: 'status',
-    loadComponent: () => import('./pages/public/status/status.component').then(m => m.PublicStatusComponent)
+    title: 'nav.status',
+    loadComponent: () =>
+      import('./features/public/status/status.component').then((m) => m.PublicStatusComponent),
   },
 
   // Auth Layout Routes
@@ -18,13 +21,25 @@ export const routes: Routes = [
       { path: '', redirectTo: 'login', pathMatch: 'full' },
       {
         path: 'login',
-        loadComponent: () => import('./pages/auth/login/login.component').then(m => m.LoginComponent)
+        title: 'auth.login_title',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/login/login.component').then((m) => m.LoginComponent),
+      },
+      {
+        path: 'forgot-password',
+        title: 'access.reset',
+        loadComponent: () =>
+          import('./features/auth/recovery.component').then((m) => m.RecoveryComponent),
       },
       {
         path: 'register',
-        loadComponent: () => import('./pages/auth/register/register.component').then(m => m.RegisterComponent)
-      }
-    ]
+        title: 'auth.register_title',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/register/register.component').then((m) => m.RegisterComponent),
+      },
+    ],
   },
 
   // Main Dashboard Layout Routes (Protected by AuthGuard)
@@ -33,125 +48,212 @@ export const routes: Routes = [
     component: MainLayoutComponent,
     canActivate: [authGuard],
     children: [
+      // Shows nothing. A page is rebuilt by passing through it, see core/utils/reenter.ts.
+      { path: 'switching-organization', children: [] },
       // Developer Portal Routes
       {
         path: 'dashboard',
-        loadComponent: () => import('./pages/developer/dashboard/dashboard.component').then(m => m.DeveloperDashboardComponent)
+        title: 'nav.dashboard',
+        loadComponent: () =>
+          import('./features/observability/dashboard/dashboard.component').then(
+            (m) => m.DeveloperDashboardComponent,
+          ),
       },
       {
         path: 'marketplace',
-        loadComponent: () => import('./pages/developer/marketplace/marketplace.component').then(m => m.MarketplaceComponent)
+        title: 'nav.marketplace',
+        loadComponent: () =>
+          import('./features/billing/marketplace/marketplace.component').then(
+            (m) => m.MarketplaceComponent,
+          ),
+      },
+      // API gateway (scoped to the active organization)
+      {
+        path: 'apis',
+        title: 'nav.apis',
+        canActivate: [permissionGuard('upstream:read')],
+        loadComponent: () =>
+          import('./features/gateway/upstream-apis.page').then((m) => m.UpstreamApisPage),
+      },
+      {
+        path: 'api-keys',
+        title: 'nav.api_keys',
+        canActivate: [permissionGuard('apikey:read')],
+        loadComponent: () => import('./features/gateway/api-keys.page').then((m) => m.ApiKeysPage),
+      },
+      {
+        path: 'endpoint-policies',
+        title: 'nav.endpoint_policies',
+        canActivate: [permissionGuard('upstream:read')],
+        loadComponent: () =>
+          import('./features/gateway/endpoint-policies.page').then((m) => m.EndpointPoliciesPage),
+      },
+      {
+        path: 'firewall',
+        title: 'nav.firewall',
+        canActivate: [permissionGuard('firewall:read')],
+        data: { scope: 'org' },
+        loadComponent: () =>
+          import('./features/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
       },
       {
         path: 'playground',
-        loadComponent: () => import('./pages/developer/playground/playground.component').then(m => m.PlaygroundComponent)
+        title: 'nav.playground',
+        loadComponent: () =>
+          import('./features/gateway/playground.page').then((m) => m.PlaygroundPage),
+      },
+      {
+        path: 'live-logs',
+        title: 'nav.live_logs',
+        canActivate: [permissionGuard('usage:read')],
+        loadComponent: () =>
+          import('./features/observability/live-logs.page').then((m) => m.LiveLogsComponent),
       },
       {
         path: 'webhooks',
-        loadComponent: () => import('./pages/developer/webhooks/webhooks.component').then(m => m.WebhooksComponent)
+        title: 'nav.webhooks',
+        loadComponent: () =>
+          import('./features/webhooks/endpoints/webhooks.component').then(
+            (m) => m.WebhooksComponent,
+          ),
       },
       {
         path: 'invoices',
-        loadComponent: () => import('./pages/developer/invoices/invoices.component').then(m => m.InvoicesComponent)
+        title: 'nav.invoices',
+        loadComponent: () =>
+          import('./features/billing/invoices/invoices.component').then((m) => m.InvoicesComponent),
       },
       {
         path: 'profile',
-        loadComponent: () => import('./pages/developer/profile/profile.component').then(m => m.ProfileComponent)
+        title: 'nav.profile',
+        loadComponent: () =>
+          import('./features/identity/profile/profile.component').then((m) => m.ProfileComponent),
       },
       {
         path: 'alerts',
-        loadComponent: () => import('./pages/developer/alerts/alerts.component').then(m => m.AlertsComponent)
+        title: 'nav.alerts',
+        loadComponent: () =>
+          import('./features/observability/alerts/alerts.component').then((m) => m.AlertsComponent),
       },
       {
         path: 'teams',
-        loadComponent: () => import('./pages/developer/teams/teams.component').then(m => m.TeamsComponent)
-      },
-      {
-        path: 'mock-apis',
-        loadComponent: () => import('./pages/developer/mock-apis/mock-apis.component').then(m => m.MockApisComponent)
-      },
-      {
-        path: 'ai-copilot',
-        loadComponent: () => import('./pages/developer/ai-copilot/ai-copilot.component').then(m => m.AiCopilotComponent)
-      },
-      {
-        path: 'sdk-generator',
-        loadComponent: () => import('./pages/developer/sdk-generator/sdk-generator.component').then(m => m.SdkGeneratorComponent)
+        title: 'nav.teams',
+        canActivate: [permissionGuard('member:read')],
+        loadComponent: () =>
+          import('./features/identity/teams/teams.component').then((m) => m.TeamsComponent),
       },
       {
         path: 'tracing',
-        loadComponent: () => import('./pages/developer/tracing/tracing.component').then(m => m.TracingComponent)
+        title: 'nav.tracing',
+        canActivate: [permissionGuard('usage:read')],
+        loadComponent: () =>
+          import('./features/observability/tracing/tracing.component').then(
+            (m) => m.TracingComponent,
+          ),
       },
       {
-        path: 'traffic-replay',
-        loadComponent: () => import('./pages/developer/traffic-replay/traffic-replay.component').then(m => m.TrafficReplayComponent)
-      },
-      {
-        path: 'compliance',
-        loadComponent: () => import('./pages/developer/compliance/compliance.component').then(m => m.ComplianceComponent)
-      },
-      {
-        path: 'docs-explorer',
-        loadComponent: () => import('./pages/docs-explorer/docs-explorer.component').then(m => m.DocsExplorerComponent)
+        path: 'activity',
+        title: 'nav.activity',
+        canActivate: [permissionGuard('audit:read')],
+        data: { scope: 'org' },
+        loadComponent: () =>
+          import('./features/admin/audit-logs/audit-logs.component').then(
+            (m) => m.AuditLogsComponent,
+          ),
       },
       {
         path: 'support-tickets',
-        loadComponent: () => import('./pages/developer/support-tickets/support-tickets.component').then(m => m.SupportTicketsComponent)
+        title: 'nav.support',
+        loadComponent: () =>
+          import('./features/support/tickets/support-tickets.component').then(
+            (m) => m.SupportTicketsComponent,
+          ),
       },
       {
         path: 'billing-calculator',
-        loadComponent: () => import('./pages/developer/billing-calculator/billing-calculator.component').then(m => m.BillingCalculatorComponent)
+        title: 'nav.billing_calculator',
+        loadComponent: () =>
+          import('./features/billing/billing-calculator/billing-calculator.component').then(
+            (m) => m.BillingCalculatorComponent,
+          ),
       },
 
       // Admin Portal Routes (Protected by AdminGuard)
       {
         path: 'admin/dashboard',
+        title: 'nav.admin_dashboard',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/admin-dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent)
+        loadComponent: () =>
+          import('./features/admin/admin-dashboard/admin-dashboard.component').then(
+            (m) => m.AdminDashboardComponent,
+          ),
       },
       {
         path: 'admin/users',
+        title: 'nav.admin_users',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/users/users.component').then(m => m.AdminUsersComponent)
+        loadComponent: () =>
+          import('./features/admin/users/users.component').then((m) => m.AdminUsersComponent),
+      },
+      {
+        path: 'admin/organizations',
+        title: 'nav.admin_organizations',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/admin/organizations/organizations.component').then(
+            (m) => m.AdminOrganizationsComponent,
+          ),
+      },
+      {
+        path: 'admin/billing',
+        title: 'nav.admin_billing',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/admin/customer-billing/customer-billing.component').then(
+            (m) => m.AdminCustomerBillingComponent,
+          ),
       },
       {
         path: 'admin/products',
+        title: 'nav.admin_products',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/products/products.component').then(m => m.AdminProductsComponent)
-      },
-      {
-        path: 'admin/endpoint-policies',
-        canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/endpoint-policies/endpoint-policies.component').then(m => m.EndpointPoliciesComponent)
-      },
-      {
-        path: 'admin/sla-probes',
-        canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/sla-probes/sla-probes.component').then(m => m.SlaProbesComponent)
-      },
-      {
-        path: 'admin/live-logs',
-        canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/live-logs/live-logs.component').then(m => m.LiveLogsComponent)
+        loadComponent: () =>
+          import('./features/admin/products/products.component').then(
+            (m) => m.AdminProductsComponent,
+          ),
       },
       {
         path: 'admin/coupons',
+        title: 'nav.admin_coupons',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/coupons/coupons.component').then(m => m.AdminCouponsComponent)
+        loadComponent: () =>
+          import('./features/admin/coupons/coupons.component').then((m) => m.AdminCouponsComponent),
       },
       {
         path: 'admin/firewall',
+        title: 'nav.admin_firewall',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/firewall/firewall.component').then(m => m.FirewallComponent)
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('./features/admin/firewall/firewall.component').then((m) => m.FirewallComponent),
       },
       {
         path: 'admin/audit-logs',
+        title: 'nav.admin_audit',
         canActivate: [adminGuard],
-        loadComponent: () => import('./pages/admin/audit-logs/audit-logs.component').then(m => m.AdminAuditLogsComponent)
-      }
-    ]
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('./features/admin/audit-logs/audit-logs.component').then(
+            (m) => m.AuditLogsComponent,
+          ),
+      },
+    ],
   },
 
-  // Fallback Wildcard
-  { path: '**', redirectTo: 'login' }
+  {
+    path: '**',
+    title: 'notfound.title',
+    loadComponent: () =>
+      import('./features/public/not-found.component').then((m) => m.NotFoundComponent),
+  },
 ];

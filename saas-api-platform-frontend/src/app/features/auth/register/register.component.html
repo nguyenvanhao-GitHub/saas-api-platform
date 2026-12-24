@@ -1,0 +1,82 @@
+<form [formGroup]="registerForm" (ngSubmit)="onSubmit()" novalidate>
+  <h1>{{ i18n.t('auth.register_title') }}</h1>
+  <p class="access-desc">{{ i18n.t('auth.register_sub') }}</p>
+  @if (errorMessage()) {
+    <p class="access-feedback" role="alert">{{ errorMessage() }}</p>
+  }
+  <div class="access-field">
+    <div class="access-label">
+      <label for="access-fullName">{{ i18n.t('auth.full_name') }}</label>
+    </div>
+    <div class="access-input">
+      <app-access-icon name="user" />
+      <input
+        id="access-fullName"
+        formControlName="fullName"
+        type="text"
+        autocomplete="name"
+        required
+        maxlength="100"
+        [placeholder]="i18n.t('auth.name_placeholder')"
+      />
+    </div>
+  </div>
+  <div class="access-field">
+    <div class="access-label">
+      <label for="access-email">{{ i18n.t('auth.email') }}</label>
+    </div>
+    <div class="access-input">
+      <app-access-icon name="mail" />
+      <input
+        id="access-email"
+        formControlName="email"
+        type="email"
+        autocomplete="email"
+        required
+        maxlength="64"
+        placeholder="name@example.com"
+        autocapitalize="none"
+      />
+    </div>
+  </div>
+  <div class="access-field">
+    <div class="access-label">
+      <label for="access-password">{{ i18n.t('auth.password') }}</label>
+    </div>
+    <div class="access-input">
+      <app-access-icon name="lock" />
+      <input
+        id="access-password"
+        formControlName="password"
+        [type]="visible() ? 'text' : 'password'"
+        autocomplete="new-password"
+        required
+        maxlength="72"
+        placeholder="••••••••"
+      />
+      <button
+        type="button"
+        (click)="visible.set(!visible())"
+        [attr.aria-label]="i18n.t(visible() ? 'access.hide' : 'access.show')"
+        [attr.aria-pressed]="visible()"
+      >
+        <app-access-icon [name]="visible() ? 'hidden' : 'eye'" />
+      </button>
+    </div>
+    <p class="access-hint">{{ i18n.t('profile.password_rule') }}</p>
+  </div>
+  <button type="submit" [disabled]="isLoading()" class="access-primary">
+    {{ i18n.t(isLoading() ? 'access.working' : 'auth.btn_register')
+    }}<app-access-icon name="arrow" />
+  </button>
+  <p class="access-bottom">
+    {{ i18n.t('auth.have_account') }}
+    <a
+      class="access-link"
+      routerLink="/login"
+      queryParamsHandling="preserve"
+      [preserveFragment]="true"
+      >{{ i18n.t('auth.login_link') }}</a
+    >
+  </p>
+</form>

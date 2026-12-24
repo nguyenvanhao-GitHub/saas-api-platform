@@ -1,0 +1,21 @@
+{
+  "name": "saas-api-platform",
+  "private": true,
+  "description": "Repository-level tooling: git hooks, commit message rules and formatting of staged files.",
+  "scripts": {
+    "prepare": "husky",
+    "lint": "npm --prefix saas-api-platform-backend run lint && npm --prefix saas-api-platform-frontend run lint && npm --prefix saas-api-platform-portal run lint"
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.10.3"
+  }
+}

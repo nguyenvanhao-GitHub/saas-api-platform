@@ -1,169 +1,203 @@
-import { Component, Input, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, signal, inject } from '@angular/core';
+import { TimeSeriesPoint } from '../models';
+import { LocalizedNumberPipe } from '../pipes/localized-number.pipe';
+import { TranslationService } from '../services/translation.service';
 
-export interface DailyTraffic {
-  day: string;
-  date: string;
-  requests: number;
-}
+const WIDTH = 720;
+const HEIGHT = 180;
 
+/**
+ * Hourly gateway traffic for the active organization: total requests as an
+ * area, failed requests (4xx + 5xx) as a line. Data comes from
+ * GET /analytics/overview, which returns one point per hour, empty hours included.
+ */
 @Component({
   selector: 'app-traffic-chart',
+  // Inline by default, which drops the vertical spacing of the page around it.
+  host: { class: 'block' },
   standalone: true,
-  imports: [CommonModule],
+  imports: [DatePipe, LocalizedNumberPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
-      
-      <!-- Chart Header -->
+    <div class="panel p-6 rounded-2xl space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-emerald-400 font-bold">📈</span>
-            <h3 class="text-base font-bold text-white">{{ title }}</h3>
-          </div>
-          <p class="text-xs text-slate-400 mt-0.5">Biểu đồ lưu lượng API và tần suất truy vấn trong 7 ngày gần nhất</p>
+          <h3 class="text-base font-bold text-ink">{{ title() || i18n.t('chart.title') }}</h3>
+          <p class="text-xs text-muted mt-0.5">
+            {{ i18n.t('chart.subtitle') }}
+          </p>
         </div>
-
-        <!-- Chart Type Switcher -->
-        <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-          <button (click)="chartType.set('area')" [class]="chartType() === 'area' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-1 rounded-lg text-xs font-semibold transition-all">
-            Biểu Đồ Miền (Area)
+        <div class="flex items-center gap-1.5 bg-soft p-1 rounded-xl border border-line">
+          <button
+            (click)="chartType.set('area')"
+            [class]="
+              chartType() === 'area' ? 'bg-brand-600 text-white' : 'text-muted hover:text-ink'
+            "
+            class="px-3 py-1 rounded-lg text-xs font-semibold"
+          >
+            {{ i18n.t('chart.area') }}
           </button>
-          <button (click)="chartType.set('bar')" [class]="chartType() === 'bar' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-white'" class="px-3 py-1 rounded-lg text-xs font-semibold transition-all">
-            Biểu Đồ Cột (Bar)
+          <button
+            (click)="chartType.set('bar')"
+            [class]="
+              chartType() === 'bar' ? 'bg-brand-600 text-white' : 'text-muted hover:text-ink'
+            "
+            class="px-3 py-1 rounded-lg text-xs font-semibold"
+          >
+            {{ i18n.t('chart.bar') }}
           </button>
         </div>
       </div>
 
-      <!-- Total & Average Summary Pills -->
-      <div class="flex items-center gap-4 text-xs font-mono">
-        <div class="flex items-center gap-1.5 text-slate-300">
+      <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-body">
+        <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
-          <span>Tổng tuần: <strong class="text-white">{{ totalWeeklyRequests() | number }} req</strong></span>
-        </div>
-        <div class="flex items-center gap-1.5 text-slate-300">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-          <span>Trung bình: <strong class="text-emerald-400">{{ avgDailyRequests() | number }} req/ngày</strong></span>
-        </div>
-        <div class="flex items-center gap-1.5 text-slate-300">
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
-          <span>SLA Uptime: <strong class="text-indigo-400">99.98%</strong></span>
-        </div>
+          {{ i18n.t('chart.total') }}
+          <strong class="text-ink">{{ total() | appNumber }} req</strong>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          {{ i18n.t('chart.errors') }}
+          <strong class="text-rose-700">{{ failed() | appNumber }} req</strong>
+        </span>
+        @if (peak(); as p) {
+          <span>
+            {{ i18n.t('chart.peak') }}
+            <strong class="text-ink">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
+              p.totalRequests | appNumber
+            }}
+            req)
+          </span>
+        }
       </div>
 
-      <!-- Interactive SVG Chart Area -->
-      <div class="relative h-64 w-full pt-4">
-        
-        <!-- Area / Line Chart View -->
-        <div *ngIf="chartType() === 'area'" class="w-full h-full">
-          <svg class="w-full h-48 overflow-visible" viewBox="0 0 700 200" preserveAspectRatio="none">
+      @if (total() === 0) {
+        <div
+          class="h-56 flex items-center justify-center text-sm text-muted border border-dashed border-line rounded-xl"
+        >
+          {{ i18n.t('chart.empty') }}
+        </div>
+      } @else if (chartType() === 'area') {
+        <div>
+          <svg
+            class="w-full h-48 overflow-visible"
+            [attr.viewBox]="'0 0 ' + width + ' ' + (height + 10)"
+            preserveAspectRatio="none"
+          >
             <defs>
-              <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#6366f1" stop-opacity="0.5" />
-                <stop offset="100%" stop-color="#6366f1" stop-opacity="0.0" />
+              <linearGradient id="trafficGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1e6fea" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#1e6fea" stop-opacity="0" />
               </linearGradient>
             </defs>
-
-            <!-- Background Grid Lines -->
-            <line x1="0" y1="40" x2="700" y2="40" stroke="#334155" stroke-dasharray="4 4" stroke-opacity="0.4" />
-            <line x1="0" y1="90" x2="700" y2="90" stroke="#334155" stroke-dasharray="4 4" stroke-opacity="0.4" />
-            <line x1="0" y1="140" x2="700" y2="140" stroke="#334155" stroke-dasharray="4 4" stroke-opacity="0.4" />
-            <line x1="0" y1="190" x2="700" y2="190" stroke="#334155" stroke-opacity="0.8" />
-
-            <!-- Gradient Area Fill -->
-            <path [attr.d]="svgAreaPath()" fill="url(#chartGradient)" />
-
-            <!-- Main Line Stroke -->
-            <path [attr.d]="svgLinePath()" fill="none" stroke="#818cf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-lg" />
-
-            <!-- Data Point Circles -->
-            <g *ngFor="let pt of chartPoints(); let i = index">
-              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="5.5" fill="#1e1b4b" stroke="#a5b4fc" stroke-width="2.5" class="hover:r-7 transition-all cursor-pointer" />
-            </g>
+            @for (y of gridLines; track y) {
+              <line
+                x1="0"
+                [attr.y1]="y"
+                [attr.x2]="width"
+                [attr.y2]="y"
+                stroke="#cdd5e1"
+                stroke-dasharray="4 4"
+                stroke-opacity="1"
+              />
+            }
+            <path [attr.d]="areaPath()" fill="url(#trafficGradient)" />
+            <path
+              [attr.d]="linePath('total')"
+              fill="none"
+              stroke="#1e6fea"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+            <path
+              [attr.d]="linePath('failed')"
+              fill="none"
+              stroke="#e11d48"
+              stroke-width="1.5"
+              stroke-dasharray="5 3"
+              vector-effect="non-scaling-stroke"
+            />
           </svg>
-
-          <!-- Day Labels -->
-          <div class="flex justify-between text-[11px] font-semibold text-slate-400 mt-2 px-2">
-            <span *ngFor="let item of data">{{ item.day }} ({{ item.date }})</span>
+          <div class="flex justify-between text-[11px] text-muted mt-2">
+            @for (label of axisLabels(); track label.bucket) {
+              <span>{{ label.bucket | date: 'HH:mm' }}</span>
+            }
           </div>
         </div>
-
-        <!-- Bar Chart View -->
-        <div *ngIf="chartType() === 'bar'" class="w-full h-full flex items-end justify-between gap-3 px-4 pb-6">
-          <div *ngFor="let item of data" class="flex-1 flex flex-col items-center gap-2 group h-full justify-end">
-            <span class="text-[10px] font-mono text-brand-400 opacity-0 group-hover:opacity-100 transition-all font-bold">
-              {{ item.requests | number }}
-            </span>
-            <div class="w-full max-w-[48px] bg-slate-800 group-hover:bg-gradient-to-t group-hover:from-brand-600 group-hover:to-indigo-500 rounded-t-xl transition-all duration-300 overflow-hidden relative"
-                 [style.height.%]="(item.requests / maxRequests()) * 85">
-              <div class="w-full h-full bg-gradient-to-t from-brand-600/80 to-indigo-500/80 rounded-t-xl"></div>
+      } @else {
+        <div class="h-56 flex items-end gap-1">
+          @for (point of points(); track point.bucket) {
+            <div
+              class="flex-1 h-full flex flex-col justify-end group relative"
+              [title]="
+                (point.bucket | date: 'HH:mm') + ' · ' + (point.totalRequests | appNumber) + ' req'
+              "
+            >
+              <div
+                class="w-full bg-rose-400 rounded-t-sm"
+                [style.height.%]="pct(point.clientErrors + point.serverErrors)"
+              ></div>
+              <div class="w-full bg-brand-500" [style.height.%]="pct(point.successRequests)"></div>
             </div>
-            <div class="text-center">
-              <span class="text-[11px] font-bold text-slate-300 block">{{ item.day }}</span>
-              <span class="text-[9px] text-slate-500 block">{{ item.date }}</span>
-            </div>
-          </div>
+          }
         </div>
-
-      </div>
-
+      }
     </div>
-  `
+  `,
 })
 export class TrafficChartComponent {
-  @Input() title: string = 'Lưu Lượng API 7 Ngày Gần Nhất';
-  
-  @Input() data: DailyTraffic[] = [
-    { day: 'T2', date: '09/08', requests: 420 },
-    { day: 'T3', date: '10/08', requests: 680 },
-    { day: 'T4', date: '11/08', requests: 1250 },
-    { day: 'T5', date: '12/08', requests: 980 },
-    { day: 'T6', date: '13/08', requests: 1840 },
-    { day: 'T7', date: '14/08', requests: 2450 },
-    { day: 'CN', date: '15/08', requests: 3120 }
-  ];
+  protected readonly i18n = inject(TranslationService);
+  /** Defaults to the translated chart title. */
+  readonly title = input('');
+  readonly points = input<TimeSeriesPoint[]>([]);
 
-  public chartType = signal<'area' | 'bar'>('area');
+  protected readonly width = WIDTH;
+  protected readonly height = HEIGHT;
+  protected readonly gridLines = [10, 10 + HEIGHT / 3, 10 + (2 * HEIGHT) / 3, 10 + HEIGHT];
+  protected readonly chartType = signal<'area' | 'bar'>('area');
 
-  maxRequests = computed(() => {
-    const max = Math.max(...this.data.map(d => d.requests));
-    return max > 0 ? max : 1000;
-  });
+  protected readonly total = computed(() =>
+    this.points().reduce((sum, p) => sum + p.totalRequests, 0),
+  );
+  protected readonly failed = computed(() =>
+    this.points().reduce((sum, p) => sum + p.clientErrors + p.serverErrors, 0),
+  );
+  protected readonly peak = computed(() =>
+    this.points().reduce<TimeSeriesPoint | null>(
+      (best, p) => (p.totalRequests > (best?.totalRequests ?? 0) ? p : best),
+      null,
+    ),
+  );
+  private readonly max = computed(() => Math.max(1, ...this.points().map((p) => p.totalRequests)));
 
-  totalWeeklyRequests = computed(() => {
-    return this.data.reduce((acc, curr) => acc + curr.requests, 0);
-  });
+  /** Every 4th hour, so labels never overlap. */
+  protected readonly axisLabels = computed(() => this.points().filter((_, i) => i % 4 === 0));
 
-  avgDailyRequests = computed(() => {
-    return Math.round(this.totalWeeklyRequests() / this.data.length);
-  });
+  protected pct(value: number): number {
+    return (value / this.max()) * 100;
+  }
 
-  chartPoints = computed(() => {
-    const max = this.maxRequests() * 1.2;
-    const width = 700;
-    const height = 180;
-    const step = width / (this.data.length - 1);
-
-    return this.data.map((item, index) => {
-      const x = index * step;
-      const y = height - (item.requests / max) * height + 10;
-      return { x, y, requests: item.requests };
+  private coords(series: 'total' | 'failed'): Array<[number, number]> {
+    const pts = this.points();
+    const step = pts.length > 1 ? WIDTH / (pts.length - 1) : 0;
+    return pts.map((p, i) => {
+      const value = series === 'total' ? p.totalRequests : p.clientErrors + p.serverErrors;
+      return [i * step, 10 + HEIGHT - (value / this.max()) * HEIGHT];
     });
-  });
+  }
 
-  svgLinePath = computed(() => {
-    const pts = this.chartPoints();
-    if (pts.length === 0) return '';
-    return pts.reduce((acc, pt, idx) => {
-      return idx === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
-    }, '');
-  });
+  protected linePath(series: 'total' | 'failed'): string {
+    return this.coords(series)
+      .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join(' ');
+  }
 
-  svgAreaPath = computed(() => {
-    const pts = this.chartPoints();
+  protected areaPath(): string {
+    const pts = this.coords('total');
     if (pts.length === 0) return '';
-    const line = this.svgLinePath();
-    const lastX = pts[pts.length - 1].x;
-    return `${line} L ${lastX} 190 L 0 190 Z`;
-  });
+    const last = pts[pts.length - 1][0];
+    return `${this.linePath('total')} L ${last} ${10 + HEIGHT} L 0 ${10 + HEIGHT} Z`;
+  }
 }

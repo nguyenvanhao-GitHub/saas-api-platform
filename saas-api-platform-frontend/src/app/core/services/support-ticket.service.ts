@@ -1,78 +1,57 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiResponse, PageResponse } from '../models';
-
-export interface SupportTicketComment {
-  id: string;
-  ticketId: string;
-  authorEmail: string;
-  authorRole: string;
-  body: string;
-  isInternal: boolean;
-  createdAt: string;
-}
-
-export interface SupportTicket {
-  id: string;
-  code: string;
-  title: string;
-  description: string;
-  category: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
-  assigneeEmail?: string | null;
-  slaResponseDueAt: string;
-  slaResolutionDueAt: string;
-  slaBreached: boolean;
-  createdAt: string;
-  comments?: SupportTicketComment[];
-}
-
-export interface SupportTicketListResponse extends PageResponse<SupportTicket> {
-  summary: Record<string, number>;
-}
+import {
+  ApiResponse,
+  CreateTicketDto,
+  SupportTicket,
+  SupportTicketPage,
+  TicketComment,
+  TicketStatus,
+} from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class SupportTicketService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiBaseUrl}/support-tickets`;
 
-  list(status?: string): Observable<ApiResponse<SupportTicketListResponse>> {
-    const query = status && status !== 'ALL' ? `?status=${status}` : '';
-    return this.http.get<ApiResponse<SupportTicketListResponse>>(
-      `${this.apiUrl}${query}`,
-    );
+  /** `page` is zero-based. */
+  list(
+    status: TicketStatus | 'ALL',
+    page: number,
+    size: number,
+  ): Observable<ApiResponse<SupportTicketPage>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (status !== 'ALL') params = params.set('status', status);
+    return this.http.get<ApiResponse<SupportTicketPage>>(this.apiUrl, { params });
   }
 
-  create(payload: {
-    title: string;
-    description: string;
-    category: string;
-    priority: string;
-  }): Observable<ApiResponse<SupportTicket>> {
+  create(payload: CreateTicketDto): Observable<ApiResponse<SupportTicket>> {
     return this.http.post<ApiResponse<SupportTicket>>(this.apiUrl, payload);
   }
 
+  /** Staff only. The same status with another assignee only hands the ticket over. */
   transition(
     id: string,
-    status: string,
+    status: TicketStatus,
     assigneeEmail?: string,
   ): Observable<ApiResponse<SupportTicket>> {
-    return this.http.patch<ApiResponse<SupportTicket>>(
-      `${this.apiUrl}/${id}/transition`,
-      { status, assigneeEmail },
-    );
+    return this.http.patch<ApiResponse<SupportTicket>>(`${this.apiUrl}/${id}/transition`, {
+      status,
+      assigneeEmail,
+    });
   }
 
+  /** Only staff may write internal notes; customers never see them. */
   addComment(
     id: string,
     body: string,
-  ): Observable<ApiResponse<SupportTicketComment>> {
-    return this.http.post<ApiResponse<SupportTicketComment>>(
-      `${this.apiUrl}/${id}/comments`,
-      { body },
-    );
+    isInternal: boolean,
+  ): Observable<ApiResponse<TicketComment>> {
+    return this.http.post<ApiResponse<TicketComment>>(`${this.apiUrl}/${id}/comments`, {
+      body,
+      isInternal,
+    });
   }
 }

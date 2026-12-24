@@ -1,0 +1,10 @@
+# Keep the build context small and secrets out of image layers.
+node_modules
+dist
+dist-seed
+coverage
+.angular
+.env
+.env.*
+!.env.example
+*.log
