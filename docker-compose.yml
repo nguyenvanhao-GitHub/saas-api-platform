@@ -48,6 +48,8 @@ services:
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-compose-payment-secret}
       PAYMENTS_SANDBOX: "true"
       NODE_ENV: development
+      # Limits on sign-in and sign-up; only the browser tests in CI turn them off.
+      THROTTLE_ENABLED: ${THROTTLE_ENABLED:-true}
       LOCAL_MAILBOX: 'true'
       MAIL_CONSOLE_URL: http://localhost
       JWT_ACCESS_TTL_SECONDS: 900

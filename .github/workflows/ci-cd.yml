@@ -215,6 +215,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Start the stack (nginx on :80)
+        env:
+          # The tests sign up more often than the five times a minute one address may.
+          THROTTLE_ENABLED: 'false'
         run: docker compose up -d --build
       - name: Wait for the console, the API and the public site
         run: |
@@ -239,6 +242,9 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run typecheck
+      # Before anything opens the pricing page, which keeps the plans it found for an hour.
+      - name: Load the demo plans and coupon (the purchase test needs them)
+        run: docker compose exec -T backend npm run prisma:seed:prod
       - name: Check public routes and all dependencies through nginx
         run: |
           for i in $(seq 1 12); do
@@ -248,8 +254,6 @@ jobs:
           exit 1
       - name: Isolated production database and credential smoke test
         run: node deploy/check-production.mjs --drill
-      - name: Load the demo plans and coupon (the purchase test needs them)
-        run: docker compose exec -T backend npm run prisma:seed:prod
       - name: Run the browser tests
         working-directory: e2e
         env:
