@@ -239,6 +239,7 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [0005-nextjs-portal-and-api-contract.md](<../docs/adr/0005-nextjs-portal-and-api-contract.md>)
 - [0006-billing-belongs-to-the-organization.md](<../docs/adr/0006-billing-belongs-to-the-organization.md>)
 - [0007-five-languages.md](<../docs/adr/0007-five-languages.md>)
+- [0008-billing-by-month-and-held-plan.md](<../docs/adr/0008-billing-by-month-and-held-plan.md>)
 
 ### `e2e`
 
@@ -252,7 +253,7 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 
 ### `e2e/tests`
 
-- [access.spec.ts](<../e2e/tests/access.spec.ts>) · 3 it/test
+- [access.spec.ts](<../e2e/tests/access.spec.ts>) · 4 it/test
 - [administration.spec.ts](<../e2e/tests/administration.spec.ts>) · 3 it/test
 - [api-gateway-flow.spec.ts](<../e2e/tests/api-gateway-flow.spec.ts>) · 5 it/test
 - [env.ts](<../e2e/tests/env.ts>) · env, unique

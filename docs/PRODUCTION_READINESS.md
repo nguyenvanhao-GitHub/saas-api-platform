@@ -48,7 +48,7 @@ Bảng số liệu bên trên là của lần nghiệm thu 21/12. Đợt này ch
 |---|---|
 | Backend | 530/530 unit, 77,8% dòng. Tích hợp 79/80: ca `/health` cần Redis thật. |
 | Console, Portal, upstream mẫu | 232/232, 148/148 và 14/14 |
-| Trình duyệt | 37/37 Playwright trên Chrome, gồm cả portal |
+| Trình duyệt | 38/38 Playwright trên Chrome, gồm cả portal |
 | Script triển khai | 40/40 |
 
 - **Gateway.** Chuyển tiếp đúng đường dẫn và phần thân như khách gửi. Tường lửa và danh sách IP của key hiểu IPv6. Sửa được API key. Cache có thể nằm ở Redis riêng, lỗi cache không làm hỏng cuộc gọi.

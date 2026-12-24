@@ -122,6 +122,25 @@ router-outlet + * {
   animation: toast-progress linear forwards;
 }
 
+/* index.html, before the app starts. An SVG, because browsers paint a page only once it has content. */
+.app-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.app-loading svg {
+  width: 2rem;
+  animation: app-loading-turn 0.9s linear infinite;
+}
+
+@keyframes app-loading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /*
  * Tables whose columns do not fit (appCardTable). Below this width a row is a
  * card: each value on its own line after the name of its column, buttons last.
@@ -178,6 +197,11 @@ router-outlet + * {
       system-ui,
       sans-serif;
     color: #94a3b8;
+  }
+
+  /* For example no button that this member may use. */
+  .card-table tbody td:empty {
+    display: none;
   }
 
   .card-table tbody td[colspan] {
