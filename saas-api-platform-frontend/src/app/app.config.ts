@@ -10,7 +10,6 @@ import {
   TitleStrategy,
   withComponentInputBinding,
   withNavigationErrorHandler,
-  withViewTransitions,
 } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { routes } from './app.routes';
@@ -36,7 +35,6 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withViewTransitions(),
       withNavigationErrorHandler(onNavigationError),
     ),
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
