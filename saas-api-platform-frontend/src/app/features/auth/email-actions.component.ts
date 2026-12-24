@@ -22,19 +22,19 @@ const LINK = /^(verify|invite)=([a-f0-9]{64})$/;
   standalone: true,
   imports: [FormsModule, AccessIconComponent],
   template: `
-    <section class="glass-panel rounded-2xl p-5 sm:p-6">
+    <section class="panel rounded-2xl p-5 sm:p-6">
       <div class="flex flex-wrap justify-between items-center gap-4">
-        <h2 class="flex items-center gap-3 font-bold text-white">
-          <span class="rounded-xl p-2.5 bg-sky-400/10 text-sky-300"
+        <h2 class="flex items-center gap-3 font-bold text-ink">
+          <span class="rounded-xl p-2.5 bg-brand-50 text-brand-700"
             ><app-access-icon name="mail"
           /></span>
           {{ i18n.t(modes().length > 1 ? 'mail.manage' : 'mail.join') }}
         </h2>
         @if (modes().length > 1) {
-          <div class="inline-flex rounded-xl bg-slate-950/70 p-1 text-xs font-semibold">
+          <div class="inline-flex rounded-xl bg-soft p-1 text-xs font-semibold">
             @for (action of modes(); track action) {
               <button
-                class="px-3 py-2.5 rounded-lg text-slate-300 aria-pressed:bg-slate-700 aria-pressed:text-white"
+                class="px-3 py-2.5 rounded-lg text-body aria-pressed:bg-surface aria-pressed:text-ink"
                 type="button"
                 [disabled]="sending.busy()"
                 [attr.aria-pressed]="mode() === action"
@@ -48,11 +48,11 @@ const LINK = /^(verify|invite)=([a-f0-9]{64})$/;
       </div>
       <form (ngSubmit)="confirm()" class="mt-5">
         <div class="flex items-center justify-between gap-2 text-sm mb-2">
-          <label class="text-slate-200" for="email-action">{{ i18n.t('mail.code') }}</label>
+          <label class="text-ink" for="email-action">{{ i18n.t('mail.code') }}</label>
           @if (mode() === 'verify') {
             <button
               type="button"
-              class="min-h-8 text-sky-300 text-xs font-semibold disabled:opacity-60 hover:underline"
+              class="min-h-8 text-brand-700 text-xs font-semibold disabled:opacity-60 hover:underline"
               [disabled]="sending.busy()"
               (click)="send()"
             >
@@ -67,19 +67,23 @@ const LINK = /^(verify|invite)=([a-f0-9]{64})$/;
             autocapitalize="none"
             spellcheck="false"
             maxlength="64"
-            class="min-w-0 flex-1 text-sm rounded-xl bg-slate-950/60 text-white border border-slate-700 focus:border-sky-400 px-4 py-3 outline-none"
+            class="field min-w-0 flex-1"
             name="token"
             [(ngModel)]="token"
           />
           <button
             type="submit"
-            class="bg-blue-600 hover:bg-blue-500 rounded-xl py-3 px-6 text-sm font-semibold text-white disabled:opacity-50"
+            class="bg-brand-600 hover:bg-brand-700 rounded-xl py-3 px-6 text-sm font-semibold text-white disabled:opacity-50"
             [disabled]="sending.busy() || !token.trim()"
           >
             {{ i18n.t('mail.' + mode()) }}
           </button>
         </div>
-        <p role="status" class="text-sm mt-3" [class]="failed() ? 'text-rose-300' : 'text-sky-300'">
+        <p
+          role="status"
+          class="text-sm mt-3"
+          [class]="failed() ? 'text-rose-700' : 'text-brand-700'"
+        >
           {{ feedback() }}
         </p>
       </form>

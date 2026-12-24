@@ -74,6 +74,24 @@ describe('MainLayoutComponent', () => {
     expect(query(fixture, 'sidebar')?.classList).toContain('-translate-x-full');
   });
 
+  it('reduces the menu to icons and remembers it', () => {
+    localStorage.removeItem('console.menu.collapsed');
+    const open = () => {
+      const fixture = TestBed.createComponent(MainLayoutComponent);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const names = (fixture: { nativeElement: HTMLElement }) =>
+      query(fixture, 'sidebar-nav')?.querySelectorAll('a .sr-only').length;
+    const first = open();
+    expect(names(first)).toBe(0);
+    query(first, 'collapse-button')?.click();
+    first.detectChanges();
+    expect(names(first)).toBeGreaterThan(0);
+    expect(names(open())).toBeGreaterThan(0);
+    localStorage.removeItem('console.menu.collapsed');
+  });
+
   it('closes after navigating', async () => {
     const fixture = TestBed.createComponent(MainLayoutComponent);
     fixture.detectChanges();

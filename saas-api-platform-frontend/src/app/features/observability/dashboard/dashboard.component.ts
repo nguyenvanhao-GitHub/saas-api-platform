@@ -30,17 +30,14 @@ import { loader } from '../../../core/utils/loader';
       <!-- Welcome & Header Banner -->
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
-            {{ i18n.t('dashboard.welcome') }}, {{ authService.currentUser()?.fullName }} 👋
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+            {{ i18n.t('dashboard.welcome') }}, {{ authService.currentUser()?.fullName }}
           </h1>
-          <p class="text-sm text-slate-400 mt-1">{{ i18n.t('dashboard.subtitle') }}</p>
+          <p class="text-sm text-muted mt-1">{{ i18n.t('dashboard.subtitle') }}</p>
         </div>
 
         <div class="flex items-center gap-3">
-          <button
-            (click)="refreshStats()"
-            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-all flex items-center justify-center gap-2"
-          >
+          <button (click)="refreshStats()" class="btn-plain">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
                 stroke-linecap="round"
@@ -51,10 +48,7 @@ import { loader } from '../../../core/utils/loader';
             </svg>
             {{ i18n.t('btn.refresh') }}
           </button>
-          <a
-            routerLink="/playground"
-            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center gap-2"
-          >
+          <a routerLink="/playground" class="btn-main">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
                 stroke-linecap="round"
@@ -75,17 +69,17 @@ import { loader } from '../../../core/utils/loader';
       </div>
 
       <!-- Gateway quick start -->
-      <div class="glass-panel p-6 rounded-2xl border border-slate-800">
+      <div class="panel p-6 rounded-2xl">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div class="space-y-1">
             <span
-              class="text-[11px] font-semibold text-brand-400 uppercase tracking-wider font-mono"
+              class="text-[11px] font-semibold text-brand-700 uppercase tracking-wider font-mono"
               >{{ i18n.t('dash.gateway_endpoint') }}</span
             >
-            <p class="font-mono text-sm text-white break-all">
+            <p class="font-mono text-sm text-ink break-all">
               {{ gatewayBase() }}/&lt;api&gt;/&lt;path&gt;
             </p>
-            <p class="text-xs text-slate-400">
+            <p class="text-xs text-muted">
               {{
                 i18n.t('dash.gateway_counts', {
                   apis: usage()?.upstreamApis ?? '—',
@@ -95,16 +89,8 @@ import { loader } from '../../../core/utils/loader';
             </p>
           </div>
           <div class="flex items-center gap-2">
-            <a
-              routerLink="/apis"
-              class="px-3.5 py-2 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
-              >{{ i18n.t('dash.manage_apis') }}</a
-            >
-            <a
-              routerLink="/api-keys"
-              class="px-3.5 py-2 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
-              >{{ i18n.t('keys.title') }}</a
-            >
+            <a routerLink="/apis" class="btn-plain">{{ i18n.t('dash.manage_apis') }}</a>
+            <a routerLink="/api-keys" class="btn-plain">{{ i18n.t('keys.title') }}</a>
           </div>
         </div>
       </div>
@@ -113,13 +99,13 @@ import { loader } from '../../../core/utils/loader';
       <app-load-state [of]="usageLoad" (retry)="loadUsage()">
         <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
           <!-- Total Requests -->
-          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+          <div class="panel p-5 rounded-2xl">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+              <span class="text-xs text-muted font-semibold uppercase tracking-wider">{{
                 i18n.t('dashboard.stat_total_requests')
               }}</span>
               <div
-                class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center"
+                class="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -131,10 +117,10 @@ import { loader } from '../../../core/utils/loader';
                 </svg>
               </div>
             </div>
-            <div class="text-2xl font-bold text-white">
+            <div data-testid="total-requests" class="text-2xl font-bold text-ink">
               {{ usage()?.totalRequests ?? 0 | appNumber }}
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">
+            <p class="text-[11px] text-muted mt-1">
               {{
                 i18n.t('dash.last_24h_success', {
                   rate: (usage()?.successRate ?? 0 | appNumber) ?? '',
@@ -144,13 +130,13 @@ import { loader } from '../../../core/utils/loader';
           </div>
 
           <!-- Requests This Minute -->
-          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+          <div class="panel p-5 rounded-2xl">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+              <span class="text-xs text-muted font-semibold uppercase tracking-wider">{{
                 i18n.t('dashboard.stat_requests_min')
               }}</span>
               <div
-                class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center"
+                class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -162,21 +148,21 @@ import { loader } from '../../../core/utils/loader';
                 </svg>
               </div>
             </div>
-            <div class="text-2xl font-bold text-emerald-400">
+            <div class="text-2xl font-bold text-emerald-700">
               {{ usage()?.requestsLastMinute ?? 0 | appNumber }}
-              <span class="text-xs text-slate-400 font-normal">req</span>
+              <span class="text-xs text-muted font-normal">req</span>
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.last_60s') }}</p>
+            <p class="text-[11px] text-muted mt-1">{{ i18n.t('dash.last_60s') }}</p>
           </div>
 
           <!-- Latency -->
-          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+          <div class="panel p-5 rounded-2xl">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+              <span class="text-xs text-muted font-semibold uppercase tracking-wider">{{
                 i18n.t('dash.p95_latency')
               }}</span>
               <div
-                class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center"
+                class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -188,11 +174,11 @@ import { loader } from '../../../core/utils/loader';
                 </svg>
               </div>
             </div>
-            <div class="text-2xl font-bold text-white">
+            <div class="text-2xl font-bold text-ink">
               {{ usage()?.p95LatencyMs ?? 0 | appNumber }}
-              <span class="text-xs text-slate-400 font-normal">ms</span>
+              <span class="text-xs text-muted font-normal">ms</span>
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">
+            <p class="text-[11px] text-muted mt-1">
               {{
                 i18n.t('dash.latency_summary', {
                   avg: (usage()?.avgLatencyMs ?? 0 | appNumber) ?? '',
@@ -203,13 +189,13 @@ import { loader } from '../../../core/utils/loader';
           </div>
 
           <!-- Total Spent -->
-          <div class="glass-card p-5 rounded-2xl border border-slate-800">
+          <div class="panel p-5 rounded-2xl">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">{{
+              <span class="text-xs text-muted font-semibold uppercase tracking-wider">{{
                 i18n.t('dashboard.stat_spent')
               }}</span>
               <div
-                class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center"
+                class="w-8 h-8 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -221,10 +207,10 @@ import { loader } from '../../../core/utils/loader';
                 </svg>
               </div>
             </div>
-            <div class="text-2xl font-bold text-white">
+            <div class="text-2xl font-bold text-ink">
               {{ (dashboard()?.totalSpent | appMoney) ?? '—' }}
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
+            <p class="text-[11px] text-muted mt-1">{{ i18n.t('dash.paid_invoices') }}</p>
           </div>
         </div>
       </app-load-state>
@@ -237,13 +223,13 @@ import { loader } from '../../../core/utils/loader';
           @if (analytics()) {
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <!-- HTTP Status Breakdown -->
-              <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
+              <div class="panel p-6 rounded-2xl space-y-4">
                 <div class="flex items-center justify-between">
-                  <h3 class="font-bold text-base text-white">
+                  <h3 class="font-bold text-base text-ink">
                     {{ i18n.t('dash.status_breakdown') }}
                   </h3>
                   <span
-                    class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono"
+                    class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono"
                   >
                     {{
                       i18n.t('dash.success_rate', {
@@ -257,9 +243,9 @@ import { loader } from '../../../core/utils/loader';
                     <div>
                       <div class="flex justify-between text-xs font-semibold mb-1">
                         <span [class]="bar.text">{{ i18n.t(bar.label) }}</span>
-                        <span class="text-white font-mono">{{ bar.percent | appNumber }}%</span>
+                        <span class="text-ink font-mono">{{ bar.percent | appNumber }}%</span>
                       </div>
-                      <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                      <div class="w-full bg-line h-2 rounded-full overflow-hidden">
                         <div
                           class="h-full rounded-full"
                           [class]="bar.fill"
@@ -269,17 +255,17 @@ import { loader } from '../../../core/utils/loader';
                     </div>
                   }
                   <div
-                    class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
+                    class="pt-3 border-t border-line flex items-center justify-between text-xs text-muted"
                   >
                     <span
                       >{{ i18n.t('dash.avg_latency') }}
-                      <strong class="text-brand-400 font-mono"
+                      <strong class="text-brand-700 font-mono"
                         >{{ analytics()?.avgLatencyMs | appNumber }} ms</strong
                       ></span
                     >
                     <span
                       >{{ i18n.t('dash.rate_limited') }}
-                      <strong class="text-amber-400 font-mono"
+                      <strong class="text-amber-700 font-mono"
                         >{{ analytics()?.rateLimitBlocks | appNumber }} req</strong
                       ></span
                     >
@@ -287,17 +273,15 @@ import { loader } from '../../../core/utils/loader';
                 </div>
               </div>
               <!-- Top Consumed Endpoints -->
-              <div
-                class="lg:col-span-2 glass-panel p-6 rounded-2xl border border-slate-800 space-y-4"
-              >
+              <div class="lg:col-span-2 panel p-6 rounded-2xl space-y-4">
                 <div class="flex items-center justify-between">
-                  <h3 class="font-bold text-base text-white">{{ i18n.t('dash.top_endpoints') }}</h3>
-                  <span class="text-xs text-slate-400">{{ i18n.t('dash.last_24h') }}</span>
+                  <h3 class="font-bold text-base text-ink">{{ i18n.t('dash.top_endpoints') }}</h3>
+                  <span class="text-xs text-muted">{{ i18n.t('dash.last_24h') }}</span>
                 </div>
                 <div appCardTable class="overflow-x-auto">
                   <table class="w-full text-left text-xs">
                     <thead
-                      class="text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800"
+                      class="text-muted uppercase tracking-wider font-semibold border-b border-line"
                     >
                       <tr>
                         <th class="pb-2">{{ i18n.t('dash.th_endpoint') }}</th>
@@ -306,26 +290,26 @@ import { loader } from '../../../core/utils/loader';
                         <th class="pb-2 text-right">{{ i18n.t('dash.th_latency') }}</th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800/40">
+                    <tbody class="divide-y divide-line">
                       @for (ep of analytics()?.topEndpoints; track ep) {
-                        <tr class="hover:bg-slate-900/30 transition-all">
-                          <td class="py-2.5 font-mono text-white font-semibold">
+                        <tr class="hover:bg-soft transition-all">
+                          <td class="py-2.5 font-mono text-ink font-semibold">
                             <span
-                              class="px-1.5 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 mr-1.5"
+                              class="px-1.5 py-0.5 rounded text-[10px] bg-brand-50 text-brand-700 mr-1.5"
                               >{{ ep.method }}</span
                             >
                             {{ ep.endpoint }}
                           </td>
-                          <td class="py-2.5 text-slate-300">
+                          <td class="py-2.5 text-body">
                             <span
-                              class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300"
+                              class="px-2 py-0.5 rounded bg-soft text-[10px] font-mono text-body"
                               >{{ ep.category }}</span
                             >
                           </td>
-                          <td class="py-2.5 text-center font-mono font-bold text-emerald-400">
+                          <td class="py-2.5 text-center font-mono font-bold text-emerald-700">
                             {{ ep.callCount | appNumber }}
                           </td>
-                          <td class="py-2.5 text-right font-mono text-slate-300">
+                          <td class="py-2.5 text-right font-mono text-body">
                             {{ ep.avgLatencyMs | appNumber }} ms
                           </td>
                         </tr>
@@ -373,19 +357,19 @@ export class DeveloperDashboardComponent implements OnInit {
       {
         label: 'dash.status_2xx',
         percent: pct(total - client - server),
-        text: 'text-emerald-400',
+        text: 'text-emerald-700',
         fill: 'bg-emerald-500',
       },
       {
         label: 'dash.status_4xx',
         percent: pct(client),
-        text: 'text-amber-400',
+        text: 'text-amber-700',
         fill: 'bg-amber-500',
       },
       {
         label: 'dash.status_5xx',
         percent: pct(server),
-        text: 'text-rose-400',
+        text: 'text-rose-700',
         fill: 'bg-rose-500',
       },
     ];

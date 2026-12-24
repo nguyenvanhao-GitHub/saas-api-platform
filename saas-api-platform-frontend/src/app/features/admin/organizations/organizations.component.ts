@@ -31,8 +31,8 @@ import { loader } from '../../../core/utils/loader';
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('orgs.title') }}</h1>
-        <p class="text-sm text-slate-400 mt-1">{{ t('orgs.subtitle') }}</p>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ t('orgs.title') }}</h1>
+        <p class="text-sm text-muted mt-1">{{ t('orgs.subtitle') }}</p>
       </div>
 
       <form (ngSubmit)="find()" class="flex flex-col sm:flex-row gap-2 sm:items-center">
@@ -43,10 +43,10 @@ import { loader } from '../../../core/utils/loader';
           [(ngModel)]="query"
           [placeholder]="t('orgs.search')"
           [attr.aria-label]="t('orgs.search')"
-          class="flex-1 min-w-0 sm:max-w-md px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+          class="field flex-1 min-w-0 sm:max-w-md"
         />
         <button type="submit" class="btn-plain">{{ t('admin.search_btn') }}</button>
-        <label class="sm:ml-auto flex items-center gap-2 text-xs text-slate-300">
+        <label class="sm:ml-auto flex items-center gap-2 text-xs text-body">
           <input
             type="checkbox"
             name="suspended"
@@ -57,12 +57,12 @@ import { loader } from '../../../core/utils/loader';
         </label>
       </form>
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="listLoad" (retry)="load()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ t('orgs.th_name') }}</th>
@@ -73,25 +73,25 @@ import { loader } from '../../../core/utils/loader';
                   <th class="py-3.5 px-6 text-right">{{ t('inv.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (org of organizations(); track org.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
+                  <tr class="hover:bg-soft transition-all">
                     <td class="py-4 px-6">
-                      <span class="block font-semibold text-white">{{ org.name }}</span>
-                      <span class="text-slate-400 font-mono">{{ org.slug }}</span>
+                      <span class="block font-semibold text-ink">{{ org.name }}</span>
+                      <span class="text-muted font-mono">{{ org.slug }}</span>
                     </td>
-                    <td class="py-4 px-6 text-slate-300 font-mono">{{ org.ownerEmail }}</td>
-                    <td class="py-4 px-6 text-slate-300">{{ org.members | appNumber }}</td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-body font-mono">{{ org.ownerEmail }}</td>
+                    <td class="py-4 px-6 text-body">{{ org.members | appNumber }}</td>
+                    <td class="py-4 px-6 text-muted">
                       {{ org.createdAt | appDate: 'mediumDate' }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-muted">
                       <span
                         class="px-2.5 py-1 rounded-full font-semibold border whitespace-nowrap"
                         [class]="
                           org.suspendedAt
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         "
                       >
                         {{ t(org.suspendedAt ? 'orgs.suspended' : 'account_status.ACTIVE') }}
@@ -125,7 +125,7 @@ import { loader } from '../../../core/utils/loader';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400">
+                    <td colspan="6" class="text-center py-10 text-muted">
                       {{ t('orgs.empty') }}
                     </td>
                   </tr>
@@ -152,7 +152,7 @@ import { loader } from '../../../core/utils/loader';
           [busy]="saving.busy()"
         >
           <form ngNativeValidate (ngSubmit)="suspend(org)" class="space-y-4">
-            <p class="text-xs text-slate-400">{{ t('orgs.suspend_hint') }}</p>
+            <p class="text-xs text-muted">{{ t('orgs.suspend_hint') }}</p>
             <label class="field-label">
               {{ t('admin.reason_for_customer') }}
               <textarea

@@ -35,8 +35,10 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('keys.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+            {{ i18n.t('keys.title') }}
+          </h1>
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('keys.subtitle') }}
           </p>
         </div>
@@ -44,7 +46,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
           *appHasPermission="'apikey:write'"
           (click)="openCreate()"
           [disabled]="keysLoad.status() !== 'ready'"
-          class="shrink-0 whitespace-nowrap disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
+          class="btn-main shrink-0 whitespace-nowrap"
         >
           {{ i18n.t('keys.create_btn') }}
         </button>
@@ -52,15 +54,13 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
 
       <app-load-state [of]="keysLoad" (retry)="load()">
         @if (keys().length === 0) {
-          <div
-            class="glass-panel p-10 rounded-2xl border border-slate-800 text-center text-slate-300"
-          >
+          <div class="panel p-10 rounded-2xl text-center text-body">
             {{ i18n.t('keys.empty') }}
           </div>
         } @else {
-          <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+          <div appCardTable class="panel rounded-2xl overflow-x-auto">
             <table class="w-full text-sm">
-              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+              <thead class="text-xs text-muted uppercase border-b border-line">
                 <tr>
                   <th class="text-left px-4 py-3">{{ i18n.t('keys.th_name') }}</th>
                   <th class="text-left px-4 py-3">{{ i18n.t('keys.th_key') }}</th>
@@ -72,15 +72,15 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
               </thead>
               <tbody>
                 @for (key of keys(); track key.id) {
-                  <tr class="border-b border-slate-800/60 last:border-0">
+                  <tr class="border-b border-line last:border-0">
                     <td class="px-4 py-3">
-                      <div class="font-semibold text-white">{{ key.keyName }}</div>
-                      <div class="text-xs text-slate-500">{{ key.createdBy }}</div>
+                      <div class="font-semibold text-ink">{{ key.keyName }}</div>
+                      <div class="text-xs text-muted">{{ key.createdBy }}</div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-300">
+                    <td class="px-4 py-3 text-xs text-body">
                       <div class="font-mono">{{ key.maskedKey }}</div>
                       @if (key.expiresAt) {
-                        <div class="text-slate-500 mt-0.5">
+                        <div class="text-muted mt-0.5">
                           {{
                             i18n.t('keys.expires_on', {
                               date: (key.expiresAt | appDate: 'mediumDate') ?? '',
@@ -89,22 +89,22 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                         </div>
                       }
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-300">
+                    <td class="px-4 py-3 text-xs text-body">
                       {{
                         key.allowedApis.length
                           ? key.allowedApis.join(', ')
                           : i18n.t('keys.all_apis')
                       }}
                       @if (key.ipWhitelist) {
-                        <div class="text-slate-400 font-mono mt-0.5 break-words">
+                        <div class="text-muted font-mono mt-0.5 break-words">
                           {{ i18n.t('keys.only_from', { ips: key.ipWhitelist }) }}
                         </div>
                       }
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                    <td class="px-4 py-3 text-right text-body whitespace-nowrap">
                       {{ i18n.t('common.per_min', { n: key.rateLimitPerMinute }) }}
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-400">
+                    <td class="px-4 py-3 text-xs text-muted">
                       {{
                         key.lastUsedAt
                           ? (key.lastUsedAt | appDate: 'short')
@@ -116,10 +116,10 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                         class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
                         [class]="
                           isExpired(key)
-                            ? 'bg-rose-500/10 text-rose-300'
+                            ? 'bg-rose-50 text-rose-700'
                             : key.isActive
-                              ? 'bg-emerald-500/10 text-emerald-400'
-                              : 'bg-slate-700 text-slate-300'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-line text-body'
                         "
                       >
                         {{
@@ -133,7 +133,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                       <ng-container *appHasPermission="'apikey:write'">
                         <button
                           (click)="openEdit(key)"
-                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-body hover:text-ink hover:bg-soft"
                         >
                           {{ i18n.t('common.edit') }}
                         </button>
@@ -141,7 +141,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                           <button
                             (click)="toggle(key)"
                             [disabled]="changing.busy()"
-                            class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-300 hover:text-amber-200 hover:bg-slate-800 disabled:opacity-50"
+                            class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-700 hover:text-amber-800 hover:bg-soft disabled:opacity-50"
                           >
                             {{ key.isActive ? i18n.t('common.pause') : i18n.t('keys.resume') }}
                           </button>
@@ -149,7 +149,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                         <button
                           (click)="revoke(key)"
                           [disabled]="changing.busy()"
-                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-400 hover:text-rose-300 hover:bg-slate-800 disabled:opacity-50"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-700 hover:text-rose-800 hover:bg-soft disabled:opacity-50"
                         >
                           {{ i18n.t('keys.revoke') }}
                         </button>
@@ -182,7 +182,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
               />
             </label>
 
-            <div class="text-xs text-slate-300">
+            <div class="text-xs text-body">
               {{ i18n.t('keys.field_scope') }}
               <div class="mt-2 flex flex-wrap gap-2">
                 @for (api of apis(); track api.id) {
@@ -193,8 +193,8 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
                     class="px-3 min-h-8 rounded-lg border text-xs font-mono"
                     [class]="
                       scopes().includes(api.slug)
-                        ? 'border-brand-500 bg-brand-600/20 text-brand-200'
-                        : 'border-slate-700 text-slate-400'
+                        ? 'border-brand-500 bg-brand-50 text-brand-700'
+                        : 'border-edge text-muted'
                     "
                   >
                     {{ api.slug }}
@@ -256,12 +256,12 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
           (closed)="created.set(null)"
           [dismissible]="false"
         >
-          <p class="text-sm text-amber-200">
+          <p class="text-sm text-amber-700">
             {{ i18n.t('keys.once_hint') }}
           </p>
           <div class="flex items-center gap-2">
             <code
-              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
+              class="flex-1 px-3 py-2 rounded-xl bg-surface border border-edge text-xs text-emerald-700 break-all"
               >{{ key.apiKey }}</code
             >
             <button
@@ -274,7 +274,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
           <div class="flex justify-end">
             <button
               (click)="created.set(null)"
-              class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs"
+              class="px-4 py-2 rounded-xl bg-soft text-ink text-xs"
             >
               {{ i18n.t('keys.saved_btn') }}
             </button>

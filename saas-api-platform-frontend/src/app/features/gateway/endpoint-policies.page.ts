@@ -38,10 +38,10 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
             {{ i18n.t('policies.title') }}
           </h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('policies.subtitle') }}
           </p>
         </div>
@@ -50,7 +50,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             [ngModel]="filterApiId()"
             (ngModelChange)="filterApiId.set($event)"
             [attr.aria-label]="i18n.t('policies.filter_label')"
-            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            class="field w-auto"
           >
             <option value="">{{ i18n.t('keys.all_apis') }}</option>
             @for (api of apis(); track api.id) {
@@ -61,7 +61,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             *appHasPermission="'upstream:write'"
             (click)="openCreate()"
             [disabled]="apis().length === 0"
-            class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50"
+            class="btn-main shrink-0 whitespace-nowrap"
           >
             {{ i18n.t('policies.add_btn') }}
           </button>
@@ -69,9 +69,9 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
       </div>
 
       <app-load-state [of]="listLoad" (retry)="load()">
-        <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+        <div appCardTable class="panel rounded-2xl overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+            <thead class="text-xs text-muted uppercase border-b border-line">
               <tr>
                 <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
                 <th class="text-left px-4 py-3">{{ i18n.t('policies.th_pattern') }}</th>
@@ -83,14 +83,14 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             </thead>
             <tbody>
               @for (policy of visiblePolicies(); track policy.id) {
-                <tr class="border-b border-slate-800/60 last:border-0">
-                  <td class="px-4 py-3 font-mono text-xs text-slate-300">
+                <tr class="border-b border-line last:border-0">
+                  <td class="px-4 py-3 font-mono text-xs text-body">
                     {{ policy.upstreamApi.slug }}
                   </td>
-                  <td class="px-4 py-3 font-mono text-white">{{ policy.endpointPath }}</td>
+                  <td class="px-4 py-3 font-mono text-ink">{{ policy.endpointPath }}</td>
                   <td class="px-4 py-3 text-center">
                     <span
-                      class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-brand-300"
+                      class="px-2 py-0.5 rounded text-[10px] font-mono bg-soft text-brand-700"
                       >{{ policy.httpMethod }}</span
                     >
                   </td>
@@ -103,9 +103,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                     <span
                       class="px-2 py-0.5 rounded text-[10px] font-semibold"
                       [class]="
-                        policy.isActive
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-slate-700 text-slate-300'
+                        policy.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-line text-body'
                       "
                     >
                       {{ i18n.t(policy.isActive ? 'keys.status_active' : 'keys.status_paused') }}
@@ -116,14 +114,14 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                       <button
                         (click)="toggle(policy)"
                         [disabled]="changing.busy()"
-                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-slate-800 disabled:opacity-50 text-amber-300 hover:text-amber-200 mr-1"
+                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-soft disabled:opacity-50 text-amber-700 hover:text-amber-800 mr-1"
                       >
                         {{ policy.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
                       </button>
                       <button
                         (click)="remove(policy)"
                         [disabled]="changing.busy()"
-                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-slate-800 disabled:opacity-50 text-rose-400 hover:text-rose-300"
+                        class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs hover:bg-soft disabled:opacity-50 text-rose-700 hover:text-rose-800"
                       >
                         {{ i18n.t('btn.delete') }}
                       </button>
@@ -132,7 +130,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-400">
+                  <td colspan="6" class="px-4 py-10 text-center text-sm text-muted">
                     {{ i18n.t(policies().length ? 'policies.none_for_api' : 'policies.empty') }}
                   </td>
                 </tr>
@@ -142,9 +140,9 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
         </div>
       </app-load-state>
 
-      <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-3">
-        <h2 class="text-sm font-semibold text-white">{{ i18n.t('policies.preview_title') }}</h2>
-        <p class="text-xs text-slate-400">
+      <div class="panel rounded-2xl p-5 space-y-3">
+        <h2 class="text-sm font-semibold text-ink">{{ i18n.t('policies.preview_title') }}</h2>
+        <p class="text-xs text-muted">
           {{ i18n.t('policies.preview_hint') }}
         </p>
         <div class="grid md:grid-cols-2 gap-3">
@@ -154,10 +152,10 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
             [attr.aria-label]="i18n.t('policies.sample_label')"
             rows="7"
             maxlength="20000"
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white"
+            class="field font-mono"
           ></textarea>
           <pre
-            class="w-full px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800 text-xs font-mono text-emerald-200 overflow-auto"
+            class="w-full px-3 py-2 rounded-xl bg-soft border border-line text-xs font-mono text-emerald-700 overflow-auto"
             >{{ masked() }}</pre>
         </div>
         <button
@@ -177,7 +175,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
           [busy]="saving.busy()"
         >
           <form ngNativeValidate (ngSubmit)="create()" class="space-y-4">
-            <label class="block text-xs text-slate-300">
+            <label class="block text-xs text-body">
               {{ i18n.t('policies.field_api') }}
               <select
                 [(ngModel)]="draft.upstreamApiId"
@@ -191,7 +189,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
               </select>
             </label>
             <div class="grid grid-cols-[1fr_110px] gap-3">
-              <label class="block text-xs text-slate-300">
+              <label class="block text-xs text-body">
                 {{ i18n.t('policies.field_pattern') }}
                 <input
                   [(ngModel)]="draft.endpointPath"
@@ -204,7 +202,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                   class="mt-1 field font-mono"
                 />
               </label>
-              <label class="block text-xs text-slate-300">
+              <label class="block text-xs text-body">
                 {{ i18n.t('policies.th_method') }}
                 <select [(ngModel)]="draft.httpMethod" name="httpMethod" class="mt-1 field">
                   @for (m of methods; track m) {
@@ -213,7 +211,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
                 </select>
               </label>
             </div>
-            <label class="flex items-center gap-2 text-xs text-slate-300">
+            <label class="flex items-center gap-2 text-xs text-body">
               <input type="checkbox" [(ngModel)]="draft.isPiiMaskingEnabled" name="pii" />
               {{ i18n.t('policies.field_pii') }}
             </label>

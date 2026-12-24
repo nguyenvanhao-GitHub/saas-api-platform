@@ -33,8 +33,8 @@ import { loader } from '../../../core/utils/loader';
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('teams.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">{{ t('teams.subtitle') }}</p>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ t('teams.title') }}</h1>
+          <p class="text-sm text-muted mt-1">{{ t('teams.subtitle') }}</p>
         </div>
 
         <button
@@ -49,25 +49,25 @@ import { loader } from '../../../core/utils/loader';
 
       @if (org(); as team) {
         <div
-          class="glass-panel p-6 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          class="panel p-6 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div class="flex items-center gap-4 min-w-0">
             <div
               aria-hidden="true"
-              class="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center font-bold text-white text-lg shadow-lg shadow-brand-500/20"
+              class="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-tr from-brand-500 to-brand-700 flex items-center justify-center font-bold text-white text-lg"
             >
               {{ team.name.charAt(0) }}
             </div>
             <div class="min-w-0">
-              <h2 class="text-base font-bold text-white break-words">{{ team.name }}</h2>
-              <p class="text-xs text-slate-400 font-mono break-all">
-                {{ t('teams.slug') }} <span class="text-brand-400">{{ team.slug }}</span>
+              <h2 class="text-base font-bold text-ink break-words">{{ team.name }}</h2>
+              <p class="text-xs text-muted font-mono break-all">
+                {{ t('teams.slug') }} <span class="text-brand-700">{{ team.slug }}</span>
               </p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span
-              class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-mono text-xs font-semibold"
+              class="px-3 py-1.5 rounded-xl bg-surface border border-line text-body font-mono text-xs font-semibold"
             >
               {{ t('teams.member_count', { n: (team.members.length | appNumber) }) }}
             </span>
@@ -111,7 +111,7 @@ import { loader } from '../../../core/utils/loader';
                 [(ngModel)]="newName"
                 class="field"
               />
-              <span class="block text-slate-400 font-normal">{{ t('teams.rename_hint') }}</span>
+              <span class="block text-muted font-normal">{{ t('teams.rename_hint') }}</span>
             </label>
             <div class="flex items-center justify-end gap-3">
               <button
@@ -161,7 +161,7 @@ import { loader } from '../../../core/utils/loader';
                 }
               </select>
             </label>
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
               <button
                 type="button"
                 (click)="showInviteModal.set(false)"
@@ -178,12 +178,12 @@ import { loader } from '../../../core/utils/loader';
         </app-dialog>
       }
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="orgLoad" (retry)="loadOrg()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ t('teams.th_member') }}</th>
@@ -193,14 +193,14 @@ import { loader } from '../../../core/utils/loader';
                   <th class="py-3.5 px-6 text-right">{{ t('teams.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (m of org()?.members; track m.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 font-semibold text-white">
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 font-semibold text-ink">
                       <div class="flex items-center gap-3">
                         <div
                           aria-hidden="true"
-                          class="w-8 h-8 shrink-0 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300 text-xs font-mono"
+                          class="w-8 h-8 shrink-0 rounded-full bg-soft border border-edge flex items-center justify-center font-bold text-body text-xs font-mono"
                         >
                           {{ (m.user?.fullName || m.invitedEmail).charAt(0).toUpperCase() }}
                         </div>
@@ -208,10 +208,10 @@ import { loader } from '../../../core/utils/loader';
                           <span class="block"
                             >{{ m.user?.fullName || t('teams.not_registered') }}
                             @if (isMe(m)) {
-                              <span class="font-normal text-slate-400">{{ t('teams.you') }}</span>
+                              <span class="font-normal text-muted">{{ t('teams.you') }}</span>
                             }
                           </span>
-                          <span class="block text-[11px] font-mono text-slate-400 break-all">{{
+                          <span class="block text-[11px] font-mono text-muted break-all">{{
                             emailOf(m)
                           }}</span>
                         </div>
@@ -225,7 +225,7 @@ import { loader } from '../../../core/utils/loader';
                           [disabled]="changing.busy()"
                           [attr.aria-label]="t('teams.role_of', { email: emailOf(m) })"
                           (ngModelChange)="changeRole(m, $event, menu)"
-                          class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white"
+                          class="px-2 py-1.5 rounded-lg bg-surface border border-edge text-[11px] text-ink"
                         >
                           @for (role of assignableRoles; track role) {
                             <option [value]="role">{{ t('role.' + role) }}</option>
@@ -235,10 +235,10 @@ import { loader } from '../../../core/utils/loader';
                         <span
                           [class]="
                             m.role === 'OWNER'
-                              ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                              ? 'bg-violet-50 text-violet-700 border-violet-200'
                               : m.role === 'ADMIN'
-                                ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                                : 'bg-brand-500/10 text-brand-400 border-brand-500/20'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-brand-50 text-brand-700 border-brand-200'
                           "
                           class="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold border"
                         >
@@ -250,15 +250,15 @@ import { loader } from '../../../core/utils/loader';
                       <span
                         [class]="
                           m.status === 'ACTIVE'
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
                         "
                         class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
                       >
                         {{ t('member_status.' + m.status) }}
                       </span>
                     </td>
-                    <td class="py-4 px-6 text-slate-400 font-mono text-[11px]">
+                    <td class="py-4 px-6 text-muted font-mono text-[11px]">
                       {{ m.createdAt | appDate: 'mediumDate' }}
                     </td>
                     <td class="py-4 px-6">

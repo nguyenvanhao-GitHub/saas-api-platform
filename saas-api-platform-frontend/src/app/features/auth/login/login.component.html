@@ -1,5 +1,5 @@
 <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
-  <h2>{{ i18n.t('auth.login_title') }}</h2>
+  <h1>{{ i18n.t('auth.welcome') }}</h1>
   <p class="access-desc">{{ i18n.t('auth.login_sub') }}</p>
   @if (errorMessage() || ended()) {
     <p class="access-feedback" role="alert">{{ errorMessage() || i18n.t('session.ended') }}</p>

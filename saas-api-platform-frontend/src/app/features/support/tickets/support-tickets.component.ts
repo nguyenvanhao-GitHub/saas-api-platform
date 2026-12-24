@@ -35,10 +35,10 @@ const emptyForm = (): Required<CreateTicketDto> => ({
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
             {{ i18n.t('support.title') }}
           </h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('support.subtitle') }}
           </p>
         </div>
@@ -46,7 +46,7 @@ const emptyForm = (): Required<CreateTicketDto> => ({
           [(ngModel)]="statusFilter"
           (ngModelChange)="goTo(0)"
           [attr.aria-label]="i18n.t('admin.th_status')"
-          class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2"
+          class="bg-surface border border-edge text-ink text-xs rounded-xl px-3 py-2"
         >
           <option value="ALL">{{ i18n.t('support.all_statuses') }}</option>
           @for (s of statuses; track s) {
@@ -57,20 +57,17 @@ const emptyForm = (): Required<CreateTicketDto> => ({
 
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
         @for (s of statuses; track s) {
-          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-            <div class="text-[11px] font-semibold text-slate-400">{{ statusLabel(s) }}</div>
-            <div class="text-2xl font-bold text-white mt-1">
+          <div class="panel rounded-xl p-4">
+            <div class="text-[11px] font-semibold text-muted">{{ statusLabel(s) }}</div>
+            <div class="text-2xl font-bold text-ink mt-1">
               {{ ticketsLoad.status() === 'ready' ? summary()[s] || 0 : '—' }}
             </div>
           </div>
         }
       </div>
 
-      <div
-        *appHasPermission="'ticket:create'"
-        class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5"
-      >
-        <h2 class="text-sm font-bold text-white mb-4">{{ i18n.t('support.create_title') }}</h2>
+      <div *appHasPermission="'ticket:create'" class="panel rounded-2xl p-5">
+        <h2 class="text-sm font-bold text-ink mb-4">{{ i18n.t('support.create_title') }}</h2>
         <form
           ngNativeValidate
           (ngSubmit)="createTicket()"
@@ -102,7 +99,7 @@ const emptyForm = (): Required<CreateTicketDto> => ({
                 <option [value]="p">{{ i18n.t('priority.' + p) }}</option>
               }
             </select>
-            <span class="block font-normal text-slate-400">{{
+            <span class="block font-normal text-muted">{{
               i18n.t('support.sla.' + form.priority)
             }}</span>
           </label>
@@ -129,32 +126,32 @@ const emptyForm = (): Required<CreateTicketDto> => ({
       <app-load-state [of]="ticketsLoad" (retry)="loadTickets()">
         <div class="space-y-3">
           @for (t of tickets(); track t.id) {
-            <article class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <article class="panel rounded-2xl p-5 space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-mono text-xs text-brand-400 font-bold">{{ t.code }}</span>
-                    <h2 class="text-sm font-bold text-white break-words min-w-0">{{ t.title }}</h2>
+                    <span class="font-mono text-xs text-brand-700 font-bold">{{ t.code }}</span>
+                    <h2 class="text-sm font-bold text-ink break-words min-w-0">{{ t.title }}</h2>
                     <span
                       class="px-2 py-0.5 rounded-full text-[10px] font-bold"
                       [class]="
                         t.slaBreached
-                          ? 'bg-rose-500/20 text-rose-300'
-                          : 'bg-emerald-500/15 text-emerald-300'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-emerald-50 text-emerald-700'
                       "
                     >
                       {{ t.slaBreached ? i18n.t('support.breached') : i18n.t('support.on_track') }}
                     </span>
                     <span
-                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-300"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-soft text-amber-700"
                     >
                       {{ i18n.t('priority.' + t.priority) }}
                     </span>
                   </div>
-                  <p class="text-xs text-slate-300 mt-2 whitespace-pre-wrap break-words">
+                  <p class="text-xs text-body mt-2 whitespace-pre-wrap break-words">
                     {{ t.description }}
                   </p>
-                  <p class="text-[11px] text-slate-400 mt-2">
+                  <p class="text-[11px] text-muted mt-2">
                     {{
                       i18n.t('support.opened', {
                         category: categoryLabel(t.category),
@@ -167,9 +164,9 @@ const emptyForm = (): Required<CreateTicketDto> => ({
                     }
                   </p>
                   @if (t.status === 'WAITING_CUSTOMER') {
-                    <p class="text-[11px] text-slate-400">{{ i18n.t('support.clock_stopped') }}</p>
+                    <p class="text-[11px] text-muted">{{ i18n.t('support.clock_stopped') }}</p>
                   } @else if (t.status !== 'RESOLVED' && t.status !== 'CLOSED') {
-                    <p class="text-[11px] text-slate-400">
+                    <p class="text-[11px] text-muted">
                       {{
                         i18n.t('support.due', {
                           date: (t.slaResolutionDueAt | appDate: 'short') ?? '',
@@ -186,14 +183,14 @@ const emptyForm = (): Required<CreateTicketDto> => ({
                       (ngModelChange)="transition(t, $event, menu)"
                       [disabled]="changing.busy()"
                       [attr.aria-label]="i18n.t('support.status_label', { code: t.code })"
-                      class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
+                      class="bg-soft border border-edge rounded-xl px-3 py-1.5 text-xs text-ink"
                     >
                       <option [value]="t.status">{{ statusLabel(t.status) }}</option>
                       @for (s of t.nextStatuses; track s) {
                         <option [value]="s">{{ statusLabel(s) }}</option>
                       }
                     </select>
-                    <span class="text-[11px] text-slate-400">
+                    <span class="text-[11px] text-muted">
                       {{
                         t.assigneeEmail
                           ? i18n.t('support.assignee', { email: t.assigneeEmail })
@@ -214,39 +211,36 @@ const emptyForm = (): Required<CreateTicketDto> => ({
                 } @else {
                   <span
                     data-testid="ticket-status"
-                    class="shrink-0 self-start px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200"
+                    class="shrink-0 self-start px-3 py-1.5 rounded-xl bg-soft text-xs font-semibold text-ink"
                   >
                     {{ statusLabel(t.status) }}
                   </span>
                 }
               </div>
               @if (t.comments.length) {
-                <ul class="border-t border-slate-800 pt-3 space-y-2">
+                <ul class="border-t border-line pt-3 space-y-2">
                   @for (c of t.comments; track c.id) {
                     <li
-                      class="text-xs text-slate-300 rounded-lg px-3 py-2"
-                      [class]="
-                        c.isInternal
-                          ? 'bg-amber-500/10 border border-amber-500/30'
-                          : 'bg-slate-950/70'
-                      "
+                      class="text-xs text-body rounded-lg px-3 py-2"
+                      [class]="c.isInternal ? 'bg-amber-50 border border-amber-200' : 'bg-soft'"
+                      [attr.data-testid]="c.isInternal ? 'internal-note' : null"
                     >
                       <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span class="font-semibold text-brand-400 break-all">{{
+                        <span class="font-semibold text-brand-700 break-all">{{
                           c.authorEmail || i18n.t('support.team')
                         }}</span>
                         @if (c.fromStaff && c.authorEmail) {
-                          <span class="text-[10px] font-semibold text-slate-400">{{
+                          <span class="text-[10px] font-semibold text-muted">{{
                             i18n.t('support.team')
                           }}</span>
                         }
                         @if (c.isInternal) {
                           <span
-                            class="px-1.5 py-0.5 rounded bg-amber-500/20 text-[10px] font-semibold text-amber-300"
+                            class="px-1.5 py-0.5 rounded bg-amber-50 text-[10px] font-semibold text-amber-700"
                             >{{ i18n.t('support.internal') }}</span
                           >
                         }
-                        <time class="text-[11px] text-slate-400">{{
+                        <time class="text-[11px] text-muted">{{
                           c.createdAt | appDate: 'short'
                         }}</time>
                       </div>
@@ -273,12 +267,12 @@ const emptyForm = (): Required<CreateTicketDto> => ({
                 ></textarea>
                 <div class="flex flex-wrap items-center justify-end gap-3">
                   @if (isStaff()) {
-                    <label class="flex items-center gap-1.5 text-xs text-amber-300">
+                    <label class="flex items-center gap-1.5 text-xs text-amber-700">
                       <input type="checkbox" name="internal" [(ngModel)]="internalDrafts[t.id]" />
                       {{ i18n.t('support.internal') }}
                     </label>
                   } @else if (t.status === 'RESOLVED' || t.status === 'CLOSED') {
-                    <span class="flex-1 text-[11px] text-slate-400">{{
+                    <span class="flex-1 text-[11px] text-muted">{{
                       i18n.t('support.reopens')
                     }}</span>
                   }
@@ -291,7 +285,7 @@ const emptyForm = (): Required<CreateTicketDto> => ({
           }
 
           @if (tickets().length === 0) {
-            <div class="text-center text-xs text-slate-400 py-8">
+            <div class="text-center text-xs text-muted py-8">
               {{ i18n.t(statusFilter === 'ALL' ? 'support.empty' : 'support.none_match') }}
             </div>
           } @else {

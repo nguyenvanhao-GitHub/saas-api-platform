@@ -62,6 +62,20 @@ describe('SidebarComponent', () => {
     expect(shown).not.toContain('/apis');
   });
 
+  it('has its own icon for every entry, so that the collapsed menu can be read', () => {
+    const icons = NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.icon)).filter(Boolean);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('shows only icons when collapsed, with the name of each on hover and for screen readers', () => {
+    const fixture = TestBed.createComponent(SidebarComponent);
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('a[href="/invoices"]') as HTMLElement;
+    expect(link.title).not.toBe('');
+    expect(link.querySelector('.sr-only')?.textContent).toBe(link.title);
+  });
+
   it('shows an outage on the dot of the status page', () => {
     const fixture = TestBed.createComponent(SidebarComponent);
     const dot = () => {
@@ -69,7 +83,7 @@ describe('SidebarComponent', () => {
       return fixture.nativeElement.querySelector('[data-testid="status-dot"]').className as string;
     };
     overall.set('ALL_SYSTEMS_OPERATIONAL');
-    expect(dot()).toContain('bg-emerald-400');
+    expect(dot()).toContain('bg-emerald-500');
     overall.set('MAJOR_OUTAGE');
     expect(dot()).toContain('bg-rose-500');
   });

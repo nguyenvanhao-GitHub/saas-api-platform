@@ -27,8 +27,10 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
   template: `
     <div class="space-y-8 max-w-5xl">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('profile.title') }}</h1>
-        <p class="text-sm text-slate-400 mt-1">{{ i18n.t('profile.subtitle') }}</p>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+          {{ i18n.t('profile.title') }}
+        </h1>
+        <p class="text-sm text-muted mt-1">{{ i18n.t('profile.subtitle') }}</p>
       </div>
 
       <app-email-actions />
@@ -36,37 +38,35 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
       <app-load-state [of]="profileLoad" (retry)="loadProfile()">
         @if (profile(); as user) {
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div
-              class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4 flex flex-col justify-between"
-            >
+            <div class="panel p-6 rounded-2xl space-y-4 flex flex-col justify-between">
               <div class="space-y-4">
                 <div class="flex items-center gap-4">
                   <div
                     aria-hidden="true"
-                    class="w-14 h-14 shrink-0 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 border border-brand-500/30 flex items-center justify-center font-bold text-white text-xl shadow-lg shadow-brand-500/20"
+                    class="w-14 h-14 shrink-0 rounded-2xl bg-gradient-to-tr from-brand-500 to-brand-700 border border-brand-200 flex items-center justify-center font-bold text-white text-xl"
                   >
                     {{ user.fullName.charAt(0) }}
                   </div>
                   <div class="min-w-0">
-                    <h2 class="font-bold text-base text-white break-words">{{ user.fullName }}</h2>
+                    <h2 class="font-bold text-base text-ink break-words">{{ user.fullName }}</h2>
                     <span
-                      class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-500/10 text-brand-400 border border-brand-500/20"
+                      class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-50 text-brand-700 border border-brand-200"
                     >
                       {{ i18n.t('role.' + user.role) }}
                     </span>
                   </div>
                 </div>
 
-                <dl class="pt-4 border-t border-slate-800/80 space-y-2.5 text-xs">
+                <dl class="pt-4 border-t border-line space-y-2.5 text-xs">
                   <div class="flex justify-between">
-                    <dt class="text-slate-400">{{ i18n.t('profile.status') }}:</dt>
-                    <dd class="text-emerald-400 font-semibold">
+                    <dt class="text-muted">{{ i18n.t('profile.status') }}:</dt>
+                    <dd class="text-emerald-700 font-semibold">
                       {{ i18n.t('profile.active_status') }}
                     </dd>
                   </div>
                   <div class="flex justify-between">
-                    <dt class="text-slate-400">{{ i18n.t('profile.joined_date') }}:</dt>
-                    <dd class="text-slate-300">{{ user.createdAt | appDate: 'mediumDate' }}</dd>
+                    <dt class="text-muted">{{ i18n.t('profile.joined_date') }}:</dt>
+                    <dd class="text-body">{{ user.createdAt | appDate: 'mediumDate' }}</dd>
                   </div>
                 </dl>
               </div>
@@ -74,7 +74,7 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
               <a
                 *appHasPermission="'apikey:read'"
                 routerLink="/api-keys"
-                class="block p-3.5 rounded-xl bg-slate-950 border border-slate-900 text-xs text-brand-400 hover:text-brand-300"
+                class="block p-3.5 rounded-xl bg-soft border border-line text-xs text-brand-700 hover:text-brand-800"
               >
                 {{ i18n.t('profile.keys_link') }}
               </a>
@@ -84,9 +84,9 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
               <form
                 ngNativeValidate
                 (ngSubmit)="updateProfile()"
-                class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4"
+                class="panel p-6 rounded-2xl space-y-4"
               >
-                <h2 class="text-base font-bold text-white">{{ i18n.t('profile.info_title') }}</h2>
+                <h2 class="text-base font-bold text-ink">{{ i18n.t('profile.info_title') }}</h2>
                 <label class="field-label">
                   {{ i18n.t('profile.registered_email') }}
                   <input [value]="user.email" disabled class="field font-mono" />
@@ -112,9 +112,9 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
               <form
                 ngNativeValidate
                 (ngSubmit)="changePassword()"
-                class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4"
+                class="panel p-6 rounded-2xl space-y-4"
               >
-                <h2 class="text-base font-bold text-white">{{ i18n.t('profile.pass_title') }}</h2>
+                <h2 class="text-base font-bold text-ink">{{ i18n.t('profile.pass_title') }}</h2>
                 <!-- Tells a password manager whose password changes. -->
                 <input
                   type="text"
@@ -165,7 +165,7 @@ import { EmailActionsComponent } from '../../auth/email-actions.component';
                     />
                   </label>
                 </div>
-                <p class="text-xs text-slate-400">{{ i18n.t('profile.password_rule') }}</p>
+                <p class="text-xs text-muted">{{ i18n.t('profile.password_rule') }}</p>
                 <button type="submit" [disabled]="saving.busy()" class="btn-plain">
                   {{ i18n.t('profile.change_pass_btn') }}
                 </button>

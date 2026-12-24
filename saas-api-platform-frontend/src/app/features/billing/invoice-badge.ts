@@ -1,10 +1,10 @@
 import { Invoice } from '../../core/models';
 
 const COLOURS: Record<Invoice['status'], string> = {
-  PAID: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  PENDING: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  FAILED: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-  CANCELLED: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+  PAID: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
+  FAILED: 'bg-rose-50 text-rose-700 border-rose-200',
+  CANCELLED: 'bg-soft text-muted border-line',
 };
 
 export const invoiceBadge = (status: Invoice['status']): string =>

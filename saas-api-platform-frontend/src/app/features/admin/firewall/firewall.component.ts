@@ -29,21 +29,21 @@ import { Action } from '../../../core/utils/action';
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <span>🛡️ {{ t('firewall.title') }}</span>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight flex items-center gap-2">
+            <span>{{ t('firewall.title') }}</span>
             <span
-              class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+              class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200"
             >
               {{ scope() === 'platform' ? t('firewall.scope_platform') : t('firewall.scope_org') }}
             </span>
           </h1>
-          <p class="text-sm text-slate-400 mt-1">{{ t('firewall.subtitle') }}</p>
+          <p class="text-sm text-muted mt-1">{{ t('firewall.subtitle') }}</p>
         </div>
 
         <button
           *appHasPermission="scope() === 'platform' ? 'platform:admin' : 'firewall:write'"
           (click)="showCreateModal.set(true)"
-          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg shadow-rose-500/20 transition-all flex items-center justify-center gap-2"
+          class="btn-main shrink-0 whitespace-nowrap"
         >
           {{ t('firewall.create_btn') }}
         </button>
@@ -88,7 +88,7 @@ import { Action } from '../../../core/utils/action';
                 class="field"
               />
             </label>
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
               <button
                 type="button"
                 (click)="showCreateModal.set(false)"
@@ -106,12 +106,12 @@ import { Action } from '../../../core/utils/action';
       }
 
       <!-- Rules Table -->
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="rulesLoad" (retry)="loadRules()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ t('firewall.th_rule') }}</th>
@@ -122,38 +122,38 @@ import { Action } from '../../../core/utils/action';
                   <th class="py-3.5 px-6 text-right">{{ t('firewall.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @if (rules().length === 0) {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400">
+                    <td colspan="6" class="text-center py-10 text-muted">
                       {{ t('firewall.empty') }}
                     </td>
                   </tr>
                 }
                 @for (r of rules(); track r.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
+                  <tr class="hover:bg-soft transition-all">
                     <td class="py-4 px-6">
                       <span
                         [class]="
                           r.ruleType === 'DENY'
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         "
                         class="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold border"
                       >
                         {{ t('rule.' + r.ruleType) }}
                       </span>
                     </td>
-                    <td class="py-4 px-6 font-mono font-bold text-white">{{ r.cidrIp }}</td>
-                    <td class="py-4 px-6 text-slate-300">
+                    <td class="py-4 px-6 font-mono font-bold text-ink">{{ r.cidrIp }}</td>
+                    <td class="py-4 px-6 text-body">
                       {{ r.description || t('firewall.no_desc') }}
                     </td>
-                    <td class="py-4 px-6 text-center font-mono font-bold text-rose-400">
+                    <td class="py-4 px-6 text-center font-mono font-bold text-rose-700">
                       {{ t('firewall.hits', { n: r.blockedHits | appNumber }) }}
                     </td>
                     <td class="py-4 px-6">
                       <span
-                        [class]="r.isActive ? 'text-emerald-400' : 'text-slate-500'"
+                        [class]="r.isActive ? 'text-emerald-700' : 'text-muted'"
                         class="font-semibold text-xs"
                       >
                         {{ r.isActive ? t('firewall.active') : t('common.off_cap') }}
@@ -168,7 +168,7 @@ import { Action } from '../../../core/utils/action';
                         <button
                           (click)="toggleRule(r)"
                           [disabled]="changing.busy()"
-                          class="px-2.5 py-1.5 disabled:opacity-50 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all"
+                          class="px-2.5 py-1.5 disabled:opacity-50 rounded-lg bg-soft hover:bg-hover text-body text-xs font-semibold transition-all"
                         >
                           {{ r.isActive ? t('common.disable') : t('common.enable') }}
                         </button>
@@ -176,7 +176,7 @@ import { Action } from '../../../core/utils/action';
                           (click)="deleteRule(r)"
                           [disabled]="changing.busy()"
                           [attr.aria-label]="t('btn.delete')"
-                          class="p-1.5 disabled:opacity-50 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-all"
+                          class="p-1.5 disabled:opacity-50 rounded-lg text-rose-700 hover:bg-rose-100 transition-all"
                           [title]="t('btn.delete')"
                         >
                           <svg

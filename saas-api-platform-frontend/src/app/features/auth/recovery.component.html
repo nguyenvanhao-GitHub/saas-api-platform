@@ -2,7 +2,7 @@
   <app-access-icon [name]="step() === 'done' ? 'check' : step() === 'email' ? 'mail' : 'key'" />
 </div>
 <div aria-live="polite">
-  <h2>
+  <h1>
     {{
       i18n.t(
         step() === 'email'
@@ -12,7 +12,7 @@
             : 'profile.password_changed'
       )
     }}
-  </h2>
+  </h1>
   <p class="access-desc">
     {{
       i18n.t(
@@ -58,7 +58,7 @@
   <form [formGroup]="form" (ngSubmit)="reset()" novalidate>
     @if (!fromLink) {
       <div class="access-label">
-        <span class="text-sm text-slate-300 break-all">{{ form.controls.email.value }}</span><button
+        <span class="text-sm text-body break-all">{{ form.controls.email.value }}</span><button
           class="access-link"
           type="button"
           [disabled]="busy()"

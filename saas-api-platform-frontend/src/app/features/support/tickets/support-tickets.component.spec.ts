@@ -118,7 +118,7 @@ describe('SupportTicketsComponent', () => {
     fixture.detectChanges();
     answer(listRequest(), [ticket]);
     expect(statusMenu()).not.toBeNull();
-    const notes = [...fixture.nativeElement.querySelectorAll('.bg-amber-500\\/10')];
+    const notes = [...fixture.nativeElement.querySelectorAll('[data-testid="internal-note"]')];
     expect(notes.map((n: HTMLElement) => n.textContent)).toEqual([
       expect.stringContaining('Bad node 7'),
     ]);

@@ -16,11 +16,11 @@ import { DialogComponent } from '../../../core/components/dialog.component';
       (closed)="closed.emit()"
       [dismissible]="false"
     >
-      <p class="text-sm text-amber-200">{{ t('wh.secret_once_hint') }}</p>
-      <p class="text-xs text-slate-400 font-mono break-all">{{ hook().targetUrl }}</p>
+      <p class="text-sm text-amber-700">{{ t('wh.secret_once_hint') }}</p>
+      <p class="text-xs text-muted font-mono break-all">{{ hook().targetUrl }}</p>
       <div class="flex items-center gap-2">
         <code
-          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 break-all"
+          class="flex-1 px-3 py-2 rounded-xl bg-surface border border-edge text-xs text-emerald-700 break-all"
           >{{ hook().secret }}</code
         >
         <button

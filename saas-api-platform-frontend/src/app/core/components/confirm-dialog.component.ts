@@ -18,7 +18,7 @@ import { DialogComponent } from './dialog.component';
         width="28rem"
         (closed)="confirm.reply(false)"
       >
-        <p data-testid="confirm-message" class="text-sm text-slate-300 whitespace-pre-line">
+        <p data-testid="confirm-message" class="text-sm text-body whitespace-pre-line">
           {{ question.message }}
         </p>
         <div class="flex justify-end gap-3 pt-2">
@@ -27,7 +27,7 @@ import { DialogComponent } from './dialog.component';
             data-autofocus
             data-testid="confirm-no"
             (click)="confirm.reply(false)"
-            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+            class="btn-plain"
           >
             {{ i18n.t('common.no') }}
           </button>
@@ -35,10 +35,8 @@ import { DialogComponent } from './dialog.component';
             type="button"
             data-testid="confirm-yes"
             (click)="confirm.reply(true)"
-            class="px-4 py-2 rounded-xl text-white text-xs font-semibold"
-            [class]="
-              question.danger ? 'bg-rose-600 hover:bg-rose-500' : 'bg-brand-600 hover:bg-brand-500'
-            "
+            class="btn-main"
+            [class]="question.danger ? 'bg-rose-600 hover:bg-rose-700' : ''"
           >
             {{ question.action }}
           </button>

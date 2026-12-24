@@ -30,10 +30,10 @@ import { Action } from '../../../core/utils/action';
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
             {{ i18n.t('coupons.title') }}
           </h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('coupons.subtitle') }}
           </p>
         </div>
@@ -107,7 +107,7 @@ import { Action } from '../../../core/utils/action';
                 class="field"
               />
             </label>
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
               <button
                 type="button"
                 (click)="showModal.set(false)"
@@ -124,12 +124,12 @@ import { Action } from '../../../core/utils/action';
         </app-dialog>
       }
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="couponsLoad" (retry)="loadCoupons()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ i18n.t('coupons.th_code') }}</th>
@@ -141,28 +141,28 @@ import { Action } from '../../../core/utils/action';
                   <th class="py-3.5 px-6 text-right">{{ i18n.t('coupons.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (c of coupons(); track c.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 font-mono font-bold text-amber-400">{{ c.code }}</td>
-                    <td class="py-4 px-6 text-slate-300">
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 font-mono font-bold text-amber-700">{{ c.code }}</td>
+                    <td class="py-4 px-6 text-body">
                       {{
                         c.discountType === 'PERCENTAGE'
                           ? i18n.t('coupons.type_percentage')
                           : i18n.t('coupons.type_fixed')
                       }}
                     </td>
-                    <td class="py-4 px-6 font-bold text-white">
+                    <td class="py-4 px-6 font-bold text-ink">
                       {{
                         c.discountType === 'PERCENTAGE'
                           ? (c.discountValue | appNumber) + '%'
                           : (c.discountValue | appMoney)
                       }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-muted">
                       {{ c.timesUsed | appNumber }} / {{ c.maxUses | appNumber }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-muted">
                       {{ (c.expiresAt | appDate: 'mediumDate') ?? i18n.t('coupons.no_expiry') }}
                     </td>
                     <td class="py-4 px-6">
@@ -170,8 +170,8 @@ import { Action } from '../../../core/utils/action';
                         class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
                         [class]="
                           unusable(c)
-                            ? 'bg-slate-700/50 text-slate-300 border-slate-600'
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            ? 'bg-line text-body border-edge'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         "
                       >
                         {{ i18n.t(unusable(c) ?? 'coupons.status_active') }}
@@ -190,7 +190,7 @@ import { Action } from '../../../core/utils/action';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="7" class="text-center py-10 text-slate-400">
+                    <td colspan="7" class="text-center py-10 text-muted">
                       {{ i18n.t('coupons.empty') }}
                     </td>
                   </tr>

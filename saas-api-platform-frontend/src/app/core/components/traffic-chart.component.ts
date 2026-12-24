@@ -20,21 +20,19 @@ const HEIGHT = 180;
   imports: [DatePipe, LocalizedNumberPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-4">
+    <div class="panel p-6 rounded-2xl space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 class="text-base font-bold text-white">{{ title() || i18n.t('chart.title') }}</h3>
-          <p class="text-xs text-slate-400 mt-0.5">
+          <h3 class="text-base font-bold text-ink">{{ title() || i18n.t('chart.title') }}</h3>
+          <p class="text-xs text-muted mt-0.5">
             {{ i18n.t('chart.subtitle') }}
           </p>
         </div>
-        <div
-          class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800"
-        >
+        <div class="flex items-center gap-1.5 bg-soft p-1 rounded-xl border border-line">
           <button
             (click)="chartType.set('area')"
             [class]="
-              chartType() === 'area' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-white'
+              chartType() === 'area' ? 'bg-brand-600 text-white' : 'text-muted hover:text-ink'
             "
             class="px-3 py-1 rounded-lg text-xs font-semibold"
           >
@@ -43,7 +41,7 @@ const HEIGHT = 180;
           <button
             (click)="chartType.set('bar')"
             [class]="
-              chartType() === 'bar' ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-white'
+              chartType() === 'bar' ? 'bg-brand-600 text-white' : 'text-muted hover:text-ink'
             "
             class="px-3 py-1 rounded-lg text-xs font-semibold"
           >
@@ -52,21 +50,21 @@ const HEIGHT = 180;
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-300">
+      <div class="flex flex-wrap items-center gap-4 text-xs font-mono text-body">
         <span class="flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
           {{ i18n.t('chart.total') }}
-          <strong class="text-white">{{ total() | appNumber }} req</strong>
+          <strong class="text-ink">{{ total() | appNumber }} req</strong>
         </span>
         <span class="flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
           {{ i18n.t('chart.errors') }}
-          <strong class="text-rose-300">{{ failed() | appNumber }} req</strong>
+          <strong class="text-rose-700">{{ failed() | appNumber }} req</strong>
         </span>
         @if (peak(); as p) {
           <span>
             {{ i18n.t('chart.peak') }}
-            <strong class="text-white">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
+            <strong class="text-ink">{{ p.bucket | date: 'HH:mm' }}</strong> ({{
               p.totalRequests | appNumber
             }}
             req)
@@ -76,7 +74,7 @@ const HEIGHT = 180;
 
       @if (total() === 0) {
         <div
-          class="h-56 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-800 rounded-xl"
+          class="h-56 flex items-center justify-center text-sm text-muted border border-dashed border-line rounded-xl"
         >
           {{ i18n.t('chart.empty') }}
         </div>
@@ -89,8 +87,8 @@ const HEIGHT = 180;
           >
             <defs>
               <linearGradient id="trafficGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#6366f1" stop-opacity="0.45" />
-                <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+                <stop offset="0%" stop-color="#1e6fea" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#1e6fea" stop-opacity="0" />
               </linearGradient>
             </defs>
             @for (y of gridLines; track y) {
@@ -99,16 +97,16 @@ const HEIGHT = 180;
                 [attr.y1]="y"
                 [attr.x2]="width"
                 [attr.y2]="y"
-                stroke="#334155"
+                stroke="#cdd5e1"
                 stroke-dasharray="4 4"
-                stroke-opacity="0.4"
+                stroke-opacity="1"
               />
             }
             <path [attr.d]="areaPath()" fill="url(#trafficGradient)" />
             <path
               [attr.d]="linePath('total')"
               fill="none"
-              stroke="#818cf8"
+              stroke="#1e6fea"
               stroke-width="2.5"
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
@@ -116,13 +114,13 @@ const HEIGHT = 180;
             <path
               [attr.d]="linePath('failed')"
               fill="none"
-              stroke="#fb7185"
+              stroke="#e11d48"
               stroke-width="1.5"
               stroke-dasharray="5 3"
               vector-effect="non-scaling-stroke"
             />
           </svg>
-          <div class="flex justify-between text-[11px] text-slate-500 mt-2">
+          <div class="flex justify-between text-[11px] text-muted mt-2">
             @for (label of axisLabels(); track label.bucket) {
               <span>{{ label.bucket | date: 'HH:mm' }}</span>
             }
@@ -138,13 +136,10 @@ const HEIGHT = 180;
               "
             >
               <div
-                class="w-full bg-rose-500/80 rounded-t-sm"
+                class="w-full bg-rose-400 rounded-t-sm"
                 [style.height.%]="pct(point.clientErrors + point.serverErrors)"
               ></div>
-              <div
-                class="w-full bg-indigo-500/80"
-                [style.height.%]="pct(point.successRequests)"
-              ></div>
+              <div class="w-full bg-brand-500" [style.height.%]="pct(point.successRequests)"></div>
             </div>
           }
         </div>

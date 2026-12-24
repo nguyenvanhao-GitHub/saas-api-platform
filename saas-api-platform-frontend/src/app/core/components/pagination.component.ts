@@ -8,14 +8,14 @@ import { TranslationService } from '../services/translation.service';
   imports: [],
   template: `
     <div
-      class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 text-xs text-slate-400 border-t border-slate-800/80"
+      class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 text-xs text-muted border-t border-line"
     >
       <!-- Info counter -->
       <div class="flex items-center gap-2">
         <span>{{ i18n.t('page.showing') }}</span>
-        <span class="font-bold text-white font-mono">{{ firstRow }} - {{ endIndex }}</span>
+        <span class="font-bold text-ink font-mono">{{ firstRow }} - {{ endIndex }}</span>
         <span>{{ i18n.t('page.of') }}</span>
-        <span class="font-bold text-brand-400 font-mono">{{ totalElements }}</span>
+        <span class="font-bold text-brand-700 font-mono">{{ totalElements }}</span>
         <span>{{ i18n.t('page.records') }}</span>
       </div>
 
@@ -25,7 +25,7 @@ import { TranslationService } from '../services/translation.service';
         <button
           (click)="onPageChange(currentPage - 1)"
           [disabled]="currentPage === 0"
-          class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
+          class="p-2 rounded-lg bg-surface border border-line text-body hover:text-ink hover:bg-soft disabled:opacity-30 disabled:pointer-events-none transition-all"
           [title]="i18n.t('page.prev')"
           [attr.aria-label]="i18n.t('page.prev')"
         >
@@ -42,15 +42,15 @@ import { TranslationService } from '../services/translation.service';
         <!-- Dynamic Page Numbers -->
         @for (p of pages(); track p) {
           @if (p === -1) {
-            <span class="px-2 py-1 text-slate-600">...</span>
+            <span class="px-2 py-1 text-muted">...</span>
           } @else {
             <button
               (click)="onPageChange(p)"
               [attr.aria-current]="currentPage === p ? 'page' : null"
               [class]="
                 currentPage === p
-                  ? 'bg-brand-600 text-white font-bold shadow-lg shadow-brand-500/20 border-brand-500'
-                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'bg-brand-600 text-white font-bold border-brand-500'
+                  : 'bg-surface border-line text-body hover:text-ink hover:bg-soft'
               "
               class="w-8 h-8 rounded-lg border font-mono text-xs flex items-center justify-center transition-all"
             >
@@ -63,7 +63,7 @@ import { TranslationService } from '../services/translation.service';
         <button
           (click)="onPageChange(currentPage + 1)"
           [disabled]="currentPage >= totalPages - 1"
-          class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all"
+          class="p-2 rounded-lg bg-surface border border-line text-body hover:text-ink hover:bg-soft disabled:opacity-30 disabled:pointer-events-none transition-all"
           [title]="i18n.t('page.next')"
           [attr.aria-label]="i18n.t('page.next')"
         >
@@ -81,7 +81,7 @@ import { TranslationService } from '../services/translation.service';
         <select
           (change)="onPageSizeChange($event)"
           [attr.aria-label]="i18n.t('page.size')"
-          class="ml-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 outline-none focus:border-brand-500"
+          class="ml-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-xs text-body outline-none focus:border-brand-500"
         >
           <!-- Selected on the option: a value set on the select runs before its options exist. -->
           @for (size of pageSizes; track size) {

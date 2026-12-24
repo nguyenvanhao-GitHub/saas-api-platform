@@ -42,21 +42,21 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('pg.title') }}</h1>
-        <p class="text-sm text-slate-400 mt-1">
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ i18n.t('pg.title') }}</h1>
+        <p class="text-sm text-muted mt-1">
           {{ i18n.t('pg.subtitle') }}
         </p>
       </div>
 
       <div class="grid lg:grid-cols-2 gap-6">
-        <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4">
+        <div class="panel rounded-2xl p-5 space-y-4">
           <app-load-state [of]="apisLoad" (retry)="loadApis()">
-            <label class="block text-xs text-slate-300">
+            <label class="block text-xs text-body">
               {{ i18n.t('pg.api') }}
               <select
                 [ngModel]="apiSlug()"
                 (ngModelChange)="apiSlug.set($event)"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
+                class="field mt-1"
               >
                 @for (api of apis(); track api.id) {
                   <option [value]="api.slug">{{ api.name }} ({{ api.slug }})</option>
@@ -68,52 +68,48 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
           </app-load-state>
 
           <div class="grid grid-cols-[110px_1fr] gap-3">
-            <label class="block text-xs text-slate-300">
+            <label class="block text-xs text-body">
               {{ i18n.t('pg.method') }}
-              <select
-                [ngModel]="method()"
-                (ngModelChange)="method.set($event)"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white"
-              >
+              <select [ngModel]="method()" (ngModelChange)="method.set($event)" class="field mt-1">
                 @for (m of methods; track m) {
                   <option [value]="m">{{ m }}</option>
                 }
               </select>
             </label>
-            <label class="block text-xs text-slate-300">
+            <label class="block text-xs text-body">
               {{ i18n.t('pg.path') }}
               <input
                 [ngModel]="path()"
                 (ngModelChange)="path.set($event)"
                 placeholder="/rates"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+                class="field mt-1 font-mono"
               />
             </label>
           </div>
 
-          <label class="block text-xs text-slate-300">
+          <label class="block text-xs text-body">
             {{ i18n.t('pg.query') }}
             <input
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
               placeholder="currency=USD"
-              class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+              class="field mt-1 font-mono"
             />
           </label>
 
           @if (method() !== 'GET' && method() !== 'DELETE') {
-            <label class="block text-xs text-slate-300">
+            <label class="block text-xs text-body">
               {{ i18n.t('pg.body') }}
               <textarea
                 [ngModel]="body()"
                 (ngModelChange)="body.set($event)"
                 rows="5"
-                class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white"
+                class="field mt-1 font-mono"
               ></textarea>
             </label>
           }
 
-          <label class="block text-xs text-slate-300">
+          <label class="block text-xs text-body">
             X-API-KEY
             <input
               type="password"
@@ -122,25 +118,21 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
               placeholder="sk_live_..."
               autocomplete="off"
               aria-describedby="key-hint"
-              class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono text-white"
+              class="field mt-1 font-mono"
             />
-            <span id="key-hint" class="block mt-1 text-amber-300">
+            <span id="key-hint" class="block mt-1 text-amber-700">
               @if (apiKey() && !validKey()) {
                 {{ i18n.t('pg.key_hint') }}
               }
             </span>
           </label>
 
-          <div class="text-[11px] font-mono text-slate-400 break-all">
+          <div class="text-[11px] font-mono text-muted break-all">
             {{ method() }} {{ previewUrl() }}
           </div>
 
           <div class="flex gap-2">
-            <button
-              (click)="send()"
-              [disabled]="!canSend() || sending()"
-              class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50"
-            >
+            <button (click)="send()" [disabled]="!canSend() || sending()" class="btn-main flex-1">
               {{ sending() ? i18n.t('pg.sending') : i18n.t('pg.send') }}
             </button>
             @if (sending()) {
@@ -161,7 +153,7 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
           </div>
         </div>
 
-        <div class="glass-panel rounded-2xl border border-slate-800 p-5 space-y-4 min-h-[320px]">
+        <div class="panel rounded-2xl p-5 space-y-4 min-h-[320px]">
           @if (result(); as r) {
             <div class="flex items-center gap-3">
               <span
@@ -169,44 +161,44 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
                 [class]="statusClass(r.status)"
                 >{{ r.status || 'ERR' }}</span
               >
-              <span class="text-xs text-slate-400">{{
+              <span class="text-xs text-muted">{{
                 i18n.t('pg.browser_ms', { ms: r.durationMs | appNumber })
               }}</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
               @for (h of r.headers | keyvalue; track h.key) {
-                <div class="text-slate-500">{{ h.key }}</div>
-                <div class="text-slate-200 truncate">{{ h.value }}</div>
+                <div class="text-muted">{{ h.key }}</div>
+                <div class="text-ink truncate">{{ h.value }}</div>
               }
             </div>
             <pre
-              class="text-xs font-mono text-emerald-200 bg-slate-950/60 rounded-xl p-3 overflow-auto max-h-[360px]"
+              class="text-xs font-mono text-emerald-700 bg-soft rounded-xl p-3 overflow-auto max-h-[360px]"
               >{{ shownBody() }}</pre>
             @if (r.body.length > shownCharacters) {
-              <p class="text-xs text-slate-400">
+              <p class="text-xs text-muted">
                 {{ i18n.t('pg.cut', { n: shownCharacters | appNumber }) }}
               </p>
             }
           } @else if (failed()) {
-            <p role="alert" class="text-sm text-rose-300">{{ i18n.t('pg.failed') }}</p>
+            <p role="alert" class="text-sm text-rose-700">{{ i18n.t('pg.failed') }}</p>
           } @else {
-            <p class="text-sm text-slate-400">{{ i18n.t('pg.result_placeholder') }}</p>
+            <p class="text-sm text-muted">{{ i18n.t('pg.result_placeholder') }}</p>
           }
 
           @if (!burstSummary()) {
-            <p class="text-[11px] text-slate-400">
+            <p class="text-[11px] text-muted">
               {{ i18n.t('pg.burst_hint') }}
             </p>
           }
           @if (burstSummary(); as b) {
-            <div class="text-xs text-slate-300 border-t border-slate-800 pt-3">
+            <div class="text-xs text-body border-t border-line pt-3">
               {{ i18n.t('pg.burst_result', b) }}
             </div>
           }
 
-          <div class="border-t border-slate-800 pt-3">
-            <div class="text-[11px] text-slate-400 mb-1">{{ i18n.t('pg.curl') }}</div>
-            <pre class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all">{{
+          <div class="border-t border-line pt-3">
+            <div class="text-[11px] text-muted mb-1">{{ i18n.t('pg.curl') }}</div>
+            <pre class="text-[11px] font-mono text-body whitespace-pre-wrap break-all">{{
               curl()
             }}</pre>
           </div>
@@ -324,9 +316,9 @@ export class PlaygroundPage implements OnInit {
   }
 
   statusClass(status: number): string {
-    if (status >= 200 && status < 300) return 'bg-emerald-500/15 text-emerald-300';
-    if (status > 0 && status < 500) return 'bg-amber-500/15 text-amber-300';
-    return 'bg-rose-500/15 text-rose-300';
+    if (status >= 200 && status < 300) return 'bg-emerald-50 text-emerald-700';
+    if (status > 0 && status < 500) return 'bg-amber-50 text-amber-700';
+    return 'bg-rose-50 text-rose-700';
   }
 
   private hasBody(): boolean {

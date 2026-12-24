@@ -29,10 +29,12 @@ import { Action } from '../../core/utils/action';
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('apis.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+            {{ i18n.t('apis.title') }}
+          </h1>
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('apis.subtitle_org') }}
-            <span class="font-mono text-brand-300">{{ auth.organization()?.slug }}</span> ·
+            <span class="font-mono text-brand-700">{{ auth.organization()?.slug }}</span> ·
             {{ i18n.t('apis.subtitle_proxy') }}
             <span class="font-mono">/gw/{{ auth.organization()?.slug }}/&lt;slug&gt;/...</span>
           </p>
@@ -40,7 +42,7 @@ import { Action } from '../../core/utils/action';
         <button
           *appHasPermission="'upstream:write'"
           (click)="openCreate()"
-          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20"
+          class="btn-main shrink-0 whitespace-nowrap"
         >
           {{ i18n.t('apis.add_btn') }}
         </button>
@@ -48,16 +50,16 @@ import { Action } from '../../core/utils/action';
 
       <app-load-state [of]="apisLoad" (retry)="load()">
         @if (apis().length === 0) {
-          <div class="glass-panel p-10 rounded-2xl border border-slate-800 text-center">
-            <p class="text-slate-300 font-semibold">{{ i18n.t('apis.empty_title') }}</p>
-            <p class="text-sm text-slate-400 mt-1">
+          <div class="panel p-10 rounded-2xl text-center">
+            <p class="text-body font-semibold">{{ i18n.t('apis.empty_title') }}</p>
+            <p class="text-sm text-muted mt-1">
               {{ i18n.t('apis.empty_hint') }}
             </p>
           </div>
         } @else {
-          <div appCardTable class="glass-panel rounded-2xl border border-slate-800 overflow-x-auto">
+          <div appCardTable class="panel rounded-2xl overflow-x-auto">
             <table class="w-full text-sm">
-              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+              <thead class="text-xs text-muted uppercase border-b border-line">
                 <tr>
                   <th class="text-left px-4 py-3">{{ i18n.t('apis.th_api') }}</th>
                   <th class="text-left px-4 py-3">{{ i18n.t('apis.th_path') }}</th>
@@ -70,39 +72,37 @@ import { Action } from '../../core/utils/action';
               </thead>
               <tbody>
                 @for (api of apis(); track api.id) {
-                  <tr class="border-b border-slate-800/60 last:border-0">
+                  <tr class="border-b border-line last:border-0">
                     <td class="px-4 py-3">
-                      <div class="font-semibold text-white">{{ api.name }}</div>
-                      <div class="text-xs font-mono text-slate-400">{{ api.slug }}</div>
+                      <div class="font-semibold text-ink">{{ api.name }}</div>
+                      <div class="text-xs font-mono text-muted">{{ api.slug }}</div>
                     </td>
                     <td class="px-4 py-3">
                       <button
                         (click)="clipboard.copy(gatewayUrl(api), i18n.t('common.url_copied'))"
-                        class="min-h-8 text-right sm:text-left font-mono text-xs text-brand-300 hover:text-brand-200"
+                        class="min-h-8 text-right sm:text-left font-mono text-xs text-brand-700 hover:text-brand-800"
                         [title]="i18n.t('common.copy_url')"
                       >
                         {{ api.gatewayPath }}
                       </button>
                     </td>
-                    <td class="px-4 py-3 font-mono text-xs text-slate-300 max-w-[260px] truncate">
+                    <td class="px-4 py-3 font-mono text-xs text-body max-w-[260px] truncate">
                       {{ api.baseUrl }}
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                    <td class="px-4 py-3 text-right text-body whitespace-nowrap">
                       {{ api.timeoutMs }} ms
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                    <td class="px-4 py-3 text-right text-body whitespace-nowrap">
                       {{ api.cacheTtlSeconds ? api.cacheTtlSeconds + ' s' : i18n.t('common.off') }}
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-300 whitespace-nowrap">
+                    <td class="px-4 py-3 text-right text-body whitespace-nowrap">
                       {{ i18n.t('common.per_min', { n: api.rateLimitPerMinute }) }}
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                       <span
                         class="px-2 py-0.5 rounded text-[10px] font-semibold mr-2"
                         [class]="
-                          api.isActive
-                            ? 'bg-emerald-500/10 text-emerald-400'
-                            : 'bg-slate-700 text-slate-300'
+                          api.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-line text-body'
                         "
                       >
                         {{ i18n.t(api.isActive ? 'keys.status_active' : 'keys.status_paused') }}
@@ -110,21 +110,21 @@ import { Action } from '../../core/utils/action';
                       <ng-container *appHasPermission="'upstream:write'">
                         <button
                           (click)="openEdit(api)"
-                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-body hover:text-ink hover:bg-soft"
                         >
                           {{ i18n.t('common.edit') }}
                         </button>
                         <button
                           (click)="toggle(api)"
                           [disabled]="changing.busy()"
-                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-300 hover:text-amber-200 hover:bg-slate-800 disabled:opacity-50"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-amber-700 hover:text-amber-800 hover:bg-soft disabled:opacity-50"
                         >
                           {{ api.isActive ? i18n.t('common.pause') : i18n.t('common.enable') }}
                         </button>
                         <button
                           (click)="remove(api)"
                           [disabled]="changing.busy()"
-                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-400 hover:text-rose-300 hover:bg-slate-800 disabled:opacity-50"
+                          class="inline-flex items-center min-h-8 px-2 rounded-lg text-xs text-rose-700 hover:text-rose-800 hover:bg-soft disabled:opacity-50"
                         >
                           {{ i18n.t('btn.delete') }}
                         </button>
@@ -161,7 +161,7 @@ import { Action } from '../../core/utils/action';
                 placeholder="fx-rates"
                 class="field font-mono"
               />
-              <span class="block text-slate-400 font-normal">{{ i18n.t('apis.slug_hint') }}</span>
+              <span class="block text-muted font-normal">{{ i18n.t('apis.slug_hint') }}</span>
             </label>
             <label class="field-label">
               {{ i18n.t('apis.field_base_url') }}
@@ -175,9 +175,7 @@ import { Action } from '../../core/utils/action';
                 placeholder="https://api.example.com/v1"
                 class="field font-mono"
               />
-              <span class="block text-slate-400 font-normal">{{
-                i18n.t('apis.base_url_hint')
-              }}</span>
+              <span class="block text-muted font-normal">{{ i18n.t('apis.base_url_hint') }}</span>
             </label>
             <div class="grid grid-cols-3 gap-3">
               <label class="field-label">

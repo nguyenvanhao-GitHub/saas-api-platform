@@ -769,9 +769,11 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 
 ### `saas-api-platform-frontend/src/app/core/components`
 
+- [brand.component.ts](<../saas-api-platform-frontend/src/app/core/components/brand.component.ts>) · BrandComponent
 - [confirm-dialog.component.ts](<../saas-api-platform-frontend/src/app/core/components/confirm-dialog.component.ts>) · ConfirmDialogComponent
 - [dialog.component.spec.ts](<../saas-api-platform-frontend/src/app/core/components/dialog.component.spec.ts>) · 6 it/test
 - [dialog.component.ts](<../saas-api-platform-frontend/src/app/core/components/dialog.component.ts>) · DialogComponent
+- [icon.component.ts](<../saas-api-platform-frontend/src/app/core/components/icon.component.ts>) · ICONS, IconComponent
 - [language-picker.component.ts](<../saas-api-platform-frontend/src/app/core/components/language-picker.component.ts>) · LanguagePickerComponent
 - [load-state.component.ts](<../saas-api-platform-frontend/src/app/core/components/load-state.component.ts>) · LoadStateComponent
 - [org-switcher.component.spec.ts](<../saas-api-platform-frontend/src/app/core/components/org-switcher.component.spec.ts>) · 4 it/test
@@ -1024,13 +1026,15 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 
 - [app-header.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/app-header.component.ts>) · AppHeaderComponent
 - [gateway-status.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/gateway-status.ts>) · STATUS_BADGES
-- [main-layout.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/main-layout.component.spec.ts>) · 6 it/test
+- [main-layout.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/main-layout.component.spec.ts>) · 7 it/test
 - [main-layout.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/main-layout.component.ts>) · MainLayoutComponent
-- [nav-items.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/nav-items.ts>) · NAV_ICONS, NAV_SECTIONS
+- [nav-items.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/nav-items.ts>) · NAV_SECTIONS
 - [notification-bell.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/notification-bell.component.spec.ts>) · 5 it/test
 - [notification-bell.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/notification-bell.component.ts>) · NotificationBellComponent
-- [sidebar.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.spec.ts>) · 4 it/test
+- [sidebar.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.spec.ts>) · 6 it/test
 - [sidebar.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.ts>) · SidebarComponent
+- [user-menu.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/user-menu.component.spec.ts>) · 2 it/test
+- [user-menu.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/user-menu.component.ts>) · UserMenuComponent
 
 ### `saas-api-platform-frontend/src/environments`
 

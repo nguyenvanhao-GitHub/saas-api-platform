@@ -28,8 +28,8 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('wh.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">{{ t('wh.subtitle') }}</p>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ t('wh.title') }}</h1>
+          <p class="text-sm text-muted mt-1">{{ t('wh.subtitle') }}</p>
         </div>
 
         <button
@@ -55,7 +55,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
         <div class="space-y-4">
           @for (ep of endpoints(); track ep.id) {
             <div
-              class="glass-panel p-6 rounded-2xl border border-slate-800 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+              class="panel p-6 rounded-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-4"
             >
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-3">
@@ -63,27 +63,26 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
                     class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold border"
                     [class]="
                       ep.status === 'ACTIVE'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : 'bg-slate-500/10 text-slate-300 border-slate-500/20'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-soft text-body border-line'
                     "
                   >
                     {{ t('webhook_status.' + ep.status) }}
                   </span>
-                  <span class="font-mono text-sm font-bold text-white break-all">{{
+                  <span class="font-mono text-sm font-bold text-ink break-all">{{
                     ep.targetUrl
                   }}</span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1.5 font-mono">
+                <p class="text-xs text-muted mt-1.5 font-mono">
                   {{ t('wh.secret_label') }}
-                  <span
-                    class="text-brand-400 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800"
-                    >{{ ep.secretPreview }}</span
-                  >
+                  <span class="text-brand-700 bg-soft px-2 py-0.5 rounded border border-line">{{
+                    ep.secretPreview
+                  }}</span>
                 </p>
                 <div class="flex flex-wrap gap-1.5 mt-2">
                   @for (event of ep.events.split(','); track event) {
                     <span
-                      class="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono text-slate-300"
+                      class="px-2 py-0.5 rounded bg-soft border border-edge text-[10px] font-mono text-body"
                     >
                       {{ event === '*' ? t('wh.every_event') : event }}
                     </span>
@@ -93,7 +92,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
                   <button
                     type="button"
                     (click)="inspected.set(ep)"
-                    class="mt-3 text-left text-xs font-semibold text-rose-300 hover:underline"
+                    class="mt-3 text-left text-xs font-semibold text-rose-700 hover:underline"
                   >
                     {{ t('wh.failed_count', { n: (ep.failedEvents | appNumber) }) }}
                   </button>
@@ -147,9 +146,7 @@ import { WebhookSecretDialogComponent } from './webhook-secret-dialog.component'
               </div>
             </div>
           } @empty {
-            <div
-              class="glass-panel p-12 text-center rounded-2xl border border-slate-800 text-slate-400 text-xs"
-            >
+            <div class="panel p-12 text-center rounded-2xl text-muted text-xs">
               {{ t('wh.empty') }}
             </div>
           }

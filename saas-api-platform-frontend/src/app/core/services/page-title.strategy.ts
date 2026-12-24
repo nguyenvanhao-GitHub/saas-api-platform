@@ -12,6 +12,9 @@ export class PageTitleStrategy extends TitleStrategy {
   private readonly i18n = inject(TranslationService);
   private readonly key = signal('');
 
+  /** Key of the name of the open page. */
+  readonly page = this.key.asReadonly();
+
   constructor() {
     super();
     effect(() => {

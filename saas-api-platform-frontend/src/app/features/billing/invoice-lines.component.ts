@@ -18,15 +18,15 @@ interface Row {
   host: { class: 'block' },
   imports: [LocalizedDatePipe, MoneyPipe],
   template: `
-    <div class="space-y-3 text-xs text-slate-300">
+    <div class="space-y-3 text-xs text-body">
       @for (line of lines(); track line.subscriptionId) {
-        <section class="rounded-xl bg-slate-900/60 border border-slate-800 p-4 space-y-2">
+        <section class="rounded-xl bg-soft border border-line p-4 space-y-2">
           <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
-            <h3 class="font-semibold text-white">
+            <h3 class="font-semibold text-ink">
               {{ line.product || i18n.t('plan.' + line.planType) }}
             </h3>
             @if (line.from && line.to) {
-              <span class="text-slate-400">
+              <span class="text-muted">
                 {{ line.from | appDate: 'mediumDate' : 'UTC' }} –
                 {{ lastMoment(line.to) | appDate: 'mediumDate' : 'UTC' }}
               </span>
@@ -35,7 +35,7 @@ interface Row {
           @for (row of rows(line); track row.text) {
             <div class="flex justify-between gap-4">
               <span>{{ row.text }}</span>
-              <span class="font-mono text-slate-200">{{ row.amount | appMoney }}</span>
+              <span class="font-mono text-ink">{{ row.amount | appMoney }}</span>
             </div>
           }
         </section>
@@ -43,14 +43,14 @@ interface Row {
       <div class="px-4 space-y-2">
         <div class="flex justify-between gap-4">
           <span>{{ i18n.t('inv.line_vat', { percent: vatPercent() }) }}</span>
-          <span class="font-mono text-slate-200">{{ vatAmount() | appMoney }}</span>
+          <span class="font-mono text-ink">{{ vatAmount() | appMoney }}</span>
         </div>
-        <div class="flex justify-between gap-4 text-sm font-bold text-white">
+        <div class="flex justify-between gap-4 text-sm font-bold text-ink">
           <span>{{ i18n.t('inv.line_total') }}</span>
           <span class="text-right font-mono">
             {{ total() | appMoney }}
             @if (totalVnd() !== null) {
-              <span class="block text-xs font-normal text-slate-400">
+              <span class="block text-xs font-normal text-muted">
                 {{ totalVnd() | appMoney: 'VND' }}
               </span>
             }

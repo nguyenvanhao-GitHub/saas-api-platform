@@ -38,10 +38,10 @@ const NEW_PLAN: PlanForm = {
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
             {{ i18n.t('products.title') }}
           </h1>
-          <p class="text-sm text-slate-400 mt-1">
+          <p class="text-sm text-muted mt-1">
             {{ i18n.t('products.subtitle') }}
           </p>
         </div>
@@ -59,7 +59,7 @@ const NEW_PLAN: PlanForm = {
         >
           <form ngNativeValidate (ngSubmit)="save(plan)" class="space-y-4">
             @if (editing()) {
-              <p class="text-xs text-slate-400">{{ i18n.t('products.edit_hint') }}</p>
+              <p class="text-xs text-muted">{{ i18n.t('products.edit_hint') }}</p>
             }
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="field-label">
@@ -134,7 +134,7 @@ const NEW_PLAN: PlanForm = {
                 />
               </label>
             </div>
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
               <button
                 type="button"
                 (click)="form.set(null)"
@@ -151,12 +151,12 @@ const NEW_PLAN: PlanForm = {
         </app-dialog>
       }
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="productsLoad" (retry)="loadProducts()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ i18n.t('products.th_code') }}</th>
@@ -167,20 +167,20 @@ const NEW_PLAN: PlanForm = {
                   <th class="py-3.5 px-6 text-right">{{ i18n.t('products.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (p of products(); track p.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 font-mono font-bold text-brand-400">{{ p.code }}</td>
-                    <td class="py-4 px-6 font-semibold text-white">{{ p.name }}</td>
-                    <td class="py-4 px-6 font-bold text-white">{{ p.basePrice | appMoney }}</td>
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 font-mono font-bold text-brand-700">{{ p.code }}</td>
+                    <td class="py-4 px-6 font-semibold text-ink">{{ p.name }}</td>
+                    <td class="py-4 px-6 font-bold text-ink">{{ p.basePrice | appMoney }}</td>
                     <td class="py-4 px-6">
                       <span
-                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 text-brand-700 border border-brand-200"
                       >
                         {{ i18n.t('plan.' + p.planType) }}
                       </span>
                     </td>
-                    <td class="py-4 px-6 text-slate-300">
+                    <td class="py-4 px-6 text-body">
                       {{
                         i18n.t('products.req_per_min', {
                           n: (p.rateLimitPerMinute | appNumber) ?? '',
@@ -205,7 +205,7 @@ const NEW_PLAN: PlanForm = {
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400">
+                    <td colspan="6" class="text-center py-10 text-muted">
                       {{ i18n.t('products.empty') }}
                     </td>
                   </tr>

@@ -43,8 +43,10 @@ const STATUSES = {
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('admin.billing_title') }}</h1>
-        <p class="text-sm text-slate-400 mt-1">{{ t('admin.billing_sub') }}</p>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+          {{ t('admin.billing_title') }}
+        </h1>
+        <p class="text-sm text-muted mt-1">{{ t('admin.billing_sub') }}</p>
       </div>
 
       <div class="flex gap-2 overflow-x-auto" role="tablist">
@@ -58,7 +60,7 @@ const STATUSES = {
             [class]="
               tab() === item.id
                 ? 'bg-brand-600 border-brand-500 text-white'
-                : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
+                : 'bg-surface border-line text-body hover:text-ink'
             "
           >
             {{ t(item.label) }}
@@ -77,7 +79,7 @@ const STATUSES = {
             [(ngModel)]="query"
             [placeholder]="t(searchHint())"
             [attr.aria-label]="t(searchHint())"
-            class="flex-1 min-w-0 sm:max-w-md px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+            class="field flex-1 min-w-0 sm:max-w-md"
           />
           <button type="submit" class="btn-plain">{{ t('admin.search_btn') }}</button>
           <select
@@ -86,7 +88,7 @@ const STATUSES = {
             (ngModelChange)="filter($event)"
             [attr.aria-label]="t('admin.th_status')"
             data-testid="status-filter"
-            class="sm:ml-auto bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"
+            class="sm:ml-auto bg-surface border border-line rounded-xl px-3 py-2 text-xs text-ink"
           >
             <option value="">{{ t('support.all_statuses') }}</option>
             @for (code of statuses[tab()]; track code) {
@@ -95,12 +97,12 @@ const STATUSES = {
           </select>
         </form>
 
-        <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+        <div class="panel rounded-2xl overflow-hidden">
           <app-load-state [of]="listLoad" (retry)="load()">
             <div appCardTable class="overflow-x-auto">
               <table class="w-full text-left text-xs">
                 <thead
-                  class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                  class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
                 >
                   @if (tab() === 'plans') {
                     <tr>
@@ -123,23 +125,23 @@ const STATUSES = {
                     </tr>
                   }
                 </thead>
-                <tbody class="divide-y divide-slate-800/60">
+                <tbody class="divide-y divide-line">
                   @for (sub of plans(); track sub.id) {
-                    <tr class="hover:bg-slate-900/40 transition-all">
+                    <tr class="hover:bg-soft transition-all">
                       <td class="py-4 px-6">
-                        <span class="block font-semibold text-white">{{
+                        <span class="block font-semibold text-ink">{{
                           sub.organization.name
                         }}</span>
-                        <span class="text-slate-400 font-mono">{{ sub.user.email }}</span>
+                        <span class="text-muted font-mono">{{ sub.user.email }}</span>
                       </td>
-                      <td class="py-4 px-6 text-slate-200">
+                      <td class="py-4 px-6 text-ink">
                         {{ sub.product.name }}
-                        <span class="text-slate-400">· {{ t('plan.' + sub.planType) }}</span>
+                        <span class="text-muted">· {{ t('plan.' + sub.planType) }}</span>
                       </td>
-                      <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
+                      <td class="py-4 px-6 font-mono text-ink whitespace-nowrap">
                         {{ sub.basePrice | appMoney }}
                       </td>
-                      <td class="py-4 px-6 font-mono text-slate-300">
+                      <td class="py-4 px-6 font-mono text-body">
                         {{ sub.couponCode || '—' }}
                       </td>
                       <td class="py-4 px-6">
@@ -147,14 +149,14 @@ const STATUSES = {
                           class="px-2.5 py-1 rounded-full font-semibold border whitespace-nowrap"
                           [class]="
                             sub.status === 'ACTIVE'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                              : 'bg-slate-500/10 text-slate-400 border-slate-500/20'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-soft text-muted border-line'
                           "
                         >
                           {{ statusLabel(sub.status) }}
                         </span>
                       </td>
-                      <td class="py-4 px-6 text-slate-400">
+                      <td class="py-4 px-6 text-muted">
                         {{ sub.createdAt | appDate: 'mediumDate' }}
                         @if (sub.cancelledAt) {
                           <span class="block">
@@ -169,27 +171,27 @@ const STATUSES = {
                     </tr>
                   }
                   @for (inv of invoices(); track inv.id) {
-                    <tr class="hover:bg-slate-900/40 transition-all">
-                      <td class="py-4 px-6 font-mono font-bold text-white whitespace-nowrap">
+                    <tr class="hover:bg-soft transition-all">
+                      <td class="py-4 px-6 font-mono font-bold text-ink whitespace-nowrap">
                         {{ inv.invoiceNumber }}
                       </td>
                       <td class="py-4 px-6">
-                        <span class="block font-semibold text-white">{{
+                        <span class="block font-semibold text-ink">{{
                           inv.organization.name
                         }}</span>
-                        <span class="text-slate-400 font-mono">{{ inv.user.email }}</span>
+                        <span class="text-muted font-mono">{{ inv.user.email }}</span>
                       </td>
-                      <td class="py-4 px-6 font-mono text-slate-300">
+                      <td class="py-4 px-6 font-mono text-body">
                         {{ inv.periodStart?.slice(0, 7) ?? '—' }}
                       </td>
-                      <td class="py-4 px-6 font-mono text-slate-200 whitespace-nowrap">
-                        <span class="block font-bold text-white">{{ inv.amount | appMoney }}</span>
-                        <span class="text-slate-400">{{ inv.amountVnd | appMoney: 'VND' }}</span>
+                      <td class="py-4 px-6 font-mono text-ink whitespace-nowrap">
+                        <span class="block font-bold text-ink">{{ inv.amount | appMoney }}</span>
+                        <span class="text-muted">{{ inv.amountVnd | appMoney: 'VND' }}</span>
                       </td>
                       <td class="py-4 px-6">
                         <span [class]="badge(inv.status)">{{ statusLabel(inv.status) }}</span>
                       </td>
-                      <td class="py-4 px-6 text-slate-400">
+                      <td class="py-4 px-6 text-muted">
                         {{ inv.createdAt | appDate: 'mediumDate' }}
                       </td>
                       <td class="py-4 px-6">
@@ -220,7 +222,7 @@ const STATUSES = {
                     <tr>
                       <td
                         [attr.colspan]="tab() === 'plans' ? 6 : 7"
-                        class="text-center py-10 text-slate-400"
+                        class="text-center py-10 text-muted"
                       >
                         {{ t(tab() === 'plans' ? 'admin.no_plans' : 'admin.no_invoices') }}
                       </td>
@@ -248,7 +250,7 @@ const STATUSES = {
           (closed)="detail.set(null)"
         >
           @if (inv.cancelReason) {
-            <p class="text-xs text-amber-200">
+            <p class="text-xs text-amber-700">
               {{ t('inv.cancelled_because', { reason: inv.cancelReason }) }}
             </p>
           }
@@ -270,7 +272,7 @@ const STATUSES = {
           [busy]="saving.busy()"
         >
           <form ngNativeValidate (ngSubmit)="cancelInvoice(inv)" class="space-y-4">
-            <p class="text-xs text-slate-400">{{ t('admin.cancel_invoice_hint') }}</p>
+            <p class="text-xs text-muted">{{ t('admin.cancel_invoice_hint') }}</p>
             <label class="field-label">
               {{ t('admin.reason_for_customer') }}
               <textarea

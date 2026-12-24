@@ -29,22 +29,22 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
     <app-load-state [of]="estimateLoad" (retry)="load()">
       @if (estimate(); as month) {
         <section
-          class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          class="panel p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div>
-            <h2 class="text-sm font-bold text-white">
+            <h2 class="text-sm font-bold text-ink">
               {{ i18n.t('inv.this_month', { month: month.periodStart.slice(0, 7) }) }}
             </h2>
-            <p data-testid="this-month" class="text-2xl font-bold text-white mt-1">
+            <p data-testid="this-month" class="text-2xl font-bold text-ink mt-1">
               {{ month.amountUsd | appMoney }}
-              <span class="text-xs font-normal text-slate-400">
+              <span class="text-xs font-normal text-muted">
                 ≈ {{ month.amountVnd | appMoney: 'VND' }} ·
                 {{
                   i18n.t('inv.this_month_calls', { n: (month.billableRequests | appNumber) ?? '' })
                 }}
               </span>
             </p>
-            <p class="text-xs text-slate-400 mt-1">{{ i18n.t('inv.this_month_hint') }}</p>
+            <p class="text-xs text-muted mt-1">{{ i18n.t('inv.this_month_hint') }}</p>
           </div>
           <div class="flex gap-2 shrink-0">
             @if (month.items.length) {
@@ -76,11 +76,11 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
 
     @if (open() === 'days') {
       <app-dialog [heading]="i18n.t('inv.by_day')" width="42rem" (closed)="open.set(null)">
-        <p class="text-xs text-slate-400">{{ i18n.t('inv.by_day_hint') }}</p>
+        <p class="text-xs text-muted">{{ i18n.t('inv.by_day_hint') }}</p>
         <app-load-state [of]="daysLoad" (retry)="showDays()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="text-slate-400 border-b border-slate-800">
+              <thead class="text-muted border-b border-line">
                 <tr>
                   <th class="py-2 pr-4">{{ i18n.t('inv.th_day') }}</th>
                   <th class="py-2 pr-4 text-right">{{ i18n.t('inv.th_delivered') }}</th>
@@ -89,7 +89,7 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
                   <th class="py-2 text-right">{{ i18n.t('inv.th_aborted') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60 font-mono text-slate-200">
+              <tbody class="divide-y divide-line font-mono text-ink">
                 @for (day of days(); track day.day) {
                   <tr>
                     <td class="py-2 pr-4 font-sans">
@@ -102,7 +102,7 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="5" class="py-8 text-center font-sans text-slate-400">
+                    <td colspan="5" class="py-8 text-center font-sans text-muted">
                       {{ i18n.t('inv.by_day_empty') }}
                     </td>
                   </tr>

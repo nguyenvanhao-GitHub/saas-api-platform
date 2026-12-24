@@ -34,7 +34,7 @@ const NEEDS_DECISION: AdminPayment['status'][] = ['REVIEW_REQUIRED', 'DUPLICATE_
     PaginationComponent,
   ],
   template: `
-    <label class="flex items-center gap-2 text-xs text-slate-300">
+    <label class="flex items-center gap-2 text-xs text-body">
       <input
         type="checkbox"
         name="open"
@@ -44,12 +44,12 @@ const NEEDS_DECISION: AdminPayment['status'][] = ['REVIEW_REQUIRED', 'DUPLICATE_
       {{ t('pay.only_open') }}
     </label>
 
-    <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+    <div class="panel rounded-2xl overflow-hidden">
       <app-load-state [of]="listLoad" (retry)="load()">
         <div appCardTable class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead
-              class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+              class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
             >
               <tr>
                 <th class="py-3.5 px-6">{{ t('pay.th_received') }}</th>
@@ -61,33 +61,33 @@ const NEEDS_DECISION: AdminPayment['status'][] = ['REVIEW_REQUIRED', 'DUPLICATE_
                 <th class="py-3.5 px-6 text-right">{{ t('inv.th_actions') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60">
+            <tbody class="divide-y divide-line">
               @for (transfer of transfers(); track transfer.id) {
-                <tr class="hover:bg-slate-900/40 transition-all">
-                  <td class="py-4 px-6 text-slate-400">
+                <tr class="hover:bg-soft transition-all">
+                  <td class="py-4 px-6 text-muted">
                     {{ transfer.createdAt | appDate: 'short' }}
                   </td>
-                  <td class="py-4 px-6 text-slate-300">
+                  <td class="py-4 px-6 text-body">
                     <span class="block font-mono">{{ transfer.transactionReference }}</span>
-                    <span class="text-slate-400">{{ transfer.bankName }}</span>
+                    <span class="text-muted">{{ transfer.bankName }}</span>
                   </td>
-                  <td class="py-4 px-6 font-mono font-bold text-white whitespace-nowrap">
+                  <td class="py-4 px-6 font-mono font-bold text-ink whitespace-nowrap">
                     {{ transfer.amount | appMoney: 'VND' }}
                   </td>
-                  <td class="py-4 px-6 text-slate-300 break-words">{{ transfer.memo || '—' }}</td>
-                  <td class="py-4 px-6 text-slate-300">
+                  <td class="py-4 px-6 text-body break-words">{{ transfer.memo || '—' }}</td>
+                  <td class="py-4 px-6 text-body">
                     <span class="block font-mono">{{
                       transfer.invoice?.invoiceNumber ?? '—'
                     }}</span>
-                    <span class="text-slate-400">{{ transfer.organization?.name }}</span>
+                    <span class="text-muted">{{ transfer.organization?.name }}</span>
                   </td>
                   <td class="py-4 px-6">
                     <span
                       class="px-2.5 py-1 rounded-full font-semibold border whitespace-nowrap"
                       [class]="
                         open(transfer)
-                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                          : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       "
                     >
                       {{ t('payment_status.' + transfer.status) }}
@@ -103,7 +103,7 @@ const NEEDS_DECISION: AdminPayment['status'][] = ['REVIEW_REQUIRED', 'DUPLICATE_
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="7" class="text-center py-10 text-slate-400">
+                  <td colspan="7" class="text-center py-10 text-muted">
                     {{ t(view() === 'OPEN' ? 'pay.none_open' : 'pay.none') }}
                   </td>
                 </tr>
@@ -130,17 +130,17 @@ const NEEDS_DECISION: AdminPayment['status'][] = ['REVIEW_REQUIRED', 'DUPLICATE_
         [busy]="saving.busy()"
       >
         <form ngNativeValidate (ngSubmit)="resolve(transfer)" class="space-y-4">
-          <p class="text-xs text-slate-300">
+          <p class="text-xs text-body">
             {{ transfer.amount | appMoney: 'VND' }}
             @if (transfer.memo) {
               · {{ transfer.memo }}
             }
           </p>
-          <label class="flex items-start gap-2 text-xs text-slate-300">
+          <label class="flex items-start gap-2 text-xs text-body">
             <input type="radio" name="action" value="APPLY" [(ngModel)]="form.action" />
             {{ t('pay.apply') }}
           </label>
-          <label class="flex items-start gap-2 text-xs text-slate-300">
+          <label class="flex items-start gap-2 text-xs text-body">
             <input type="radio" name="action" value="REFUND" [(ngModel)]="form.action" />
             {{ t('pay.refund') }}
           </label>

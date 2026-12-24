@@ -29,14 +29,14 @@ import { Action } from '../../../core/utils/action';
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ t('alerts.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">{{ t('alerts.subtitle') }}</p>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ t('alerts.title') }}</h1>
+          <p class="text-sm text-muted mt-1">{{ t('alerts.subtitle') }}</p>
         </div>
 
         <button
           *appHasPermission="'alert:write'"
           (click)="showModal.set(true)"
-          class="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center gap-2"
+          class="btn-main shrink-0 whitespace-nowrap"
         >
           {{ t('alerts.create_btn') }}
         </button>
@@ -53,7 +53,7 @@ import { Action } from '../../../core/utils/action';
             <div>
               <label
                 for="alert-threshold"
-                class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2"
+                class="block text-xs font-semibold text-body uppercase tracking-wider mb-2"
                 >{{ t('alerts.field_threshold') }} ({{ threshold }}%)</label
               >
               <input
@@ -64,25 +64,25 @@ import { Action } from '../../../core/utils/action';
                 max="100"
                 step="5"
                 [(ngModel)]="threshold"
-                class="w-full accent-brand-500 h-2 bg-slate-800 rounded-lg cursor-pointer"
+                class="w-full accent-brand-500 h-2 bg-soft rounded-lg cursor-pointer"
               />
-              <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <div class="flex justify-between text-[10px] text-muted mt-1">
                 <span>10%</span>
                 <span>{{ t('alerts.full_quota') }}</span>
               </div>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              <p class="text-xs font-semibold text-body uppercase tracking-wider mb-2">
                 {{ t('alerts.field_channel') }}
               </p>
               <div
-                class="p-3 rounded-xl border border-brand-500 bg-brand-500/20 text-brand-400 text-xs font-semibold"
+                class="p-3 rounded-xl border border-brand-500 bg-brand-50 text-brand-700 text-xs font-semibold"
               >
                 {{ t('alerts.channel_in_app') }}
               </div>
-              <p class="text-[11px] text-slate-400 mt-1.5">{{ t('alerts.channel_hint') }}</p>
+              <p class="text-[11px] text-muted mt-1.5">{{ t('alerts.channel_hint') }}</p>
             </div>
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
               <button
                 type="button"
                 (click)="showModal.set(false)"
@@ -103,45 +103,41 @@ import { Action } from '../../../core/utils/action';
       <app-load-state [of]="alertsLoad" (retry)="loadAlerts()">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           @if (alerts().length === 0) {
-            <div
-              class="col-span-full glass-panel p-12 text-center rounded-2xl border border-slate-800 text-slate-400 text-xs"
-            >
+            <div class="col-span-full panel p-12 text-center rounded-2xl text-muted text-xs">
               {{ t('alerts.empty') }}
             </div>
           }
 
           @for (a of alerts(); track a.id) {
-            <div
-              class="glass-panel p-6 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4"
-            >
+            <div class="panel p-6 rounded-2xl flex flex-col justify-between space-y-4">
               <div class="flex items-start justify-between gap-4">
                 <div class="space-y-1.5">
                   <div class="flex flex-wrap items-center gap-2.5">
                     <span
-                      class="whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                      class="whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200"
                     >
                       {{ t('alerts.threshold_badge', { n: a.thresholdPercentage }) }}
                     </span>
                     <span
-                      class="whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700"
+                      class="whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-semibold bg-soft text-body border border-edge"
                     >
                       {{ a.channel === 'IN_APP' ? t('alerts.channel_short') : a.channel }}
                     </span>
                     @if (a.isTriggered) {
                       <span
-                        class="whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse"
+                        class="whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse"
                       >
                         {{ t('alerts.triggered') }}
                       </span>
                     }
                   </div>
                   @if (a.destination) {
-                    <p class="text-xs text-slate-400 truncate max-w-sm font-mono mt-2">
+                    <p class="text-xs text-muted truncate max-w-sm font-mono mt-2">
                       {{ t('alerts.target') }}
-                      <span class="text-slate-200">{{ a.destination }}</span>
+                      <span class="text-ink">{{ a.destination }}</span>
                     </p>
                   }
-                  <p class="text-[11px] text-slate-400">
+                  <p class="text-[11px] text-muted">
                     {{ t('alerts.created_at', { date: (a.createdAt | appDate: 'short') ?? '' }) }}
                   </p>
                 </div>
@@ -150,7 +146,7 @@ import { Action } from '../../../core/utils/action';
                     *appHasPermission="'alert:write'"
                     (click)="testAlert(a.id)"
                     [disabled]="changing.busy()"
-                    class="whitespace-nowrap disabled:opacity-50 px-3 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 text-xs font-semibold border border-brand-500/20 transition-all"
+                    class="whitespace-nowrap disabled:opacity-50 px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold border border-brand-200 transition-all"
                     [title]="t('alerts.test_title')"
                   >
                     {{ t('alerts.test_btn') }}
@@ -160,7 +156,7 @@ import { Action } from '../../../core/utils/action';
                     (click)="deleteAlert(a.id)"
                     [disabled]="changing.busy()"
                     [attr.aria-label]="t('btn.delete')"
-                    class="disabled:opacity-50 p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs transition-all"
+                    class="disabled:opacity-50 p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs transition-all"
                     [title]="t('btn.delete')"
                   >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

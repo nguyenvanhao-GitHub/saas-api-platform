@@ -1,211 +1,161 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { BrandComponent } from '../../core/components/brand.component';
+import { IconComponent } from '../../core/components/icon.component';
 import { AuthService } from '../../core/services/auth.service';
 import { StatusService } from '../../core/services/status.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { STATUS_BADGES } from './gateway-status';
-import { NAV_ICONS, NAV_SECTIONS, NavIcon, NavItem } from './nav-items';
+import { NAV_SECTIONS, NavItem } from './nav-items';
 
-const ACTIVE = 'bg-brand-600/20 text-brand-300 font-semibold border-l-2 border-brand-500';
-const ACTIVE_ADMIN = 'bg-rose-600/20 text-rose-300 font-semibold border-l-2 border-rose-500';
-
-/** Brand, menu and signed-in user. Used as a fixed column on desktop and as a drawer on phones. */
+/** Brand, menu and logout. A fixed column on desktop, icons only when collapsed, a drawer on phones. */
 @Component({
   selector: 'app-sidebar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [BrandComponent, IconComponent, NgTemplateOutlet, RouterLink, RouterLinkActive],
   template: `
     <aside
-      class="w-72 h-full bg-slate-900/95 border-r border-slate-800 flex flex-col backdrop-blur-xl shadow-2xl overflow-hidden"
+      class="h-full flex flex-col overflow-hidden bg-gradient-to-b from-navy to-navy-deep text-navy-text"
+      [class]="collapsed() ? 'w-14' : 'w-60'"
     >
       <div
-        class="h-16 px-5 flex items-center justify-between border-b border-slate-800/90 bg-slate-950/40"
+        class="h-[60px] shrink-0 flex items-center justify-between"
+        [class]="collapsed() ? 'px-3.5' : 'px-4'"
       >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/25 ring-1 ring-white/20"
-          >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                [attr.d]="icon('bolt')"
-              />
-            </svg>
-          </div>
-          <div>
-            <span class="font-black text-sm tracking-tight text-white block uppercase"
-              >SaaS API Hub</span
-            >
-            <span class="text-[10px] text-brand-400 font-mono tracking-wider font-semibold">{{
-              auth.organization()?.name
-            }}</span>
-          </div>
-        </div>
+        <a routerLink="/dashboard" class="min-w-0 rounded-lg" (click)="navigated.emit()">
+          <app-brand class="text-white text-[15px]" [markOnly]="collapsed()" />
+        </a>
         <button
           type="button"
           (click)="closed.emit()"
           [attr.aria-label]="i18n.t('nav.close_menu')"
-          class="md:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          class="md:hidden p-2 rounded-lg hover:text-white hover:bg-white/10"
         >
-          ✕
+          <app-icon name="close" class="w-4 h-4" />
         </button>
       </div>
 
       <nav
-        class="flex-1 px-3.5 py-5 space-y-6 overflow-y-auto custom-scrollbar"
+        class="menu-scroll flex-1 pb-3 overflow-y-auto overflow-x-hidden"
+        [class]="collapsed() ? 'px-2' : 'px-2.5'"
+        [attr.aria-label]="i18n.t('nav.menu')"
         data-testid="sidebar-nav"
       >
         @for (section of sections(); track section.title) {
-          <div [class]="section.adminOnly ? 'pt-2 border-t border-slate-800/80' : ''">
-            <div class="px-2.5 mb-2 flex items-center justify-between">
-              <span
-                class="text-[11px] font-bold uppercase tracking-wider"
-                [class]="section.adminOnly ? 'text-rose-400' : 'text-slate-400'"
-                >{{ i18n.t(section.title) }}</span
+          <div role="group" [attr.aria-label]="i18n.t(section.title)">
+            @if (collapsed()) {
+              @if (!$first) {
+                <div class="my-2 mx-2 border-t border-white/10"></div>
+              }
+            } @else {
+              <p
+                class="px-2.5 pt-3.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-navy-label"
+                aria-hidden="true"
               >
-              @if (section.adminOnly) {
-                <span
-                  class="text-[9px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 rounded font-mono"
-                  >ADMIN</span
+                {{ i18n.t(section.title) }}
+              </p>
+            }
+            @for (item of section.items; track item.label) {
+              @if (item.external; as place) {
+                <a
+                  [href]="outside()[place]"
+                  target="_blank"
+                  rel="noopener"
+                  [title]="tip(item)"
+                  [class]="linkClass()"
                 >
+                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
+                </a>
+              } @else if (item.statusDot) {
+                <a
+                  [routerLink]="item.route"
+                  target="_blank"
+                  [title]="i18n.t(status().key)"
+                  [class]="linkClass()"
+                >
+                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
+                </a>
+              } @else {
+                <a
+                  #link
+                  [routerLink]="item.route"
+                  routerLinkActive="nav-active"
+                  (isActiveChange)="$event && show(link)"
+                  ariaCurrentWhenActive="page"
+                  (click)="navigated.emit()"
+                  [title]="tip(item)"
+                  [class]="linkClass()"
+                >
+                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
+                </a>
               }
-            </div>
-            <div class="space-y-1">
-              @for (item of section.items; track item.label) {
-                @if (item.external) {
-                  <a [href]="portalDocsUrl()" target="_blank" rel="noopener" [class]="linkClass">
-                    <svg
-                      [class]="iconClass(item)"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        [attr.d]="icon(item.icon)"
-                      />
-                    </svg>
-                    <span>{{ i18n.t(item.label) }}</span>
-                  </a>
-                } @else if (item.statusDot) {
-                  <a
-                    [routerLink]="item.route"
-                    target="_blank"
-                    [title]="i18n.t(status().key)"
-                    [class]="linkClass"
-                  >
-                    <span
-                      class="w-2 h-2 rounded-full animate-pulse"
-                      data-testid="status-dot"
-                      [class]="status().dot"
-                    ></span>
-                    <span>{{ i18n.t(item.label) }}</span>
-                  </a>
-                } @else {
-                  <a
-                    [routerLink]="item.route"
-                    [routerLinkActive]="section.adminOnly ? activeAdmin : active"
-                    (click)="navigated.emit()"
-                    [class]="linkClass"
-                  >
-                    <svg
-                      [class]="iconClass(item)"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        [attr.d]="icon(item.icon)"
-                      />
-                    </svg>
-                    <span>{{ i18n.t(item.label) }}</span>
-                  </a>
-                }
-              }
-            </div>
+            }
           </div>
         }
       </nav>
 
-      <div class="p-3.5 border-t border-slate-800/90 bg-slate-950/60">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 overflow-hidden">
-            <div
-              class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-600 border border-brand-400/30 flex items-center justify-center font-bold text-white text-sm shrink-0 shadow-md"
-            >
-              {{ auth.currentUser()?.fullName?.charAt(0) || 'U' }}
-            </div>
-            <div class="truncate">
-              <div class="flex items-center gap-1.5">
-                <p class="text-xs font-bold text-white truncate">
-                  {{ auth.currentUser()?.fullName || 'User' }}
-                </p>
-                @if (auth.isAdmin()) {
-                  <span
-                    class="px-1 rounded text-[9px] bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30"
-                    >ADMIN</span
-                  >
-                }
-              </div>
-              <p class="text-[11px] text-slate-400 truncate font-mono">
-                {{ auth.currentUser()?.email }}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            (click)="logout.emit()"
-            [title]="i18n.t('btn.logout')"
-            [attr.aria-label]="i18n.t('btn.logout')"
-            class="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-all border border-transparent hover:border-rose-500/20"
-          >
-            <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                [attr.d]="logoutIcon"
-              />
-            </svg>
-          </button>
-        </div>
+      <div class="shrink-0 py-2 border-t border-white/10" [class]="collapsed() ? 'px-2' : 'px-2.5'">
+        <button
+          type="button"
+          (click)="logout.emit()"
+          [title]="collapsed() ? i18n.t('btn.logout') : ''"
+          [class]="linkClass() + ' hover:!bg-rose-500/20'"
+        >
+          <app-icon name="logout" class="w-4 h-4" />
+          <span [class.sr-only]="collapsed()">{{ i18n.t('btn.logout') }}</span>
+        </button>
       </div>
     </aside>
+
+    <ng-template #face let-item="item">
+      @if (item.icon) {
+        <app-icon [name]="item.icon" class="w-4 h-4" />
+      } @else {
+        <span class="w-4 grid place-items-center shrink-0">
+          <span
+            class="w-2 h-2 rounded-full animate-pulse"
+            data-testid="status-dot"
+            [class]="status().dot"
+          ></span>
+        </span>
+      }
+      <span class="truncate" [class.sr-only]="collapsed()">{{ i18n.t(item.label) }}</span>
+    </ng-template>
   `,
 })
 export class SidebarComponent {
-  readonly auth = inject(AuthService);
-  readonly i18n = inject(TranslationService);
+  private readonly auth = inject(AuthService);
+  protected readonly i18n = inject(TranslationService);
   private readonly statusService = inject(StatusService);
   protected readonly status = computed(() => STATUS_BADGES[this.statusService.overall()]);
+
+  /** Icons only; the names are then shown on hover. */
+  readonly collapsed = input(false);
 
   /** A menu link was followed (the drawer closes on phones). */
   readonly navigated = output<void>();
   readonly closed = output<void>();
   readonly logout = output<void>();
 
-  /** The portal serves every language under its own prefix; open the docs in the console's. */
-  readonly portalDocsUrl = computed(
-    () => `${environment.portalUrl}/${this.i18n.currentLang()}/docs`,
+  /** The portal serves every language under its own prefix; the API reference is the backend's Swagger UI. */
+  protected readonly outside = computed(() => ({
+    'portal-docs': `${environment.portalUrl}/${this.i18n.currentLang()}/docs`,
+    'api-reference': environment.apiBaseUrl.startsWith('http')
+      ? `${new URL(environment.apiBaseUrl).origin}/docs`
+      : '/docs',
+  }));
+
+  protected readonly linkClass = computed(
+    () =>
+      'w-full flex items-center gap-2.5 h-[34px] mb-0.5 rounded-lg text-[13px] font-medium transition-colors hover:bg-white/[.07] hover:text-white ' +
+      (this.collapsed() ? 'justify-center' : 'px-2.5'),
   );
-  readonly active = ACTIVE;
-  readonly activeAdmin = ACTIVE_ADMIN;
-  readonly linkClass =
-    'flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all group';
-  readonly logoutIcon =
-    'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1';
 
   /** Sections and links the member may open in the active organization. */
-  readonly sections = computed(() => {
+  protected readonly sections = computed(() => {
     const isAdmin = this.auth.isAdmin();
     return NAV_SECTIONS.filter((section) => !section.adminOnly || isAdmin)
       .map((section) => ({
@@ -215,11 +165,12 @@ export class SidebarComponent {
       .filter((section) => section.items.length > 0);
   });
 
-  icon(name: NavIcon | undefined): string {
-    return name ? NAV_ICONS[name] : '';
+  /** The menu can be longer than the window: the open page is always in view. */
+  protected show(link: HTMLElement): void {
+    link.scrollIntoView?.({ block: 'nearest' });
   }
 
-  iconClass(item: NavItem): string {
-    return `w-4 h-4 text-slate-400 transition-colors ${item.hover ?? ''}`;
+  protected tip(item: NavItem): string {
+    return this.collapsed() ? this.i18n.t(item.label) : '';
   }
 }

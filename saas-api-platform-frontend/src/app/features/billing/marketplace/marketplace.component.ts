@@ -30,6 +30,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Action } from '../../../core/utils/action';
 import { loader } from '../../../core/utils/loader';
+import { IconComponent } from '../../../core/components/icon.component';
 
 type Discount = Pick<Coupon, 'code' | 'discountType' | 'discountValue'>;
 
@@ -48,29 +49,31 @@ interface PlanCard {
 @Component({
   selector: 'app-marketplace',
   standalone: true,
-  imports: [FormsModule, LoadStateComponent, MoneyPipe],
+  imports: [IconComponent, FormsModule, LoadStateComponent, MoneyPipe],
   template: `
     <div class="space-y-8">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('market.title') }}</h1>
-        <p class="text-sm text-slate-400 mt-1">{{ i18n.t('market.subtitle') }}</p>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+          {{ i18n.t('market.title') }}
+        </h1>
+        <p class="text-sm text-muted mt-1">{{ i18n.t('market.subtitle') }}</p>
       </div>
 
       <!-- Coupon -->
       <form
         (ngSubmit)="applyCoupon()"
-        class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4"
+        class="panel p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4"
       >
         <div class="flex items-center gap-3">
           <div
             aria-hidden="true"
-            class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold shrink-0"
+            class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold shrink-0"
           >
-            🎟️
+            <app-icon name="tag" class="w-5 h-5" />
           </div>
           <div>
-            <h2 class="text-sm font-bold text-white">{{ i18n.t('market.coupon_title') }}</h2>
-            <p class="text-xs text-slate-400">{{ i18n.t('market.coupon_hint') }}</p>
+            <h2 class="text-sm font-bold text-ink">{{ i18n.t('market.coupon_title') }}</h2>
+            <p class="text-xs text-muted">{{ i18n.t('market.coupon_hint') }}</p>
           </div>
         </div>
 
@@ -82,13 +85,9 @@ interface PlanCard {
             maxlength="32"
             [placeholder]="i18n.t('market.promo_placeholder')"
             [attr.aria-label]="i18n.t('market.coupon_title')"
-            class="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-white text-xs font-mono uppercase outline-none focus:border-brand-500 w-full sm:w-48"
+            class="field font-mono uppercase sm:w-48"
           />
-          <button
-            type="submit"
-            [disabled]="checking.busy()"
-            class="disabled:opacity-50 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold shrink-0 transition-all"
-          >
+          <button type="submit" [disabled]="checking.busy()" class="btn-plain shrink-0">
             {{ i18n.t('market.apply') }}
           </button>
         </div>
@@ -96,7 +95,7 @@ interface PlanCard {
 
       @if (appliedCoupon(); as coupon) {
         <div
-          class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center justify-between"
+          class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center justify-between"
         >
           <span>{{
             i18n.t('market.coupon_applied', { code: coupon.code, discount: discountLabel(coupon) })
@@ -104,7 +103,7 @@ interface PlanCard {
           <button
             type="button"
             (click)="appliedCoupon.set(null)"
-            class="text-xs text-slate-400 hover:text-white underline"
+            class="text-xs text-muted hover:text-ink underline"
           >
             {{ i18n.t('btn.cancel') }}
           </button>
@@ -116,40 +115,40 @@ interface PlanCard {
           @for (card of cards(); track card.product.id) {
             <div
               data-testid="plan"
-              class="glass-panel p-6 rounded-2xl border flex flex-col justify-between"
+              class="panel p-6 rounded-2xl flex flex-col justify-between"
               [attr.aria-current]="card.product.code === plan() || null"
               [class]="
                 card.product.code === plan()
                   ? 'border-brand-500'
                   : card.subscription
-                    ? 'border-emerald-500/40'
-                    : 'border-slate-800'
+                    ? 'border-emerald-200'
+                    : 'border-line'
               "
             >
               <div class="space-y-4">
                 @if (card.product.code === plan()) {
-                  <p class="text-xs font-semibold text-brand-300">{{ i18n.t('market.chosen') }}</p>
+                  <p class="text-xs font-semibold text-brand-700">{{ i18n.t('market.chosen') }}</p>
                 }
                 <div>
                   <span
-                    class="text-xs font-mono font-semibold text-brand-400 block uppercase tracking-wider"
+                    class="text-xs font-mono font-semibold text-brand-700 block uppercase tracking-wider"
                     >{{ i18n.t('plan.' + card.planType) }}</span
                   >
-                  <h2 class="text-xl font-bold text-white mt-1">{{ card.product.name }}</h2>
-                  <p class="text-xs text-slate-400 mt-1 min-h-[36px]">
+                  <h2 class="text-xl font-bold text-ink mt-1">{{ card.product.name }}</h2>
+                  <p class="text-xs text-muted mt-1 min-h-[36px]">
                     {{ card.product.description }}
                   </p>
                 </div>
 
-                <div class="pt-4 border-t border-slate-800">
+                <div class="pt-4 border-t border-line">
                   <div class="flex items-baseline gap-1">
-                    <span data-testid="price" class="text-3xl font-extrabold text-white">
+                    <span data-testid="price" class="text-3xl font-extrabold text-ink">
                       {{ finalPrice(card) | appMoney }}
                     </span>
-                    <span class="text-xs text-slate-400">{{ i18n.t('market.per_month') }}</span>
+                    <span class="text-xs text-muted">{{ i18n.t('market.per_month') }}</span>
                   </div>
                   @if (card.discount; as discount) {
-                    <span class="text-xs text-slate-400 line-through">
+                    <span class="text-xs text-muted line-through">
                       {{
                         i18n.t('market.original_price', {
                           price: (card.basePrice | appMoney) ?? '',
@@ -157,22 +156,22 @@ interface PlanCard {
                       }}
                     </span>
                     @if (card.subscription) {
-                      <span class="block text-xs text-emerald-400 mt-1">
+                      <span class="block text-xs text-emerald-700 mt-1">
                         {{ i18n.t('market.coupon_in_use', { code: discount.code }) }}
                       </span>
                     }
                   }
                   @if (!card.onSale) {
-                    <p class="text-xs text-amber-300 mt-2">{{ i18n.t('market.not_on_sale') }}</p>
+                    <p class="text-xs text-amber-700 mt-2">{{ i18n.t('market.not_on_sale') }}</p>
                   }
                 </div>
 
-                <ul class="space-y-2.5 text-xs text-slate-300 pt-2">
+                <ul class="space-y-2.5 text-xs text-body pt-2">
                   @for (feature of features(card); track feature) {
                     <li class="flex items-start gap-2">
                       <svg
                         aria-hidden="true"
-                        class="w-4 h-4 text-emerald-400 shrink-0"
+                        class="w-4 h-4 text-emerald-700 shrink-0"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -193,7 +192,7 @@ interface PlanCard {
               <div class="pt-6">
                 @if (card.subscription; as subscription) {
                   <p
-                    class="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 text-emerald-400 text-center font-semibold text-xs border border-emerald-500/30"
+                    class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-700 text-center font-semibold text-xs border border-emerald-200"
                   >
                     {{ i18n.t('market.active_now') }}
                   </p>
@@ -202,7 +201,7 @@ interface PlanCard {
                       type="button"
                       (click)="cancelPlan(subscription)"
                       [disabled]="ordering.busy()"
-                      class="w-full mt-2 py-2 px-4 rounded-xl text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 font-semibold text-xs transition-all disabled:opacity-60"
+                      class="w-full mt-2 py-2 px-4 rounded-xl text-rose-700 hover:text-rose-800 hover:bg-rose-100 font-semibold text-xs transition-all disabled:opacity-60"
                     >
                       {{ i18n.t('market.cancel_plan') }}
                     </button>
@@ -212,7 +211,7 @@ interface PlanCard {
                     type="button"
                     (click)="subscribe(card)"
                     [disabled]="ordering.busy()"
-                    class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition-all shadow-lg shadow-brand-500/20 disabled:opacity-60"
+                    class="btn-main w-full"
                   >
                     {{ i18n.t(buyLabel()) }}
                   </button>
@@ -220,7 +219,7 @@ interface PlanCard {
               </div>
             </div>
           } @empty {
-            <p class="md:col-span-3 py-10 text-center text-sm text-slate-400">
+            <p class="md:col-span-3 py-10 text-center text-sm text-muted">
               {{ i18n.t('market.empty') }}
             </p>
           }

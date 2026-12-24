@@ -16,33 +16,30 @@ import { tierLabel } from '../../../core/utils/tier-label';
   template: `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
           {{ i18n.t('calc.title') }}
         </h1>
-        <p class="text-sm text-slate-400 mt-1">
+        <p class="text-sm text-muted mt-1">
           {{ i18n.t('calc.subtitle') }}
         </p>
       </div>
 
-      <form
-        (ngSubmit)="recalculate()"
-        class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5"
-      >
+      <form (ngSubmit)="recalculate()" class="panel rounded-2xl p-5">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <label class="block text-xs text-slate-400">
+          <label class="block text-xs text-muted">
             {{ i18n.t('calc.plan') }}
             <select
               name="planType"
               [(ngModel)]="planType"
               (ngModelChange)="recalculate()"
-              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              class="field mt-1"
             >
               <option value="FIXED">{{ i18n.t('plan.FIXED') }}</option>
               <option value="METERED">{{ i18n.t('plan.METERED') }}</option>
               <option value="TIERED">{{ i18n.t('calc.tiered_option') }}</option>
             </select>
           </label>
-          <label class="block text-xs text-slate-400">
+          <label class="block text-xs text-muted">
             {{ i18n.t('calc.base_price') }}
             <input
               type="number"
@@ -51,10 +48,10 @@ import { tierLabel } from '../../../core/utils/tier-label';
               step="any"
               [(ngModel)]="basePriceUsd"
               (change)="recalculate()"
-              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              class="field mt-1"
             />
           </label>
-          <label class="block text-xs text-slate-400">
+          <label class="block text-xs text-muted">
             {{ i18n.t('calc.calls') }}
             <input
               type="number"
@@ -63,10 +60,10 @@ import { tierLabel } from '../../../core/utils/tier-label';
               step="1"
               [(ngModel)]="requestsUsed"
               (change)="recalculate()"
-              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"
+              class="field mt-1"
             />
           </label>
-          <label class="block text-xs text-slate-400">
+          <label class="block text-xs text-muted">
             {{ i18n.t('calc.coupon') }}
             <input
               type="text"
@@ -76,14 +73,11 @@ import { tierLabel } from '../../../core/utils/tier-label';
               [(ngModel)]="couponCode"
               (change)="recalculate()"
               [placeholder]="i18n.t('calc.coupon_placeholder')"
-              class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase"
+              class="field mt-1 uppercase"
             />
           </label>
         </div>
-        <button
-          type="submit"
-          class="mt-4 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold"
-        >
+        <button type="submit" class="btn-main mt-4">
           {{ i18n.t('calc.calculate') }}
         </button>
       </form>
@@ -94,40 +88,37 @@ import { tierLabel } from '../../../core/utils/tier-label';
             @if (unusableCoupon(); as code) {
               <p
                 role="status"
-                class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs"
+                class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs"
               >
                 {{ i18n.t('calc.coupon_unusable', { code }) }}
               </p>
             }
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-                <div class="text-xs text-slate-400">{{ i18n.t('calc.subtotal') }}</div>
-                <div class="text-xl font-bold text-white mt-1">{{ q.subtotalUsd | appMoney }}</div>
+              <div class="panel rounded-xl p-4">
+                <div class="text-xs text-muted">{{ i18n.t('calc.subtotal') }}</div>
+                <div class="text-xl font-bold text-ink mt-1">{{ q.subtotalUsd | appMoney }}</div>
               </div>
-              <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-                <div class="text-xs text-slate-400">{{ i18n.t('calc.discount') }}</div>
-                <div class="text-xl font-bold text-amber-400 mt-1">
+              <div class="panel rounded-xl p-4">
+                <div class="text-xs text-muted">{{ i18n.t('calc.discount') }}</div>
+                <div class="text-xl font-bold text-amber-700 mt-1">
                   {{ -q.discountUsd | appMoney }}
                 </div>
               </div>
-              <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
-                <div class="text-xs text-slate-400">{{ i18n.t('calc.vat') }}</div>
-                <div class="text-xl font-bold text-slate-200 mt-1">{{ q.vatUsd | appMoney }}</div>
+              <div class="panel rounded-xl p-4">
+                <div class="text-xs text-muted">{{ i18n.t('calc.vat') }}</div>
+                <div class="text-xl font-bold text-ink mt-1">{{ q.vatUsd | appMoney }}</div>
               </div>
-              <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-4">
-                <div class="text-xs text-emerald-400">{{ i18n.t('calc.total') }}</div>
-                <div class="text-xl font-bold text-emerald-300 mt-1">
+              <div class="panel !border-emerald-200 rounded-xl p-4">
+                <div class="text-xs text-emerald-700">{{ i18n.t('calc.total') }}</div>
+                <div class="text-xl font-bold text-emerald-700 mt-1">
                   {{ q.totalUsd | appMoney }}
                 </div>
-                <div class="text-[11px] text-slate-400">≈ {{ q.totalVnd | appMoney: 'VND' }}</div>
+                <div class="text-[11px] text-muted">≈ {{ q.totalVnd | appMoney: 'VND' }}</div>
               </div>
             </div>
-            <div
-              appCardTable
-              class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-x-auto"
-            >
+            <div appCardTable class="panel rounded-2xl overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="bg-slate-950 text-slate-400">
+                <thead class="bg-soft text-muted">
                   <tr>
                     <th class="px-4 py-3">{{ i18n.t('calc.th_tier') }}</th>
                     <th class="px-4 py-3">{{ i18n.t('calc.th_calls') }}</th>
@@ -135,7 +126,7 @@ import { tierLabel } from '../../../core/utils/tier-label';
                     <th class="px-4 py-3 text-right">{{ i18n.t('calc.th_amount') }}</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800 text-slate-200">
+                <tbody class="divide-y divide-line text-ink">
                   @for (row of q.tierBreakdown; track row.code) {
                     <tr>
                       <td class="px-4 py-3 font-medium">{{ tierLabel(i18n, row) }}</td>

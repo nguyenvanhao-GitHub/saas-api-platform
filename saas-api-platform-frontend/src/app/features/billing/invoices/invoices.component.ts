@@ -34,8 +34,8 @@ import { ThisMonthComponent } from './this-month.component';
     <div class="space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-white tracking-tight">{{ i18n.t('inv.title') }}</h1>
-          <p class="text-sm text-slate-400 mt-1">{{ i18n.t('inv.subtitle') }}</p>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ i18n.t('inv.title') }}</h1>
+          <p class="text-sm text-muted mt-1">{{ i18n.t('inv.subtitle') }}</p>
         </div>
 
         <div class="flex items-center gap-3">
@@ -43,7 +43,7 @@ import { ThisMonthComponent } from './this-month.component';
             type="button"
             (click)="exportCsv()"
             [disabled]="exporting.busy()"
-            class="disabled:opacity-50 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 shadow-md transition-all"
+            class="btn-plain"
           >
             {{ i18n.t('inv.export_csv') }}
           </button>
@@ -52,7 +52,7 @@ import { ThisMonthComponent } from './this-month.component';
               type="button"
               (click)="generateInvoiceNow()"
               [disabled]="saving.busy()"
-              class="disabled:opacity-50 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
+              class="btn-main"
             >
               {{ i18n.t('inv.auto_btn') }}
             </button>
@@ -62,12 +62,12 @@ import { ThisMonthComponent } from './this-month.component';
 
       <app-this-month />
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="invoicesLoad" (retry)="loadInvoices()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ i18n.t('inv.th_number') }}</th>
@@ -78,19 +78,19 @@ import { ThisMonthComponent } from './this-month.component';
                   <th class="py-3.5 px-6 text-right">{{ i18n.t('inv.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (inv of invoices(); track inv.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 font-mono font-bold text-white">
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 font-mono font-bold text-ink">
                       {{ inv.invoiceNumber }}
                     </td>
-                    <td class="py-4 px-6 font-mono text-slate-300">
+                    <td class="py-4 px-6 font-mono text-body">
                       {{ inv.periodStart?.slice(0, 7) ?? '—' }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-muted">
                       {{ inv.createdAt | appDate: 'mediumDate' }}
                     </td>
-                    <td class="py-4 px-6 font-bold text-white text-sm">
+                    <td class="py-4 px-6 font-bold text-ink text-sm">
                       {{ inv.amount | appMoney }}
                     </td>
                     <td class="py-4 px-6">
@@ -109,7 +109,7 @@ import { ThisMonthComponent } from './this-month.component';
                             type="button"
                             (click)="pay(inv)"
                             [disabled]="saving.busy()"
-                            class="disabled:opacity-50 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/20 transition-all"
+                            class="disabled:opacity-50 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold border border-emerald-200 transition-all"
                           >
                             {{ i18n.t(options()?.sandbox ? 'inv.pay_vietqr' : 'inv.pay') }}
                           </button>
@@ -132,7 +132,7 @@ import { ThisMonthComponent } from './this-month.component';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400">
+                    <td colspan="6" class="text-center py-10 text-muted">
                       {{ i18n.t('dashboard.no_invoices') }}
                     </td>
                   </tr>
@@ -158,7 +158,7 @@ import { ThisMonthComponent } from './this-month.component';
           (closed)="detail.set(null)"
         >
           @if (inv.cancelReason) {
-            <p class="text-xs text-amber-200">
+            <p class="text-xs text-amber-700">
               {{ i18n.t('inv.cancelled_because', { reason: inv.cancelReason }) }}
             </p>
           }
@@ -179,12 +179,12 @@ import { ThisMonthComponent } from './this-month.component';
           (closed)="closeTransfer()"
           [busy]="saving.busy()"
         >
-          <p class="text-xs text-slate-400">
+          <p class="text-xs text-muted">
             {{ i18n.t(due.sandbox ? 'inv.vietqr_sub' : 'inv.pay_hint') }}
           </p>
           <div class="flex flex-col sm:flex-row items-center gap-6">
             @if (!due.sandbox && due.qrImageUrl) {
-              <div class="bg-white p-3 rounded-2xl shadow-xl shrink-0">
+              <div class="bg-white p-3 rounded-2xl shrink-0">
                 <img
                   [src]="due.qrImageUrl"
                   alt="VietQR"
@@ -195,49 +195,49 @@ import { ThisMonthComponent } from './this-month.component';
             <dl class="space-y-2.5 text-xs flex-1 w-full">
               @if (!due.sandbox) {
                 <div>
-                  <dt class="text-slate-400 text-[11px]">{{ i18n.t('inv.bank_name') }}</dt>
-                  <dd class="font-semibold text-white">{{ due.bankName }}</dd>
+                  <dt class="text-muted text-[11px]">{{ i18n.t('inv.bank_name') }}</dt>
+                  <dd class="font-semibold text-ink">{{ due.bankName }}</dd>
                 </div>
                 <div>
-                  <dt class="text-slate-400 text-[11px]">{{ i18n.t('inv.bank_account') }}</dt>
-                  <dd class="font-mono font-bold text-emerald-400 text-sm select-all">
+                  <dt class="text-muted text-[11px]">{{ i18n.t('inv.bank_account') }}</dt>
+                  <dd class="font-mono font-bold text-emerald-700 text-sm select-all">
                     {{ due.accountNumber }}
                   </dd>
                 </div>
                 <div>
-                  <dt class="text-slate-400 text-[11px]">{{ i18n.t('inv.bank_holder') }}</dt>
-                  <dd class="font-semibold text-white uppercase">{{ due.accountHolderName }}</dd>
+                  <dt class="text-muted text-[11px]">{{ i18n.t('inv.bank_holder') }}</dt>
+                  <dd class="font-semibold text-ink uppercase">{{ due.accountHolderName }}</dd>
                 </div>
               }
               <div>
-                <dt class="text-slate-400 text-[11px]">{{ i18n.t('inv.bank_amount') }}</dt>
+                <dt class="text-muted text-[11px]">{{ i18n.t('inv.bank_amount') }}</dt>
                 <dd>
-                  <span class="font-bold text-amber-400 text-base">
+                  <span class="font-bold text-amber-700 text-base">
                     {{ due.amountVnd | appMoney: 'VND' }}
                   </span>
-                  <span class="text-[10px] text-slate-400 block">
+                  <span class="text-[10px] text-muted block">
                     ({{ due.amountUsd | appMoney }})
                   </span>
                 </dd>
               </div>
               <div>
-                <dt class="text-slate-400 text-[11px]">{{ i18n.t('inv.bank_memo') }}</dt>
+                <dt class="text-muted text-[11px]">{{ i18n.t('inv.bank_memo') }}</dt>
                 <dd>
                   <span
-                    class="font-mono font-bold text-brand-400 bg-slate-900 px-2 py-1 rounded select-all"
+                    class="font-mono font-bold text-brand-700 bg-surface px-2 py-1 rounded select-all"
                     >{{ due.transferMemo }}</span
                   >
                 </dd>
               </div>
             </dl>
           </div>
-          <div class="pt-4 border-t border-slate-800 flex gap-3">
+          <div class="pt-4 border-t border-line flex gap-3">
             @if (due.sandbox) {
               <button
                 type="button"
                 (click)="simulateTransfer()"
                 [disabled]="saving.busy()"
-                class="disabled:opacity-50 w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all"
+                class="disabled:opacity-50 w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all"
               >
                 {{ i18n.t('inv.bank_confirmed_btn') }}
               </button>
@@ -245,7 +245,7 @@ import { ThisMonthComponent } from './this-month.component';
             <button
               type="button"
               (click)="closeTransfer()"
-              class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+              class="py-3 px-4 rounded-xl bg-soft hover:bg-hover text-body text-xs font-semibold"
             >
               {{ i18n.t('btn.close') }}
             </button>

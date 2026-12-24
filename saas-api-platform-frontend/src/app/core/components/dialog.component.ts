@@ -26,9 +26,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKeydown($event)' },
   template: `
-    <div
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
-    >
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deep/50">
       <div
         #panel
         role="dialog"
@@ -36,17 +34,17 @@ let nextId = 0;
         tabindex="-1"
         [attr.aria-labelledby]="titleId"
         [style.max-width]="width()"
-        class="glass-panel w-full max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-700 p-6 space-y-4 shadow-2xl outline-none"
+        class="panel shadow-pop w-full max-h-[90dvh] overflow-y-auto rounded-2xl p-6 space-y-4 outline-none"
       >
         <div class="flex items-start justify-between gap-4">
-          <h2 [id]="titleId" class="text-lg font-bold text-white">{{ heading() }}</h2>
+          <h2 [id]="titleId" class="text-lg font-bold text-ink">{{ heading() }}</h2>
           @if (dismissible()) {
             <button
               type="button"
               (click)="close()"
               [disabled]="busy()"
               [attr.aria-label]="i18n.t('btn.close')"
-              class="shrink-0 w-8 h-8 -mt-1 -mr-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40"
+              class="shrink-0 w-8 h-8 -mt-1 -mr-1 rounded-lg text-muted hover:text-ink hover:bg-soft disabled:opacity-40"
             >
               &times;
             </button>

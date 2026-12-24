@@ -22,6 +22,8 @@ import { reenter } from '../../core/utils/reenter';
 import { AppHeaderComponent } from './app-header.component';
 import { SidebarComponent } from './sidebar.component';
 
+const COLLAPSED_KEY = 'console.menu.collapsed';
+
 /**
  * Shell of the signed-in console. From the md breakpoint up the sidebar is a
  * fixed column; on phones it is a drawer opened from the header's menu button
@@ -40,10 +42,10 @@ import { SidebarComponent } from './sidebar.component';
     >
       {{ i18n.t('nav.skip') }}
     </button>
-    <div class="h-dvh w-full overflow-hidden bg-slate-950 flex text-slate-100 antialiased">
+    <div class="h-dvh w-full overflow-hidden bg-canvas flex text-ink antialiased">
       @if (drawerOpen()) {
         <div
-          class="fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-sm md:hidden"
+          class="fixed inset-0 z-30 bg-navy-deep/50 md:hidden"
           data-testid="drawer-backdrop"
           (click)="closeDrawer()"
         ></div>
@@ -53,6 +55,7 @@ import { SidebarComponent } from './sidebar.component';
         #sidebar
         data-testid="sidebar"
         class="block h-full fixed inset-y-0 left-0 z-40 transition-transform duration-200 md:static md:translate-x-0 md:z-auto shrink-0"
+        [collapsed]="collapsed() && wide()"
         [attr.inert]="wide() || drawerOpen() ? null : ''"
         [class.-translate-x-full]="!drawerOpen()"
         [class.translate-x-0]="drawerOpen()"
@@ -62,16 +65,21 @@ import { SidebarComponent } from './sidebar.component';
       ></app-sidebar>
 
       <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <app-header (menu)="openDrawer()" (logout)="logout()"></app-header>
+        <app-header
+          [collapsed]="collapsed()"
+          (menu)="openDrawer()"
+          (collapse)="toggleMenu()"
+          (logout)="logout()"
+        />
         <main
           #page
           tabindex="-1"
-          class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 md:p-8 custom-scrollbar outline-none"
+          class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5 lg:p-6 outline-none"
         >
           @if (auth.currentUser()?.verificationRequired) {
             <a
               routerLink="/profile"
-              class="block mb-5 rounded-xl border border-sky-400/30 bg-sky-400/10 p-4 text-sm font-medium text-sky-200 hover:underline"
+              class="block mb-5 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm font-medium text-brand-700 hover:underline"
               >{{ i18n.t('access.verifyFirst') }}</a
             >
           }
@@ -79,7 +87,7 @@ import { SidebarComponent } from './sidebar.component';
             <div
               role="status"
               data-testid="suspended"
-              class="mb-5 rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100"
+              class="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
             >
               <strong class="block font-semibold">{{ i18n.t('org.suspended_title') }}</strong>
               {{ i18n.t('org.suspended_text') }}
@@ -112,6 +120,8 @@ export class MainLayoutComponent implements OnInit {
   /** Only used below md; the sidebar is always visible on wider screens. */
   readonly drawerOpen = signal(false);
   protected readonly wide = signal(true);
+  /** On wider screens the menu can be reduced to its icons; the browser remembers it. */
+  protected readonly collapsed = signal(localStorage.getItem(COLLAPSED_KEY) === '1');
   private openedFrom: HTMLElement | null = null;
   private shown?: string;
 
@@ -161,6 +171,11 @@ export class MainLayoutComponent implements OnInit {
     const page = this.page().nativeElement;
     page.scrollTop = 0;
     page.focus({ preventScroll: true });
+  }
+
+  protected toggleMenu(): void {
+    this.collapsed.update((value) => !value);
+    localStorage.setItem(COLLAPSED_KEY, this.collapsed() ? '1' : '0');
   }
 
   protected openDrawer(): void {

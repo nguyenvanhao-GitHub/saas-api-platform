@@ -4,31 +4,54 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Buttons, fields and labels that every page and dialog shares. */
+/* Cards, buttons, fields and labels that every page and dialog shares. */
 @layer components {
+  .panel {
+    @apply bg-surface border border-line shadow-card;
+  }
+
+  .btn-main,
+  .btn-plain {
+    @apply inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 rounded-xl text-[13px] font-semibold text-center transition-colors disabled:opacity-50;
+  }
+
   .btn-main {
-    @apply px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-all disabled:opacity-50;
+    @apply bg-brand-600 hover:bg-brand-700 text-white;
   }
 
   .btn-plain {
-    @apply px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all disabled:opacity-50;
+    @apply bg-surface hover:bg-soft text-body border border-edge;
   }
 
   .btn-quiet {
-    @apply px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 whitespace-nowrap transition-all disabled:opacity-50;
+    @apply px-2.5 py-1.5 rounded-lg bg-surface hover:bg-soft text-body text-xs font-semibold border border-edge whitespace-nowrap transition-colors disabled:opacity-50;
   }
 
   .btn-danger {
-    @apply px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold border border-rose-500/20 whitespace-nowrap transition-all disabled:opacity-50;
+    @apply px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 whitespace-nowrap transition-colors disabled:opacity-50;
   }
 
   .field {
-    @apply w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-sm outline-none focus:border-brand-500 disabled:opacity-60;
+    @apply w-full min-h-[38px] px-3 py-2 rounded-xl bg-surface border border-edge text-ink text-sm outline-none placeholder:text-faint focus:border-brand-600 focus:ring-[3px] focus:ring-brand-600/15 disabled:opacity-60 disabled:bg-soft;
   }
 
   .field-label {
-    @apply block space-y-1.5 text-xs font-medium text-slate-300;
+    @apply block space-y-1.5 text-xs font-semibold text-body;
   }
+}
+
+/* The menu on the navy sidebar; the class of the open page is set by its router link. */
+a.nav-active,
+a.nav-active:hover {
+  background: theme('colors.brand.600');
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(30, 111, 234, 0.42);
+}
+
+.menu-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
 html,
@@ -38,7 +61,7 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: #020617;
+  background-color: theme('colors.canvas');
 }
 
 /*
@@ -52,61 +75,23 @@ router-outlet + * {
   display: block;
 }
 
-/* Custom Scrollbar */
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.8);
+  background: theme('colors.edge');
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(14, 165, 233, 0.8);
-}
-
-/* Glassmorphism Classes */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-card {
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: all 0.2s ease-in-out;
-}
-
-.glass-card:hover {
-  border-color: rgba(14, 165, 233, 0.4);
-  transform: translateY(-2px);
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.5);
-  border-radius: 9999px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(14, 165, 233, 0.6);
-}
-
-.glow-blue {
-  box-shadow: 0 0 30px -5px rgba(14, 165, 233, 0.3);
+  background: theme('colors.faint');
 }
 
 @keyframes toast-progress {
@@ -196,7 +181,7 @@ router-outlet + * {
       600 0.6875rem/1.25rem ui-sans-serif,
       system-ui,
       sans-serif;
-    color: #94a3b8;
+    color: theme('colors.muted');
   }
 
   /* For example no button that this member may use. */

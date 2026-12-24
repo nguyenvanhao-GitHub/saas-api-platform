@@ -27,10 +27,10 @@ import { Action } from '../../../core/utils/action';
   template: `
     <div class="space-y-8">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
           {{ i18n.t('admin.users_title') }}
         </h1>
-        <p class="text-sm text-slate-400 mt-1">{{ i18n.t('admin.users_sub') }}</p>
+        <p class="text-sm text-muted mt-1">{{ i18n.t('admin.users_sub') }}</p>
       </div>
 
       <form (ngSubmit)="search()" class="flex gap-2 max-w-lg">
@@ -41,22 +41,19 @@ import { Action } from '../../../core/utils/action';
           [(ngModel)]="query"
           [placeholder]="i18n.t('admin.search_users')"
           [attr.aria-label]="i18n.t('admin.search_users')"
-          class="flex-1 min-w-0 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+          class="field flex-1 min-w-0"
         />
-        <button
-          type="submit"
-          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700"
-        >
+        <button type="submit" class="btn-plain">
           {{ i18n.t('admin.search_btn') }}
         </button>
       </form>
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="usersLoad" (retry)="loadUsers()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ i18n.t('admin.th_name') }}</th>
@@ -67,17 +64,17 @@ import { Action } from '../../../core/utils/action';
                   <th class="py-3.5 px-6 text-right">{{ i18n.t('inv.th_actions') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
+              <tbody class="divide-y divide-line">
                 @for (user of users(); track user.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 font-semibold text-white">{{ user.fullName }}</td>
-                    <td class="py-4 px-6 text-slate-300 font-mono">{{ user.email }}</td>
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 font-semibold text-ink">{{ user.fullName }}</td>
+                    <td class="py-4 px-6 text-body font-mono">{{ user.email }}</td>
                     <td class="py-4 px-6">
                       <span
                         [class]="
                           user.role === 'ADMIN'
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                            : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-brand-50 text-brand-700 border-brand-200'
                         "
                         class="px-2.5 py-0.5 rounded-full font-semibold border text-[10px]"
                       >
@@ -89,14 +86,14 @@ import { Action } from '../../../core/utils/action';
                         class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
                         [class]="
                           user.status === 'ACTIVE'
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                            : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
                         "
                       >
                         {{ i18n.t('account_status.' + user.status) }}
                       </span>
                     </td>
-                    <td class="py-4 px-6 text-slate-400">
+                    <td class="py-4 px-6 text-muted">
                       {{ user.createdAt | appDate: 'short' }}
                     </td>
                     <td class="py-4 px-6 text-right">
@@ -107,8 +104,8 @@ import { Action } from '../../../core/utils/action';
                           [disabled]="saving.busy()"
                           [class]="
                             user.status === 'ACTIVE'
-                              ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20'
-                              : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                              ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                           "
                           class="px-2.5 py-1.5 rounded-lg font-semibold border whitespace-nowrap disabled:opacity-50"
                         >
@@ -119,7 +116,7 @@ import { Action } from '../../../core/utils/action';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400">
+                    <td colspan="6" class="text-center py-10 text-muted">
                       {{ i18n.t('admin.no_users') }}
                     </td>
                   </tr>

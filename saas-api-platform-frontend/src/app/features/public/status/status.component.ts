@@ -11,24 +11,24 @@ import { PublicStatusData } from '../../../core/models';
 type OverallStatus = PublicStatusData['overallStatus'] | 'CHECKING' | 'UNREACHABLE';
 
 const GREEN = {
-  banner: 'bg-emerald-500/10 border-emerald-500/30',
-  dot: 'bg-emerald-400',
-  text: 'text-emerald-400',
+  banner: 'bg-emerald-50 border-emerald-200',
+  dot: 'bg-emerald-500',
+  text: 'text-emerald-700',
 };
 const AMBER = {
-  banner: 'bg-amber-500/10 border-amber-500/30',
-  dot: 'bg-amber-400',
-  text: 'text-amber-400',
+  banner: 'bg-amber-50 border-amber-200',
+  dot: 'bg-amber-500',
+  text: 'text-amber-700',
 };
 const RED = {
-  banner: 'bg-rose-500/10 border-rose-500/30',
+  banner: 'bg-rose-50 border-rose-200',
   dot: 'bg-rose-500',
-  text: 'text-rose-400',
+  text: 'text-rose-700',
 };
 const GREY = {
-  banner: 'bg-slate-800/60 border-slate-700',
-  dot: 'bg-slate-500',
-  text: 'text-slate-300',
+  banner: 'bg-soft border-edge',
+  dot: 'bg-faint',
+  text: 'text-body',
 };
 
 /** Only an answer from the API may turn the banner green. */
@@ -46,14 +46,14 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
   imports: [RouterLink, LanguagePickerComponent],
   template: `
     <div
-      class="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-12 antialiased selection:bg-brand-500 selection:text-white"
+      class="min-h-screen bg-canvas text-ink p-6 md:p-12 antialiased selection:bg-brand-500 selection:text-white"
     >
       <div class="max-w-4xl mx-auto space-y-8">
         <!-- Header Brand & Back to App -->
-        <div class="flex items-center justify-between border-b border-slate-800/80 pb-6">
+        <div class="flex items-center justify-between border-b border-line pb-6">
           <div class="flex items-center gap-3">
             <div
-              class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/20"
+              class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-brand-700 flex items-center justify-center text-white"
             >
               <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
@@ -65,17 +65,14 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
               </svg>
             </div>
             <div>
-              <h1 class="font-bold text-lg text-white">{{ i18n.t('status_page.title') }}</h1>
-              <p class="text-xs text-slate-400 font-mono">{{ i18n.t('status_page.subtitle') }}</p>
+              <h1 class="font-bold text-lg text-ink">{{ i18n.t('status_page.title') }}</h1>
+              <p class="text-xs text-muted font-mono">{{ i18n.t('status_page.subtitle') }}</p>
             </div>
           </div>
 
           <div class="flex items-center gap-3">
             <app-language-picker />
-            <a
-              routerLink="/dashboard"
-              class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-500/20 transition-all"
-            >
+            <a routerLink="/dashboard" class="btn-main">
               {{ i18n.t('status_page.back_to_portal') }}
             </a>
           </div>
@@ -84,7 +81,7 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
         <!-- Overall Status Banner -->
         <div
           role="status"
-          class="p-6 rounded-2xl shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border"
+          class="p-6 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border"
           [class]="banner().tone.banner"
         >
           <div class="flex items-center gap-4">
@@ -93,7 +90,7 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
               <h2 class="text-lg font-bold" [class]="banner().tone.text">
                 {{ i18n.t(banner().title) }}
               </h2>
-              <p class="text-xs text-slate-300 mt-0.5">
+              <p class="text-xs text-body mt-0.5">
                 {{
                   i18n.t(
                     overall() === 'UNREACHABLE'
@@ -105,10 +102,8 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
             </div>
           </div>
           <div class="text-right">
-            <span class="text-xs text-slate-400 block">{{
-              i18n.t('status_page.overall_uptime')
-            }}</span>
-            <span class="text-xl font-bold font-mono text-white">{{
+            <span class="text-xs text-muted block">{{ i18n.t('status_page.overall_uptime') }}</span>
+            <span class="text-xl font-bold font-mono text-ink">{{
               statusData()?.overallUptime || '—'
             }}</span>
           </div>
@@ -116,60 +111,56 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
 
         <!-- Key Metrics Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-1">
-            <span class="text-xs text-slate-400 font-medium">{{
+          <div class="panel p-5 rounded-2xl space-y-1">
+            <span class="text-xs text-muted font-medium">{{
               i18n.t('status_page.services_monitored')
             }}</span>
-            <p class="text-2xl font-bold text-emerald-400 font-mono">
+            <p class="text-2xl font-bold text-emerald-700 font-mono">
               {{ statusData()?.servicesCount ?? '—' }}
             </p>
-            <p class="text-[10px] text-slate-500">PostgreSQL, Redis, MongoDB, gateway</p>
+            <p class="text-[10px] text-muted">PostgreSQL, Redis, MongoDB, gateway</p>
           </div>
-          <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-1">
-            <span class="text-xs text-slate-400 font-medium">{{
+          <div class="panel p-5 rounded-2xl space-y-1">
+            <span class="text-xs text-muted font-medium">{{
               i18n.t('status_page.avg_latency')
             }}</span>
-            <p class="text-2xl font-bold text-brand-400 font-mono">
+            <p class="text-2xl font-bold text-brand-700 font-mono">
               {{ statusData()?.avgLatencyMs ?? '—' }} ms
             </p>
-            <p class="text-[10px] text-slate-500">{{ i18n.t('status_page.global_edge') }}</p>
+            <p class="text-[10px] text-muted">{{ i18n.t('status_page.global_edge') }}</p>
           </div>
-          <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-1">
-            <span class="text-xs text-slate-400 font-medium">{{
+          <div class="panel p-5 rounded-2xl space-y-1">
+            <span class="text-xs text-muted font-medium">{{
               i18n.t('status_page.active_services')
             }}</span>
-            <p class="text-2xl font-bold text-indigo-400 font-mono">
+            <p class="text-2xl font-bold text-brand-700 font-mono">
               {{ operationalCount() }} / {{ statusData()?.servicesCount ?? '—' }}
             </p>
-            <p class="text-[10px] text-slate-500">{{ i18n.t('status_page.fully_monitored') }}</p>
+            <p class="text-[10px] text-muted">{{ i18n.t('status_page.fully_monitored') }}</p>
           </div>
         </div>
 
         <!-- Services Breakdown List -->
-        <div
-          class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl space-y-0"
-        >
+        <div class="panel rounded-2xl overflow-hidden space-y-0">
           <div
-            class="p-4 bg-slate-900/80 border-b border-slate-800 text-xs font-bold text-slate-300 uppercase tracking-wider"
+            class="p-4 bg-soft border-b border-line text-xs font-bold text-body uppercase tracking-wider"
           >
             {{ i18n.t('status_page.service_status_breakdown') }}
           </div>
-          <div class="divide-y divide-slate-800/60">
+          <div class="divide-y divide-line">
             @for (s of statusData()?.services; track s.name) {
               <div
-                class="p-4.5 px-6 flex items-center justify-between hover:bg-slate-900/30 transition-all"
+                class="p-4.5 px-6 flex items-center justify-between hover:bg-soft transition-all"
               >
                 <div class="flex items-center gap-3.5">
                   <div class="w-2.5 h-2.5 rounded-full" [class]="dotClass(s.status)"></div>
                   <div>
-                    <span class="text-sm font-semibold text-white block">{{ s.name }}</span>
-                    <span class="text-[11px] text-slate-500 font-mono uppercase">{{
-                      s.category
-                    }}</span>
+                    <span class="text-sm font-semibold text-ink block">{{ s.name }}</span>
+                    <span class="text-[11px] text-muted font-mono uppercase">{{ s.category }}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-6">
-                  <span class="text-xs font-mono text-slate-400 hidden sm:inline"
+                  <span class="text-xs font-mono text-muted hidden sm:inline"
                     >{{ s.latencyMs }} ms</span
                   >
                   <span
@@ -185,7 +176,7 @@ const BANNERS: Record<OverallStatus, { title: string; tone: typeof GREEN }> = {
         </div>
 
         <!-- Footer -->
-        <div class="text-center text-xs text-slate-500 pt-6 font-mono">
+        <div class="text-center text-xs text-muted pt-6 font-mono">
           {{ i18n.t('status_page.powered_by') }} &bull; {{ i18n.t('status_page.auto_refreshed') }}
         </div>
       </div>
@@ -210,18 +201,18 @@ export class PublicStatusComponent implements OnInit {
 
   dotClass(status: string): string {
     return status === 'OPERATIONAL'
-      ? 'bg-emerald-400'
+      ? 'bg-emerald-500'
       : status === 'DEGRADED'
-        ? 'bg-amber-400'
+        ? 'bg-amber-500'
         : 'bg-rose-500';
   }
 
   badgeClass(status: string): string {
     return status === 'OPERATIONAL'
-      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
       : status === 'DEGRADED'
-        ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-        : 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+        ? 'bg-amber-50 text-amber-700 border-amber-200'
+        : 'bg-rose-50 text-rose-700 border-rose-200';
   }
 
   ngOnInit(): void {

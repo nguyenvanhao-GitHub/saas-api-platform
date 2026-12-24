@@ -47,10 +47,10 @@ const EVERY = '*';
           />
         </label>
         <fieldset class="space-y-2">
-          <legend class="text-xs font-medium text-slate-300 mb-1.5">
+          <legend class="text-xs font-medium text-body mb-1.5">
             {{ t('wh.field_events') }}
           </legend>
-          <label class="flex items-start gap-2 text-xs text-slate-300">
+          <label class="flex items-start gap-2 text-xs text-body">
             <input
               type="checkbox"
               name="every"
@@ -60,7 +60,7 @@ const EVERY = '*';
             {{ t('wh.every_event') }}
           </label>
           @for (event of events; track event) {
-            <label class="flex items-start gap-2 text-xs text-slate-300">
+            <label class="flex items-start gap-2 text-xs text-body">
               <input
                 type="checkbox"
                 [name]="event"
@@ -70,15 +70,15 @@ const EVERY = '*';
               />
               <span>
                 {{ t('webhook_event.' + event) }}
-                <code class="block text-[11px] text-slate-400">{{ event }}</code>
+                <code class="block text-[11px] text-muted">{{ event }}</code>
               </span>
             </label>
           }
         </fieldset>
         @if (missing()) {
-          <p role="alert" class="text-xs text-rose-300">{{ t('wh.events_required') }}</p>
+          <p role="alert" class="text-xs text-rose-700">{{ t('wh.events_required') }}</p>
         }
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-line">
           <button type="button" (click)="closed.emit()" [disabled]="busy()" class="btn-plain">
             {{ t('btn.cancel') }}
           </button>

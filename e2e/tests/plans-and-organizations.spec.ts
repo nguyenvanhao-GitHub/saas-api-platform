@@ -42,7 +42,7 @@ test('switching organization on the dashboard replaces its numbers', async ({ pa
   const second = unique('Second');
   await create(request, token, '/organizations', { name: second });
 
-  const total = page.locator('.glass-card .text-2xl').first();
+  const total = page.getByTestId('total-requests');
   // Traces are written after the response; give the recorder a moment.
   await expect(async () => {
     await page.goto('/dashboard');
@@ -76,9 +76,9 @@ test('a plan is bought at the discounted price shown, and can be cancelled', asy
   await signUp(page);
   await page.goto('/marketplace');
   const card = page
-    .locator('.glass-panel')
+    .getByTestId('plan')
     .filter({ has: page.getByRole('heading', { name: 'Growth', exact: true }) });
-  const price = card.locator('.text-3xl');
+  const price = card.getByTestId('price');
   await expect(price).toHaveText('$49,00');
   await page.getByPlaceholder('Mã giảm giá...').fill('WELCOME50');
   await page.getByRole('button', { name: 'Áp dụng' }).click();

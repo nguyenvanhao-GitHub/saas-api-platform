@@ -4,27 +4,27 @@ import { TranslationService } from '../services/translation.service';
 
 const LOOKS: Record<ToastType, { border: string; badge: string; bar: string; icon: string }> = {
   success: {
-    border: 'border-emerald-500/50 shadow-emerald-500/20',
-    badge: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400',
-    bar: 'bg-emerald-400',
+    border: 'border-emerald-200',
+    badge: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    bar: 'bg-emerald-500',
     icon: 'M5 13l4 4L19 7',
   },
   error: {
-    border: 'border-rose-500/50 shadow-rose-500/20',
-    badge: 'bg-rose-500/20 border-rose-500/30 text-rose-400',
-    bar: 'bg-rose-400',
+    border: 'border-rose-200',
+    badge: 'bg-rose-50 border-rose-200 text-rose-700',
+    bar: 'bg-rose-500',
     icon: 'M6 18L18 6M6 6l12 12',
   },
   info: {
-    border: 'border-sky-500/50 shadow-sky-500/20',
-    badge: 'bg-sky-500/20 border-sky-500/30 text-sky-400',
-    bar: 'bg-sky-400',
+    border: 'border-brand-200',
+    badge: 'bg-brand-50 border-brand-200 text-brand-700',
+    bar: 'bg-brand-500',
     icon: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   },
   warning: {
-    border: 'border-amber-500/50 shadow-amber-500/20',
-    badge: 'bg-amber-500/20 border-amber-500/30 text-amber-400',
-    bar: 'bg-amber-400',
+    border: 'border-amber-200',
+    badge: 'bg-amber-50 border-amber-200 text-amber-700',
+    bar: 'bg-amber-500',
     icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
   },
 };
@@ -43,11 +43,11 @@ const LOOKS: Record<ToastType, { border: string; badge: string; bar: string; ico
         @let look = looks[toast.type];
         <div
           [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
-          class="pointer-events-auto relative overflow-hidden flex items-start gap-3.5 p-4 rounded-2xl shadow-2xl border backdrop-blur-2xl bg-slate-900/95 animate-in fade-in slide-in-from-top-4"
+          class="pointer-events-auto relative overflow-hidden flex items-start gap-3.5 p-4 rounded-2xl border shadow-pop bg-surface animate-in fade-in slide-in-from-top-4"
           [class]="look.border"
         >
           <div
-            class="shrink-0 mt-0.5 w-8 h-8 rounded-xl border flex items-center justify-center shadow-inner"
+            class="shrink-0 mt-0.5 w-8 h-8 rounded-xl border flex items-center justify-center"
             [class]="look.badge"
           >
             <svg
@@ -67,12 +67,10 @@ const LOOKS: Record<ToastType, { border: string; badge: string; bar: string; ico
           </div>
 
           <div class="flex-1 min-w-0 pr-1">
-            <p class="text-xs font-bold uppercase tracking-wider mb-1 text-white">
+            <p class="text-xs font-bold uppercase tracking-wider mb-1 text-ink">
               {{ toast.title }}
             </p>
-            <p
-              class="text-xs text-slate-200 leading-relaxed break-words whitespace-pre-line font-medium"
-            >
+            <p class="text-xs text-ink leading-relaxed break-words whitespace-pre-line font-medium">
               {{ toast.message }}
             </p>
           </div>
@@ -81,7 +79,7 @@ const LOOKS: Record<ToastType, { border: string; badge: string; bar: string; ico
             type="button"
             (click)="toasts.remove(toast.id)"
             [attr.aria-label]="i18n.t('btn.close')"
-            class="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            class="shrink-0 p-1.5 text-muted hover:text-ink rounded-lg hover:bg-soft transition-colors"
           >
             <svg
               class="w-4 h-4"

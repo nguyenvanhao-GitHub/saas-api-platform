@@ -9,11 +9,11 @@ import { Language, TranslationService } from '../services/translation.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <label
-      class="relative inline-flex items-center gap-1.5 rounded-xl bg-slate-800 border border-slate-700/80 hover:border-slate-600 text-xs font-semibold text-slate-200 cursor-pointer"
+      class="relative inline-flex items-center gap-1.5 h-[38px] rounded-xl bg-soft hover:bg-hover border border-line focus-within:border-brand-600 text-xs font-semibold text-ink cursor-pointer"
       [class]="compact() ? 'px-2 py-1.5' : 'px-3 py-1.5'"
     >
       <svg
-        class="w-4 h-4 text-brand-400 shrink-0"
+        class="w-4 h-4 text-brand-700 shrink-0"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

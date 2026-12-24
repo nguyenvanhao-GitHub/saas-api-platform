@@ -25,10 +25,10 @@ import { loader } from '../../../core/utils/loader';
   template: `
     <div class="space-y-8">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
           {{ i18n.t(scope() === 'org' ? 'nav.activity' : 'admin.audit_title') }}
         </h1>
-        <p class="text-sm text-slate-400 mt-1">
+        <p class="text-sm text-muted mt-1">
           {{ i18n.t(scope() === 'org' ? 'activity.subtitle' : 'admin.audit_sub') }}
         </p>
       </div>
@@ -40,7 +40,7 @@ import { loader } from '../../../core/utils/loader';
           (ngModelChange)="search()"
           [attr.aria-label]="i18n.t('admin.th_action')"
           data-testid="action-filter"
-          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs"
+          class="field w-auto"
         >
           <option value="">{{ i18n.t('admin.all_actions') }}</option>
           @for (item of actions(); track item.code) {
@@ -55,23 +55,20 @@ import { loader } from '../../../core/utils/loader';
             [(ngModel)]="query"
             [placeholder]="i18n.t('admin.search_logs')"
             [attr.aria-label]="i18n.t('admin.search_logs')"
-            class="flex-1 min-w-0 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs outline-none focus:border-brand-500"
+            class="field flex-1 min-w-0"
           />
-          <button
-            type="submit"
-            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700"
-          >
+          <button type="submit" class="btn-plain">
             {{ i18n.t('admin.search_btn') }}
           </button>
         </div>
       </form>
 
-      <div class="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+      <div class="panel rounded-2xl overflow-hidden">
         <app-load-state [of]="logsLoad" (retry)="loadLogs()">
           <div appCardTable class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead
-                class="bg-slate-900/80 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold"
+                class="bg-soft border-b border-line text-muted uppercase tracking-wider font-semibold"
               >
                 <tr>
                   <th class="py-3.5 px-6">{{ i18n.t('admin.th_time') }}</th>
@@ -82,35 +79,35 @@ import { loader } from '../../../core/utils/loader';
                   <th class="py-3.5 px-6">{{ i18n.t('admin.th_detail') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60 font-mono">
+              <tbody class="divide-y divide-line font-mono">
                 @if (logs().length === 0) {
                   <tr>
-                    <td colspan="6" class="text-center py-10 text-slate-400 font-sans">
+                    <td colspan="6" class="text-center py-10 text-muted font-sans">
                       {{ i18n.t(filtered() ? 'admin.no_logs_found' : 'admin.no_logs') }}
                     </td>
                   </tr>
                 }
                 @for (log of logs(); track log.id) {
-                  <tr class="hover:bg-slate-900/40 transition-all">
-                    <td class="py-4 px-6 text-slate-400 font-sans">
+                  <tr class="hover:bg-soft transition-all">
+                    <td class="py-4 px-6 text-muted font-sans">
                       {{ log.createdAt | appDate: 'medium' }}
                     </td>
-                    <td class="py-4 px-6 text-white font-semibold">
+                    <td class="py-4 px-6 text-ink font-semibold">
                       {{ log.userEmail || i18n.t('activity.platform') }}
                     </td>
                     <td class="py-4 px-6">
                       <span
-                        class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                        class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
                       >
                         {{ text('audit_action', log.action) }}
                       </span>
                     </td>
-                    <td class="py-4 px-6 text-slate-300">
+                    <td class="py-4 px-6 text-body">
                       {{ text('audit_resource', log.resourceType) }}
                     </td>
-                    <td class="py-4 px-6 text-slate-400">{{ log.clientIp || '—' }}</td>
+                    <td class="py-4 px-6 text-muted">{{ log.clientIp || '—' }}</td>
                     <td
-                      class="py-4 px-6 text-slate-300 font-sans text-xs max-w-xs truncate"
+                      class="py-4 px-6 text-body font-sans text-xs max-w-xs truncate"
                       [title]="log.description ?? ''"
                     >
                       {{ log.description || '—' }}

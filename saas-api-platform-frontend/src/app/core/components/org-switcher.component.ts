@@ -35,17 +35,17 @@ import { LoadStateComponent } from './load-state.component';
         (click)="toggle()"
         [attr.aria-expanded]="open()"
         [title]="i18n.t('org.switch')"
-        class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
+        class="flex items-center gap-2 h-[38px] px-3 rounded-xl bg-soft hover:bg-hover border border-line text-xs font-medium text-ink"
       >
         <span
           aria-hidden="true"
-          class="w-5 h-5 rounded-md bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-[10px] font-bold text-white"
+          class="w-5 h-5 rounded-md bg-gradient-to-tr from-brand-500 to-brand-700 flex items-center justify-center text-[10px] font-bold text-white"
         >
           {{ auth.organization()?.name?.charAt(0) ?? '?' }}
         </span>
         <span class="max-w-[72px] sm:max-w-[140px] truncate">{{ auth.organization()?.name }}</span>
         @if (auth.organization(); as org) {
-          <span class="hidden sm:inline text-[10px] text-slate-400">{{
+          <span class="hidden sm:inline text-[10px] text-muted">{{
             i18n.t('role.' + org.role)
           }}</span>
         }
@@ -53,7 +53,7 @@ import { LoadStateComponent } from './load-state.component';
 
       @if (open()) {
         <div
-          class="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-72 rounded-xl border border-slate-700 bg-slate-900 shadow-xl z-50 p-1"
+          class="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-72 rounded-xl border border-line bg-surface shadow-pop z-50 p-1"
         >
           <app-load-state [of]="listLoad" (retry)="load()" class="max-h-72 overflow-y-auto">
             @for (org of organizations(); track org.id) {
@@ -62,18 +62,18 @@ import { LoadStateComponent } from './load-state.component';
                 (click)="switchTo(org)"
                 [disabled]="org.id === auth.organization()?.id || changing.busy()"
                 [attr.aria-current]="org.id === auth.organization()?.id"
-                class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-xs hover:bg-slate-800 disabled:opacity-60"
+                class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-xs hover:bg-soft disabled:opacity-60"
               >
-                <span class="text-slate-200 truncate">{{ org.name }}</span>
+                <span class="text-ink truncate">{{ org.name }}</span>
                 <span
                   class="shrink-0 text-[10px]"
-                  [class]="org.suspended ? 'text-rose-300' : 'text-slate-400'"
+                  [class]="org.suspended ? 'text-rose-700' : 'text-muted'"
                   >{{ i18n.t(org.suspended ? 'orgs.suspended' : 'role.' + org.role) }}</span
                 >
               </button>
             }
           </app-load-state>
-          <div class="border-t border-slate-800 mt-1 pt-1">
+          <div class="border-t border-line mt-1 pt-1">
             @if (naming()) {
               <form ngNativeValidate (ngSubmit)="create()" class="p-2 space-y-2">
                 <label class="field-label">
@@ -97,7 +97,7 @@ import { LoadStateComponent } from './load-state.component';
               <button
                 type="button"
                 (click)="naming.set(true)"
-                class="w-full px-3 py-2 rounded-lg text-left text-xs font-semibold text-brand-300 hover:bg-slate-800"
+                class="w-full px-3 py-2 rounded-lg text-left text-xs font-semibold text-brand-700 hover:bg-soft"
               >
                 {{ i18n.t('org.new') }}
               </button>

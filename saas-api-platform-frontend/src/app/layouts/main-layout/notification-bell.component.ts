@@ -34,7 +34,7 @@ const MOST = 100;
         (click)="toggle()"
         [attr.aria-expanded]="open()"
         [attr.aria-label]="i18n.t('notif.title')"
-        class="relative p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-all flex items-center justify-center hover:border-slate-600"
+        class="relative w-[38px] h-[38px] rounded-xl bg-soft hover:bg-hover text-body border border-line transition-colors grid place-items-center"
       >
         <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path
@@ -46,7 +46,7 @@ const MOST = 100;
         </svg>
         @if (notifications.unreadCount() > 0) {
           <span
-            class="absolute -top-1 -right-1 px-1.5 py-0.5 text-[10px] font-bold text-white bg-rose-500 rounded-full animate-pulse shadow-md shadow-rose-500/40"
+            class="absolute -top-1 -right-1 px-1.5 py-0.5 text-[10px] font-bold text-white bg-rose-600 rounded-full animate-pulse"
           >
             {{ notifications.unreadCount() > 99 ? '99+' : notifications.unreadCount() }}
           </span>
@@ -55,17 +55,15 @@ const MOST = 100;
 
       @if (open()) {
         <div
-          class="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-96 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl z-50 overflow-hidden"
+          class="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 mt-2 sm:w-96 rounded-2xl bg-surface border border-line shadow-pop z-50 overflow-hidden"
         >
-          <div
-            class="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70"
-          >
+          <div class="p-3.5 border-b border-line flex items-center justify-between bg-soft">
             <div class="flex items-center gap-2">
-              <span class="font-bold text-xs uppercase tracking-wider text-white"
-                >🔔 {{ i18n.t('notif.title') }}</span
-              >
+              <span class="font-bold text-xs uppercase tracking-wider text-ink">{{
+                i18n.t('notif.title')
+              }}</span>
               <span
-                class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30"
+                class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-brand-50 text-brand-700 border border-brand-200"
               >
                 {{ notifications.unreadCount() }} {{ i18n.t('notif.new') }}
               </span>
@@ -74,7 +72,7 @@ const MOST = 100;
               <button
                 type="button"
                 (click)="markAllAsRead()"
-                class="text-xs text-brand-400 hover:text-brand-300 font-medium transition-colors"
+                class="text-xs text-brand-700 hover:text-brand-800 font-medium transition-colors"
               >
                 {{ i18n.t('notif.mark_all_read') }}
               </button>
@@ -84,38 +82,38 @@ const MOST = 100;
           <app-load-state
             [of]="loading"
             (retry)="load()"
-            class="max-h-80 overflow-y-auto divide-y divide-slate-800/60"
+            class="max-h-80 overflow-y-auto divide-y divide-line"
           >
             @for (n of notifications.notifications(); track n.id) {
               <button
                 type="button"
                 (click)="read(n)"
-                class="w-full text-left p-3.5 hover:bg-slate-800/50 transition-all cursor-pointer flex gap-3 items-start"
-                [class.bg-slate-800]="!n.isRead"
+                class="w-full text-left p-3.5 hover:bg-soft transition-all cursor-pointer flex gap-3 items-start"
+                [class.bg-soft]="!n.isRead"
               >
                 <div
                   class="w-2 h-2 mt-1.5 rounded-full shrink-0"
-                  [class.bg-brand-400]="!n.isRead"
-                  [class.bg-slate-700]="n.isRead"
+                  [class.bg-brand-500]="!n.isRead"
+                  [class.bg-line]="n.isRead"
                 ></div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-bold text-slate-200">{{ n.title }}</p>
-                  <p class="text-[11px] text-slate-400 line-clamp-3 mt-0.5 leading-relaxed">
+                  <p class="text-xs font-bold text-ink">{{ n.title }}</p>
+                  <p class="text-[11px] text-muted line-clamp-3 mt-0.5 leading-relaxed">
                     {{ n.content }}
                   </p>
-                  <span class="text-[10px] text-slate-400 mt-1 block">{{
+                  <span class="text-[10px] text-muted mt-1 block">{{
                     n.createdAt | appDate: 'short'
                   }}</span>
                 </div>
               </button>
             } @empty {
-              <div class="p-8 text-center text-slate-400 text-xs">{{ i18n.t('notif.empty') }}</div>
+              <div class="p-8 text-center text-muted text-xs">{{ i18n.t('notif.empty') }}</div>
             }
             @if (more()) {
               <button
                 type="button"
                 (click)="loadOlder()"
-                class="w-full p-3 text-xs font-medium text-brand-400 hover:text-brand-300"
+                class="w-full p-3 text-xs font-medium text-brand-700 hover:text-brand-800"
               >
                 {{ i18n.t('notif.older') }}
               </button>
