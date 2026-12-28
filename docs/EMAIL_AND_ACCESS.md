@@ -78,7 +78,7 @@ Tính năng này tùy chọn. Nút **Tiếp tục với GitHub** hoặc **Tiếp
 
 Với Google, thay `github` bằng `google` trong địa chỉ. Các biến là `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`. Compose tự đặt `OAUTH_API_URL` và `OAUTH_CONSOLE_URL`. Production chỉ nhận origin HTTPS.
 
-3. Nạp cấu hình. Tại máy, chạy `docker compose up -d backend` rồi `docker compose exec -T nginx nginx -s reload`. Trên VPS, dùng lệnh `release.mjs --apply` như ở mục [xác thực quản trị viên](#xác-thực-quản-trị-viên-nền-tảng).
+3. Nạp cấu hình. Tại máy, chạy `docker compose up -d --wait backend`. Trên VPS, dùng lệnh `release.mjs --apply` như ở mục [xác thực quản trị viên](#xác-thực-quản-trị-viên-nền-tảng).
 
 ### Quy tắc ghép tài khoản
 

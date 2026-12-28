@@ -6,7 +6,7 @@ Xem [tiến độ sáu Phase](PRODUCTION_READINESS.md). Quy trình này dùng t�
 
 Mở [đăng ký](http://localhost/register), [đăng nhập](http://localhost/login) và [quên mật khẩu](http://localhost/forgot-password). Cấu hình tài khoản gửi thư không tạo tài khoản người dùng. Xem [email và xác thực](EMAIL_AND_ACCESS.md) trước khi yêu cầu mã thật. Không chạy seed hoặc bộ HTTP E2E trên dữ liệu cần giữ.
 
-Sau khi cập nhật image, chờ backend và portal báo healthy, chạy `docker compose exec -T nginx nginx -t` rồi `docker compose exec -T nginx nginx -s reload` để nginx phân giải lại địa chỉ container. Kiểm tra `/api/v1/live` và `/api/v1/health` qua cổng 80. Trong thư mục `e2e`, dùng `npx playwright test tests/recovery.spec.ts --workers=1` với địa chỉ mặc định để kiểm tra giao diện, các phản hồi đăng nhập và khôi phục trong các bài này được giả lập.
+Sau khi cập nhật image, chờ backend và portal báo healthy. Nginx tự tìm địa chỉ mới của container sau vài giây, không cần nạp lại. Chỉ khi sửa `nginx/default.conf` mới cần chạy `docker compose up -d --force-recreate nginx`. Kiểm tra `/api/v1/live` và `/api/v1/health` qua cổng 80. Trong thư mục `e2e`, dùng `npx playwright test tests/recovery.spec.ts --workers=1` với địa chỉ mặc định để kiểm tra giao diện, các phản hồi đăng nhập và khôi phục trong các bài này được giả lập.
 
 Compose development khai báo PostgreSQL tại cổng 5433 trên loopback, chuyển tới cổng 5432 trong container. Nếu container cũ vẫn dùng ánh xạ 5433 sang 5433, thay đổi chỉ có hiệu lực khi tạo lại dịch vụ postgres trong lần bảo trì sau. Backend trong Docker luôn dùng `postgres:5432`. Cổng phát triển này tách biệt với cổng kiểm thử bên dưới.
 
