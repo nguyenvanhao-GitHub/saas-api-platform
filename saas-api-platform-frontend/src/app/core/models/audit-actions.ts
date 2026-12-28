@@ -33,6 +33,7 @@ const CODES: Record<AuditAction, true> = {
   MEMBER_LEFT: true,
   MEMBER_REMOVED: true,
   MEMBER_ROLE_CHANGED: true,
+  OAUTH_LINKED: true,
   ORG_CREATED: true,
   ORG_OWNER_CHANGED: true,
   ORG_RENAMED: true,

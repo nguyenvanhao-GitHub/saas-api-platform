@@ -2,16 +2,20 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { GatewayStatus, StatusService } from '../../core/services/status.service';
 import { UserMenuComponent } from './user-menu.component';
 
 describe('UserMenuComponent', () => {
   const currentUser = signal({ fullName: 'Vy Anh Viewer', email: 'viewer@example.com' });
+
+  const overall = signal<GatewayStatus>('UNKNOWN');
 
   function open() {
     TestBed.configureTestingModule({
       imports: [UserMenuComponent],
       providers: [
         provideRouter([]),
+        { provide: StatusService, useValue: { overall } },
         {
           provide: AuthService,
           useValue: {
@@ -43,6 +47,28 @@ describe('UserMenuComponent', () => {
     fixture.componentInstance.logout.subscribe(left);
     (host.querySelector('button:not([data-testid])') as HTMLButtonElement).click();
     expect(left).toHaveBeenCalled();
+  });
+
+  it('leads to the status page and the documentation, each in a new tab', () => {
+    const { host } = open();
+    const outside = [...host.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')];
+    expect(outside.map((link) => link.getAttribute('href'))).toEqual([
+      '/status',
+      expect.stringMatching(/\/(vi|en|ja|ko|zh)\/docs$/),
+      expect.stringMatching(/\/docs$/),
+    ]);
+  });
+
+  it('shows an outage on the dot of the status page', () => {
+    const { fixture, host } = open();
+    const dot = () => {
+      fixture.detectChanges();
+      return host.querySelector('[data-testid="status-dot"]')!.className;
+    };
+    overall.set('ALL_SYSTEMS_OPERATIONAL');
+    expect(dot()).toContain('bg-emerald-500');
+    overall.set('MAJOR_OUTAGE');
+    expect(dot()).toContain('bg-rose-500');
   });
 
   it('closes on a click outside, and on Escape with the focus back on its button', () => {

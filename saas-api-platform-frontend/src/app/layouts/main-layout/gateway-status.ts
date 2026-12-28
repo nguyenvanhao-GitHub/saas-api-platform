@@ -1,6 +1,6 @@
 import { GatewayStatus } from '../../core/services/status.service';
 
-/** How the header badge and the dot in the menu show the state of the gateway. */
+/** How the header badge and the dot in the user menu show the state of the gateway. */
 export const STATUS_BADGES: Record<GatewayStatus, { key: string; tone: string; dot: string }> = {
   ALL_SYSTEMS_OPERATIONAL: {
     key: 'status.operational',

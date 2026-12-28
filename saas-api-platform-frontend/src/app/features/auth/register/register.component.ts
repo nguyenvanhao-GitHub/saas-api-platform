@@ -1,9 +1,10 @@
 import { AccessIconComponent } from '../access-icon.component';
+import { OAuthButtonsComponent } from '../oauth-buttons.component';
 import { Component, inject, signal } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { returnUrl } from '../../../core/guards/auth.guard';
+import { returnUrl, takeReturnUrl } from '../../../core/guards/auth.guard';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -11,7 +12,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [AccessIconComponent, ReactiveFormsModule, RouterLink],
+  imports: [AccessIconComponent, OAuthButtonsComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './register.component.html',
 })
 export class RegisterComponent {
@@ -50,7 +51,9 @@ export class RegisterComponent {
         next: () => {
           this.isLoading.set(false);
           this.toastService.success(this.i18n.t('auth.register_ok'));
-          void this.router.navigateByUrl(returnUrl(this.route.snapshot) ?? '/dashboard');
+          void this.router.navigateByUrl(
+            returnUrl(this.route.snapshot) ?? takeReturnUrl() ?? '/dashboard',
+          );
         },
         error: (error: unknown) => {
           this.isLoading.set(false);

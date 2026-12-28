@@ -13,7 +13,13 @@ import {
   throwError,
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiResponse, AuthSession, MyOrganization, OrganizationSummary } from '../models';
+import {
+  ApiResponse,
+  AuthSession,
+  MyOrganization,
+  OAuthProvider,
+  OrganizationSummary,
+} from '../models';
 
 /** Who acts, and in which organization. Data and forms on screen belong to one such pair. */
 const identityOf = (session: AuthSession | null): string | null =>
@@ -74,6 +80,13 @@ export class AuthService {
     fullName: string;
   }): Observable<ApiResponse<AuthSession>> {
     return this.openSession('register', data);
+  }
+
+  /** The other accounts one can sign in with. The browser itself opens `auth/oauth/{provider}`. */
+  oauthProviders(): Observable<OAuthProvider[]> {
+    return this.http
+      .get<ApiResponse<{ providers: OAuthProvider[] }>>(`${this.apiUrl}/oauth`)
+      .pipe(map((res) => res.data.providers));
   }
 
   /** Ends every other session of the user; this one goes on. */

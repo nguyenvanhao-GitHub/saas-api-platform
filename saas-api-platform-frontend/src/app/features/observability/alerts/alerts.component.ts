@@ -13,11 +13,13 @@ import { LoadStateComponent } from '../../../core/components/load-state.componen
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { loader } from '../../../core/utils/loader';
 import { Action } from '../../../core/utils/action';
+import { HintComponent } from '../../../core/components/hint.component';
 
 @Component({
   selector: 'app-alerts',
   standalone: true,
   imports: [
+    HintComponent,
     DialogComponent,
     FormsModule,
     HasPermissionDirective,
@@ -30,7 +32,9 @@ import { Action } from '../../../core/utils/action';
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ t('alerts.title') }}</h1>
-          <p class="text-sm text-muted mt-1">{{ t('alerts.subtitle') }}</p>
+          <p class="text-sm text-muted mt-1">
+            {{ t('alerts.subtitle') }} <app-hint [text]="t('alerts.more')" />
+          </p>
         </div>
 
         <button

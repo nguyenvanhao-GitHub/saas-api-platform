@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { DialogComponent } from '../../../core/components/dialog.component';
+import { HintComponent } from '../../../core/components/hint.component';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import { CardTableDirective } from '../../../core/directives/card-table.directive';
 import { DailyUsage, InvoiceEstimate } from '../../../core/models';
@@ -19,6 +20,7 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
   imports: [
     CardTableDirective,
     DialogComponent,
+    HintComponent,
     InvoiceLinesComponent,
     LoadStateComponent,
     LocalizedDatePipe,
@@ -34,6 +36,7 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
           <div>
             <h2 class="text-sm font-bold text-ink">
               {{ i18n.t('inv.this_month', { month: month.periodStart.slice(0, 7) }) }}
+              <app-hint [text]="i18n.t('inv.this_month_hint')" />
             </h2>
             <p data-testid="this-month" class="text-2xl font-bold text-ink mt-1">
               {{ month.amountUsd | appMoney }}
@@ -44,7 +47,6 @@ import { InvoiceLinesComponent } from '../invoice-lines.component';
                 }}
               </span>
             </p>
-            <p class="text-xs text-muted mt-1">{{ i18n.t('inv.this_month_hint') }}</p>
           </div>
           <div class="flex gap-2 shrink-0">
             @if (month.items.length) {

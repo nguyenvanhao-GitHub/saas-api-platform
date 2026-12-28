@@ -15,6 +15,7 @@ import { ClipboardService } from '../../core/services/clipboard.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { loader } from '../../core/utils/loader';
 import { Action } from '../../core/utils/action';
+import { HintComponent } from '../../core/components/hint.component';
 
 /** The day of a date in the user's time zone, as a date field wants it. */
 const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-US');
@@ -23,6 +24,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
   selector: 'app-api-keys-page',
   standalone: true,
   imports: [
+    HintComponent,
     CardTableDirective,
     DialogComponent,
     HasPermissionDirective,
@@ -40,6 +42,7 @@ const day = (date: string | Date): string => formatDate(date, 'yyyy-MM-dd', 'en-
           </h1>
           <p class="text-sm text-muted mt-1">
             {{ i18n.t('keys.subtitle') }}
+            <app-hint [text]="i18n.t('keys.more')" />
           </p>
         </div>
         <button
