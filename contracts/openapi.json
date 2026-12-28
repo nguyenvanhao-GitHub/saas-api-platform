@@ -688,6 +688,61 @@
         ]
       }
     },
+    "/api/v1/auth/oauth": {
+      "get": {
+        "operationId": "OAuthController_providers",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Accept-Language",
+            "required": false,
+            "description": "Language of messages and errors. Unsupported languages fall back to vi.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vi",
+                "en",
+                "ja",
+                "ko",
+                "zh"
+              ],
+              "default": "vi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OAuthProvidersResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Other accounts people can sign in with on this installation",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "operationId": "UsersController_me",
@@ -4496,6 +4551,7 @@
                 "MEMBER_LEFT",
                 "MEMBER_REMOVED",
                 "MEMBER_ROLE_CHANGED",
+                "OAUTH_LINKED",
                 "ORG_CREATED",
                 "ORG_OWNER_CHANGED",
                 "ORG_RENAMED",
@@ -4668,6 +4724,7 @@
                 "MEMBER_LEFT",
                 "MEMBER_REMOVED",
                 "MEMBER_ROLE_CHANGED",
+                "OAUTH_LINKED",
                 "ORG_CREATED",
                 "ORG_OWNER_CHANGED",
                 "ORG_RENAMED",
@@ -8251,6 +8308,27 @@
           "orgRole",
           "verificationRequired",
           "permissions"
+        ]
+      },
+      "OAuthProvidersResponse": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "example": [
+              "github"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "github",
+                "google"
+              ]
+            }
+          }
+        },
+        "required": [
+          "providers"
         ]
       },
       "UserResponse": {

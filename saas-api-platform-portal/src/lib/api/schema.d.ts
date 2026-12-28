@@ -214,6 +214,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Other accounts people can sign in with on this installation */
+        get: operations["OAuthController_providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -1776,6 +1793,14 @@ export interface components {
              *     ]
              */
             permissions: string[];
+        };
+        OAuthProvidersResponse: {
+            /**
+             * @example [
+             *       "github"
+             *     ]
+             */
+            providers: ("github" | "google")[];
         };
         UserResponse: {
             /** Format: uuid */
@@ -3900,6 +3925,31 @@ export interface operations {
             };
         };
     };
+    OAuthController_providers: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+                "Accept-Language"?: "vi" | "en" | "ja" | "ko" | "zh";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiEnvelopeDto"] & {
+                        data: components["schemas"]["OAuthProvidersResponse"];
+                    };
+                };
+            };
+        };
+    };
     UsersController_me: {
         parameters: {
             query?: never;
@@ -5392,7 +5442,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
-                action?: "ADMIN_GRANTED" | "ADMIN_REVOKED" | "API_KEY_CREATED" | "API_KEY_PAUSED" | "API_KEY_RESUMED" | "API_KEY_REVOKED" | "API_KEY_UPDATED" | "COUPON_CREATED" | "COUPON_DELETED" | "ENDPOINT_POLICY_CREATED" | "ENDPOINT_POLICY_DELETED" | "ENDPOINT_POLICY_PAUSED" | "ENDPOINT_POLICY_RESUMED" | "FIREWALL_RULE_CREATED" | "FIREWALL_RULE_DELETED" | "FIREWALL_RULE_PAUSED" | "FIREWALL_RULE_RESUMED" | "FIRST_ADMIN_PROVISIONED" | "INVITATION_ACCEPTED" | "INVOICE_CANCELLED" | "INVOICE_ISSUED" | "LOGIN" | "LOGIN_BLOCKED" | "MEMBER_INVITED" | "MEMBER_LEFT" | "MEMBER_REMOVED" | "MEMBER_ROLE_CHANGED" | "ORG_CREATED" | "ORG_OWNER_CHANGED" | "ORG_RENAMED" | "ORG_RESUMED" | "ORG_SUSPENDED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "PAYMENT_APPLIED" | "PAYMENT_REFUNDED" | "PRODUCT_CREATED" | "PRODUCT_DELETED" | "PRODUCT_UPDATED" | "REGISTER" | "SUBSCRIPTION_CANCELLED" | "SUBSCRIPTION_CREATED" | "TICKET_STATUS_CHANGED" | "UPSTREAM_CREATED" | "UPSTREAM_DELETED" | "UPSTREAM_UPDATED" | "USER_LOCKED" | "USER_UNLOCKED" | "WEBHOOK_CREATED" | "WEBHOOK_DELETED" | "WEBHOOK_REPLAY" | "WEBHOOK_SECRET_ROTATED" | "WEBHOOK_UPDATED";
+                action?: "ADMIN_GRANTED" | "ADMIN_REVOKED" | "API_KEY_CREATED" | "API_KEY_PAUSED" | "API_KEY_RESUMED" | "API_KEY_REVOKED" | "API_KEY_UPDATED" | "COUPON_CREATED" | "COUPON_DELETED" | "ENDPOINT_POLICY_CREATED" | "ENDPOINT_POLICY_DELETED" | "ENDPOINT_POLICY_PAUSED" | "ENDPOINT_POLICY_RESUMED" | "FIREWALL_RULE_CREATED" | "FIREWALL_RULE_DELETED" | "FIREWALL_RULE_PAUSED" | "FIREWALL_RULE_RESUMED" | "FIRST_ADMIN_PROVISIONED" | "INVITATION_ACCEPTED" | "INVOICE_CANCELLED" | "INVOICE_ISSUED" | "LOGIN" | "LOGIN_BLOCKED" | "MEMBER_INVITED" | "MEMBER_LEFT" | "MEMBER_REMOVED" | "MEMBER_ROLE_CHANGED" | "OAUTH_LINKED" | "ORG_CREATED" | "ORG_OWNER_CHANGED" | "ORG_RENAMED" | "ORG_RESUMED" | "ORG_SUSPENDED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "PAYMENT_APPLIED" | "PAYMENT_REFUNDED" | "PRODUCT_CREATED" | "PRODUCT_DELETED" | "PRODUCT_UPDATED" | "REGISTER" | "SUBSCRIPTION_CANCELLED" | "SUBSCRIPTION_CREATED" | "TICKET_STATUS_CHANGED" | "UPSTREAM_CREATED" | "UPSTREAM_DELETED" | "UPSTREAM_UPDATED" | "USER_LOCKED" | "USER_UNLOCKED" | "WEBHOOK_CREATED" | "WEBHOOK_DELETED" | "WEBHOOK_REPLAY" | "WEBHOOK_SECRET_ROTATED" | "WEBHOOK_UPDATED";
                 /** @description Part of the account email or the description */
                 search?: string;
             };
@@ -5425,7 +5475,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
-                action?: "ADMIN_GRANTED" | "ADMIN_REVOKED" | "API_KEY_CREATED" | "API_KEY_PAUSED" | "API_KEY_RESUMED" | "API_KEY_REVOKED" | "API_KEY_UPDATED" | "COUPON_CREATED" | "COUPON_DELETED" | "ENDPOINT_POLICY_CREATED" | "ENDPOINT_POLICY_DELETED" | "ENDPOINT_POLICY_PAUSED" | "ENDPOINT_POLICY_RESUMED" | "FIREWALL_RULE_CREATED" | "FIREWALL_RULE_DELETED" | "FIREWALL_RULE_PAUSED" | "FIREWALL_RULE_RESUMED" | "FIRST_ADMIN_PROVISIONED" | "INVITATION_ACCEPTED" | "INVOICE_CANCELLED" | "INVOICE_ISSUED" | "LOGIN" | "LOGIN_BLOCKED" | "MEMBER_INVITED" | "MEMBER_LEFT" | "MEMBER_REMOVED" | "MEMBER_ROLE_CHANGED" | "ORG_CREATED" | "ORG_OWNER_CHANGED" | "ORG_RENAMED" | "ORG_RESUMED" | "ORG_SUSPENDED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "PAYMENT_APPLIED" | "PAYMENT_REFUNDED" | "PRODUCT_CREATED" | "PRODUCT_DELETED" | "PRODUCT_UPDATED" | "REGISTER" | "SUBSCRIPTION_CANCELLED" | "SUBSCRIPTION_CREATED" | "TICKET_STATUS_CHANGED" | "UPSTREAM_CREATED" | "UPSTREAM_DELETED" | "UPSTREAM_UPDATED" | "USER_LOCKED" | "USER_UNLOCKED" | "WEBHOOK_CREATED" | "WEBHOOK_DELETED" | "WEBHOOK_REPLAY" | "WEBHOOK_SECRET_ROTATED" | "WEBHOOK_UPDATED";
+                action?: "ADMIN_GRANTED" | "ADMIN_REVOKED" | "API_KEY_CREATED" | "API_KEY_PAUSED" | "API_KEY_RESUMED" | "API_KEY_REVOKED" | "API_KEY_UPDATED" | "COUPON_CREATED" | "COUPON_DELETED" | "ENDPOINT_POLICY_CREATED" | "ENDPOINT_POLICY_DELETED" | "ENDPOINT_POLICY_PAUSED" | "ENDPOINT_POLICY_RESUMED" | "FIREWALL_RULE_CREATED" | "FIREWALL_RULE_DELETED" | "FIREWALL_RULE_PAUSED" | "FIREWALL_RULE_RESUMED" | "FIRST_ADMIN_PROVISIONED" | "INVITATION_ACCEPTED" | "INVOICE_CANCELLED" | "INVOICE_ISSUED" | "LOGIN" | "LOGIN_BLOCKED" | "MEMBER_INVITED" | "MEMBER_LEFT" | "MEMBER_REMOVED" | "MEMBER_ROLE_CHANGED" | "OAUTH_LINKED" | "ORG_CREATED" | "ORG_OWNER_CHANGED" | "ORG_RENAMED" | "ORG_RESUMED" | "ORG_SUSPENDED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "PAYMENT_APPLIED" | "PAYMENT_REFUNDED" | "PRODUCT_CREATED" | "PRODUCT_DELETED" | "PRODUCT_UPDATED" | "REGISTER" | "SUBSCRIPTION_CANCELLED" | "SUBSCRIPTION_CREATED" | "TICKET_STATUS_CHANGED" | "UPSTREAM_CREATED" | "UPSTREAM_DELETED" | "UPSTREAM_UPDATED" | "USER_LOCKED" | "USER_UNLOCKED" | "WEBHOOK_CREATED" | "WEBHOOK_DELETED" | "WEBHOOK_REPLAY" | "WEBHOOK_SECRET_ROTATED" | "WEBHOOK_UPDATED";
                 /** @description Part of the account email or the description */
                 search?: string;
             };

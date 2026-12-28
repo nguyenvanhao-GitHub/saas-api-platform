@@ -10,6 +10,8 @@ const SECRETS = [
   'JWT_SECRET',
   'PAYMENT_WEBHOOK_SECRET',
   'SMTP_PASSWORD',
+  'GITHUB_CLIENT_SECRET',
+  'GOOGLE_CLIENT_SECRET',
 ] as const;
 
 /**
@@ -52,6 +54,14 @@ export const envSchema = z
     SMTP_FROM: z.string().optional(),
     MAIL_TOKEN_SECRET: z.string().optional(),
     MAIL_CONSOLE_URL: z.string().optional(),
+    /** Sign-in with GitHub and Google. Each is on once both of its settings are there. */
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
+    /** Origins of this API and of the console as browsers see them, for that sign-in. */
+    OAUTH_API_URL: z.string().default('http://localhost:3000'),
+    OAUTH_CONSOLE_URL: z.string().default('http://localhost:4200'),
     MONGODB_URI: z.string().optional(),
     /**
      * Days before old rows are deleted every night. Not below 30: the dashboards count
@@ -141,6 +151,28 @@ export const envSchema = z
               : 'SMTP requires a host name, user, password, sender address') +
             ', independent 32-byte hex secret and console origin',
         });
+      }
+    }
+    for (const name of ['GITHUB', 'GOOGLE'] as const) {
+      const id = env[`${name}_CLIENT_ID`];
+      if (Boolean(id) !== Boolean(env[`${name}_CLIENT_SECRET`])) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [`${name}_CLIENT_ID`],
+          message: `Sign-in needs both ${name}_CLIENT_ID and ${name}_CLIENT_SECRET, or neither`,
+        });
+      }
+      if (!id) continue;
+      for (const setting of ['OAUTH_API_URL', 'OAUTH_CONSOLE_URL'] as const) {
+        const url = env[setting];
+        const valid = z.string().url().safeParse(url).success && new URL(url).origin === url;
+        if (!valid || (env.NODE_ENV === 'production' && !url.startsWith('https://'))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [setting],
+            message: 'Expected an origin such as https://app.example.com, with HTTPS in production',
+          });
+        }
       }
     }
     if (env.NODE_ENV === 'production' && env.LOCAL_MAILBOX === 'true') {

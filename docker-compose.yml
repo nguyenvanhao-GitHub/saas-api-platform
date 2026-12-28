@@ -52,6 +52,13 @@ services:
       THROTTLE_ENABLED: ${THROTTLE_ENABLED:-true}
       LOCAL_MAILBOX: 'true'
       MAIL_CONSOLE_URL: http://localhost
+      # Sign-in with GitHub and Google: put the ids and secrets in .env next to this file.
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      OAUTH_API_URL: http://localhost
+      OAUTH_CONSOLE_URL: http://localhost
       JWT_ACCESS_TTL_SECONDS: 900
       # Docker-internal hostnames the gateway may call although they resolve to private IPs.
       OUTBOUND_ALLOW_PRIVATE_HOSTS: sample-upstream

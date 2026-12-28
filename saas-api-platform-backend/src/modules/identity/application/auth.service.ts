@@ -8,7 +8,15 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { MemberRole, MemberStatus, Organization, User, UserStatus } from '@prisma/client';
+import {
+  MemberRole,
+  MemberStatus,
+  Organization,
+  Prisma,
+  User,
+  UserRole,
+  UserStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'crypto';
 import { AuditService } from '../../../shared/audit/audit.service';
@@ -18,6 +26,7 @@ import { Permission, permissionsFor } from '../../../shared/auth/permissions';
 import { RequestContext } from '../../../shared/http/request-context';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { RedisService } from '../../../shared/redis/redis.service';
+import { ExternalProfile, OAuthRefused } from '../domain/oauth';
 import { RefreshTokenError, RefreshTokenStore } from '../infrastructure/refresh-token.store';
 import { ChangePasswordDto, LoginDto, RegisterDto } from '../presentation/http/dto/auth.dto';
 import { LoginAttempts } from './login-attempts.service';
@@ -84,42 +93,60 @@ export class AuthService {
     if (await this.prisma.user.findUnique({ where: { email: dto.email } })) {
       throw new ConflictException(t('auth.email_taken'));
     }
+    const { email, fullName } = dto;
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_COST);
+    return this.createAccount({ email, fullName, passwordHash });
+  }
 
-    const { user, membership } = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          email: dto.email,
-          passwordHash,
-          fullName: dto.fullName,
-          locale: RequestContext.getLocale(),
-          createdBy: 'SELF_REGISTER',
-        },
-      });
-      const organization = await tx.organization.create({
-        data: {
-          name: `${dto.fullName}'s workspace`,
-          slug: makeOrgSlug(dto.email.split('@')[0]),
-          ownerId: user.id,
-          createdBy: user.email,
-          members: {
-            create: {
-              userId: user.id,
-              invitedEmail: user.email,
-              role: MemberRole.OWNER,
-              status: MemberStatus.ACTIVE,
-            },
-          },
-        },
-      });
-      await this.audit.record(
-        { userId: user.id, email: user.email, orgId: organization.id },
-        { action: 'REGISTER', resourceType: 'USER', resourceId: user.id },
-        tx,
-      );
-      return { user, membership: { role: MemberRole.OWNER, organization } };
+  /**
+   * Signs in who GitHub or Google vouches for: the account they used before, else the one with
+   * the same email address, else a new one.
+   */
+  async loginWithProvider(profile: ExternalProfile): Promise<IssuedSession> {
+    const { provider, providerId } = profile;
+    const linked = await this.prisma.oAuthAccount.findUnique({
+      where: { provider_providerId: { provider, providerId } },
+      select: { user: true },
     });
-
+    const email = profile.email?.trim().toLowerCase();
+    if (!linked && (!email || email.length > 64)) throw new OAuthRefused('email');
+    const user = linked?.user ?? (await this.prisma.user.findUnique({ where: { email } }));
+    if (!user) {
+      return this.createAccount({
+        email: email!,
+        fullName: profile.fullName.trim().slice(0, 100) || email!.split('@')[0],
+        // Nobody knows this password. "Forgot password" sets a real one.
+        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_COST),
+        verifiedAt: new Date(),
+        oauthAccounts: { create: { provider, providerId } },
+      });
+    }
+    if (user.isDeleted || user.status !== UserStatus.ACTIVE) throw new OAuthRefused('locked');
+    // The provider does not ask for the authenticator code this platform requires.
+    if (user.role === UserRole.ADMIN) throw new OAuthRefused('admin');
+    const actor = { userId: user.id, email: user.email };
+    if (!linked) {
+      // Somebody else may have signed up with this address, waiting for its owner to join them.
+      if (!user.verifiedAt) throw new OAuthRefused('unverified');
+      await this.prisma.$transaction(async (tx) => {
+        await tx.oAuthAccount.create({ data: { userId: user.id, provider, providerId } });
+        await this.audit.record(
+          actor,
+          {
+            action: 'OAUTH_LINKED',
+            resourceType: 'USER',
+            resourceId: user.id,
+            description: provider,
+          },
+          tx,
+        );
+      });
+    }
+    const membership = await this.defaultMembership(user);
+    await this.audit.record(
+      { ...actor, orgId: membership.organization.id },
+      { action: 'LOGIN', resourceType: 'AUTH', resourceId: user.id, description: provider },
+    );
     return this.startSession(user, membership);
   }
 
@@ -222,6 +249,42 @@ export class AuthService {
   }
 
   // ---- internals ------------------------------------------------------------
+
+  private async createAccount(
+    account: Pick<
+      Prisma.UserCreateInput,
+      'email' | 'fullName' | 'passwordHash' | 'verifiedAt' | 'oauthAccounts'
+    >,
+  ): Promise<IssuedSession> {
+    const { user, membership } = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: { ...account, locale: RequestContext.getLocale(), createdBy: 'SELF_REGISTER' },
+      });
+      const organization = await tx.organization.create({
+        data: {
+          name: `${user.fullName}'s workspace`,
+          slug: makeOrgSlug(user.email.split('@')[0]),
+          ownerId: user.id,
+          createdBy: user.email,
+          members: {
+            create: {
+              userId: user.id,
+              invitedEmail: user.email,
+              role: MemberRole.OWNER,
+              status: MemberStatus.ACTIVE,
+            },
+          },
+        },
+      });
+      await this.audit.record(
+        { userId: user.id, email: user.email, orgId: organization.id },
+        { action: 'REGISTER', resourceType: 'USER', resourceId: user.id },
+        tx,
+      );
+      return { user, membership: { role: MemberRole.OWNER, organization } };
+    });
+    return this.startSession(user, membership);
+  }
 
   /** Emails about invoices or tickets are written later, without a request to ask. */
   private async rememberLocale(user: User): Promise<void> {

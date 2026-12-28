@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MemberRole, UserRole } from '@prisma/client';
+import { OAUTH_PROVIDERS, OAuthProvider } from '../../../domain/oauth';
 
 /** The organization the session acts in, with the member's role there. */
 export class OrganizationSummaryResponse {
@@ -45,6 +46,12 @@ export class AuthSessionResponse {
 
   @ApiProperty({ type: [String], example: ['apikey:read', 'usage:read'] })
   permissions!: string[];
+}
+
+/** The browser opens `/auth/oauth/{provider}` to sign in with one of them. */
+export class OAuthProvidersResponse {
+  @ApiProperty({ enum: OAUTH_PROVIDERS, isArray: true, example: ['github'] })
+  providers!: OAuthProvider[];
 }
 
 /** Who the access token belongs to, where it is used and what it allows. */

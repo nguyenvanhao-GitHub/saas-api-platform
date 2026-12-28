@@ -74,6 +74,7 @@ describe('OpenAPI contract (e2e)', () => {
   });
 
   it('covers accounts and sessions', async () => {
+    await http.get('/api/v1/auth/oauth').expect(200);
     const start = await register('person');
     let person = await session('login', { email: 'person@contract.test', password });
     person = await session('refresh-token', {}, person.cookie);

@@ -25,6 +25,20 @@ describe('deployment boundaries', () => {
       envSchema.safeParse({ ...env, OUTBOUND_ALLOW_PRIVATE_HOSTS: 'sample-upstream' }).success,
     ).toBe(false);
   });
+  it('turns sign-in with GitHub on only with both settings and an HTTPS address', () => {
+    const id = { GITHUB_CLIENT_ID: 'id' };
+    const both = { ...id, GITHUB_CLIENT_SECRET: 'secret' };
+    const urls = {
+      OAUTH_API_URL: 'https://app.example.com',
+      OAUTH_CONSOLE_URL: 'https://app.example.com',
+    };
+    const accepts = (more: object) => envSchema.safeParse({ ...env, ...more }).success;
+    expect(accepts({ GITHUB_CLIENT_ID: '', GITHUB_CLIENT_SECRET: '' })).toBe(true);
+    expect(accepts({ ...both, ...urls })).toBe(true);
+    expect(accepts({ ...id, ...urls })).toBe(false);
+    expect(accepts(both)).toBe(false);
+    expect(accepts({ ...both, ...urls, OAUTH_API_URL: 'https://app.example.com/' })).toBe(false);
+  });
   it('requires a key for stored secrets', () => {
     for (const key of [undefined, '', 'short', 'z'.repeat(64)])
       expect(envSchema.safeParse({ ...env, DATA_ENCRYPTION_KEY: key }).success).toBe(false);

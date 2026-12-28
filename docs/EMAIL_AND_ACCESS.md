@@ -61,6 +61,39 @@ WHERE sent_at IS NULL AND "expiresAt" > now();
 
 Khi có lỗi, kiểm tra kết nối, quyền tài khoản, hạn mức, đồng hồ, origin và khóa của từng worker. Sau khi sửa, yêu cầu mã mới. Không ghi nội dung thư vào log. Hàng hết hạn được dọn định kỳ. Trên VPS, [watch.mjs](deploy-vps.md#watching-the-server) kiểm tra hai hàng đợi thư mỗi phút và gửi cảnh báo. Thiết lập nó trước khi mở dịch vụ công khai.
 
+## Đăng nhập bằng GitHub và Google
+
+Tính năng này tùy chọn. Nút **Tiếp tục với GitHub** hoặc **Tiếp tục với Google** chỉ hiện ở trang đăng nhập và đăng ký khi backend có đủ client ID và secret của nhà cung cấp đó. Thiếu một trong hai giá trị, backend từ chối khởi động.
+
+1. Tạo ứng dụng ở nhà cung cấp và khai báo địa chỉ callback. Địa chỉ phải khớp từng ký tự.
+   - GitHub: [Settings → Developer settings → OAuth Apps → New OAuth App](https://github.com/settings/applications/new). Dán địa chỉ callback vào ô **Redirect URI**, không bật **Allow wildcard matching** và **Enable Device Flow**. Tạo riêng một ứng dụng cho máy phát triển và một cho production, để secret của production không nằm trên máy phát triển.
+   - Google: [Google Auth Platform → Clients → Create client](https://console.cloud.google.com/auth/clients), loại **Web application**. Dán địa chỉ callback vào **Authorized redirect URIs**, để trống **Authorized JavaScript origins**. Ở **Audience**, chọn **External**. Google chỉ hiện secret một lần khi tạo. Thay đổi có thể mất từ 5 phút đến vài giờ mới có hiệu lực.
+2. Ghi ID và secret vào đúng tệp. Không gửi secret qua chat, ticket hoặc commit.
+
+| Cách chạy | Tệp chứa ID và secret | Callback cho GitHub |
+|---|---|---|
+| Docker Compose tại máy | `.env` ở thư mục gốc | `http://localhost/api/v1/auth/oauth/github/callback` |
+| Backend bằng Node, console ở cổng 4200 | `saas-api-platform-backend/.env` | `http://localhost:3000/api/v1/auth/oauth/github/callback` |
+| VPS | `deploy/.env.prod` | `https://<APP_DOMAIN>/api/v1/auth/oauth/github/callback` |
+
+Với Google, thay `github` bằng `google` trong địa chỉ. Các biến là `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`. Compose tự đặt `OAUTH_API_URL` và `OAUTH_CONSOLE_URL`. Production chỉ nhận origin HTTPS.
+
+3. Nạp cấu hình. Tại máy, chạy `docker compose up -d backend` rồi `docker compose exec -T nginx nginx -s reload`. Trên VPS, dùng lệnh `release.mjs --apply` như ở mục [xác thực quản trị viên](#xác-thực-quản-trị-viên-nền-tảng).
+
+### Quy tắc ghép tài khoản
+
+| Tình huống | Kết quả |
+|---|---|
+| Tài khoản GitHub hoặc Google này đã từng đăng nhập | Vào đúng tài khoản cũ, kể cả khi email bên nhà cung cấp đã đổi |
+| Email trùng với tài khoản **đã xác minh** | Liên kết, ghi `OAUTH_LINKED` vào nhật ký rồi đăng nhập |
+| Email trùng với tài khoản **chưa xác minh** | Từ chối. Người khác có thể đã đăng ký trước bằng email đó. Đăng nhập bằng mật khẩu và xác minh email trước |
+| Email chưa có tài khoản | Tạo tài khoản và tổ chức mới. Email được coi là đã xác minh |
+| Nhà cung cấp không trả email đã xác minh | Từ chối |
+| Tài khoản bị khóa | Từ chối |
+| Quản trị viên nền tảng | Luôn từ chối, vì cách này bỏ qua mã TOTP |
+
+Tài khoản tạo bằng cách này chưa có mật khẩu. Dùng **Quên mật khẩu?** để đặt một mật khẩu nếu cần. Hệ thống chỉ lưu tên nhà cung cấp và mã người dùng ở đó, không lưu access token. Migration `20261228000000_oauth_accounts` chỉ thêm một bảng mới.
+
 ## Email thông báo
 
 Khi bật gửi thư, thông báo trong ứng dụng cũng được gửi qua email: hóa đơn, thanh toán, chạm ngưỡng hạn mức, ticket, chuyển quyền sở hữu, tạm ngưng tổ chức và webhook gửi thất bại. Năm loại chỉ hiện trong console: đăng ký gói, đổi gói, cảnh báo gửi thử, ticket bắt đầu được xử lý và ticket được mở lại. Thư chỉ gửi tới tài khoản đang hoạt động, đã xác minh email, theo ngôn ngữ người đó dùng ở phiên gần nhất. Nội dung phản hồi của nhân viên không nằm trong thư, chỉ có tiêu đề ticket và liên kết về console. Quy tắc người nhận theo môi trường ở bảng trên vẫn áp dụng.
