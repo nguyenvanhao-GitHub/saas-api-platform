@@ -20,6 +20,7 @@ import { CardTableDirective } from '../../core/directives/card-table.directive';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { loader } from '../../core/utils/loader';
 import { Action } from '../../core/utils/action';
+import { HintComponent } from '../../core/components/hint.component';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -27,6 +28,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   selector: 'app-endpoint-policies-page',
   standalone: true,
   imports: [
+    HintComponent,
     CardTableDirective,
     DialogComponent,
     FormsModule,
@@ -43,6 +45,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
           </h1>
           <p class="text-sm text-muted mt-1">
             {{ i18n.t('policies.subtitle') }}
+            <app-hint [text]="i18n.t('policies.more')" />
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -141,10 +144,10 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
       </app-load-state>
 
       <div class="panel rounded-2xl p-5 space-y-3">
-        <h2 class="text-sm font-semibold text-ink">{{ i18n.t('policies.preview_title') }}</h2>
-        <p class="text-xs text-muted">
-          {{ i18n.t('policies.preview_hint') }}
-        </p>
+        <h2 class="text-sm font-semibold text-ink">
+          {{ i18n.t('policies.preview_title') }}
+          <app-hint [text]="i18n.t('policies.preview_hint')" />
+        </h2>
         <div class="grid md:grid-cols-2 gap-3">
           <textarea
             [ngModel]="sample()"

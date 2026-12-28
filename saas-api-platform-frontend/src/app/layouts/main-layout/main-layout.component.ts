@@ -61,7 +61,6 @@ const COLLAPSED_KEY = 'console.menu.collapsed';
         [class.translate-x-0]="drawerOpen()"
         (navigated)="drawerOpen.set(false)"
         (closed)="closeDrawer()"
-        (logout)="logout()"
       ></app-sidebar>
 
       <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">

@@ -11,6 +11,9 @@ export type AdminOrganization = Schemas['AdminOrganizationResponse'];
 /** Response of login / register / refresh / switch-organization / change-password. */
 export type AuthSession = Schemas['AuthSessionResponse'];
 
+/** Where else an account can come from. */
+export type OAuthProvider = Schemas['OAuthProvidersResponse']['providers'][number];
+
 /** The active organization with its people; `user` is empty until an invitation is accepted. */
 export type Team = Schemas['TeamResponse'];
 export type TeamMember = Schemas['TeamMemberResponse'];

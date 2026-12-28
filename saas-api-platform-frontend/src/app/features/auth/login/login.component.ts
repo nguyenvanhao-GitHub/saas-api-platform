@@ -1,9 +1,10 @@
 import { AccessIconComponent } from '../access-icon.component';
+import { OAuthButtonsComponent } from '../oauth-buttons.component';
 import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { returnUrl } from '../../../core/guards/auth.guard';
+import { returnUrl, takeReturnUrl } from '../../../core/guards/auth.guard';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -11,10 +12,13 @@ import { problemCode } from '../../../core/utils/problem';
 import { environment } from '../../../../environments/environment';
 import { DemoAccount } from '../../../../environments/demo-account';
 
+/** Why a sign-in with GitHub or Google brought the visitor back here (`?oauth=`). */
+const OAUTH_FAILURES = ['cancelled', 'failed', 'email', 'unverified', 'locked', 'admin'];
+
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [AccessIconComponent, ReactiveFormsModule, RouterLink],
+  imports: [AccessIconComponent, OAuthButtonsComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
@@ -42,6 +46,9 @@ export class LoginComponent {
   });
 
   constructor() {
+    const failure = this.route.snapshot.queryParamMap.get('oauth');
+    if (failure && OAUTH_FAILURES.includes(failure))
+      this.errorMessage.set(this.i18n.t('auth.oauth_' + failure));
     // The code is typed next, so the field that asks for it takes the focus.
     effect(() => this.otpField()?.nativeElement.focus());
   }
@@ -78,7 +85,7 @@ export class LoginComponent {
           this.toastService.success(this.i18n.t('auth.login_ok'));
           const home = res.data.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
           // Always a page of this console: the router cannot open another site.
-          void this.router.navigateByUrl(returnUrl(this.route.snapshot) ?? home);
+          void this.router.navigateByUrl(returnUrl(this.route.snapshot) ?? takeReturnUrl() ?? home);
         },
         error: (error: unknown) => {
           this.isLoading.set(false);

@@ -77,6 +77,7 @@
   <button type="submit" [disabled]="isLoading()" class="access-primary">
     {{ i18n.t(isLoading() ? 'access.working' : 'auth.btn_login') }}<app-access-icon name="arrow" />
   </button>
+  <app-oauth-buttons />
   <p class="access-bottom">
     {{ i18n.t('auth.no_account') }}
     <a

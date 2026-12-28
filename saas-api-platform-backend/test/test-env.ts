@@ -14,6 +14,13 @@ process.env.REDIS_PASSWORD = '';
 process.env.REDIS_HOST = '127.0.0.1';
 process.env.REDIS_PORT = process.env.E2E_REDIS_PORT ?? '16379';
 process.env.JWT_SECRET ??= 'e2e-test-secret-e2e-test-secret-e2e-test';
+// Sign-in with other accounts is on; oauth.e2e-spec.ts answers in place of the providers.
+process.env.GITHUB_CLIENT_ID = 'e2e-github';
+process.env.GITHUB_CLIENT_SECRET = 'e2e-github-secret';
+process.env.GOOGLE_CLIENT_ID = 'e2e-google';
+process.env.GOOGLE_CLIENT_SECRET = 'e2e-google-secret';
+process.env.OAUTH_API_URL = 'http://localhost:3000';
+process.env.OAUTH_CONSOLE_URL = 'http://localhost:4200';
 process.env.PAYMENT_WEBHOOK_SECRET ??= 'e2e-payment-webhook-secret';
 process.env.PAYMENTS_SANDBOX = 'true';
 process.env.PAYMENTS_ENABLED = 'false';

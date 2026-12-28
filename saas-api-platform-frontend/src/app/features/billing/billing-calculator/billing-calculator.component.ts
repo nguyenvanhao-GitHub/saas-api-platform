@@ -8,11 +8,19 @@ import { BillingEngineService } from '../../../core/services/billing-engine.serv
 import { TranslationService } from '../../../core/services/translation.service';
 import { loader } from '../../../core/utils/loader';
 import { tierLabel } from '../../../core/utils/tier-label';
+import { HintComponent } from '../../../core/components/hint.component';
 
 @Component({
   selector: 'app-billing-calculator',
   standalone: true,
-  imports: [CardTableDirective, FormsModule, LoadStateComponent, LocalizedNumberPipe, MoneyPipe],
+  imports: [
+    HintComponent,
+    CardTableDirective,
+    FormsModule,
+    LoadStateComponent,
+    LocalizedNumberPipe,
+    MoneyPipe,
+  ],
   template: `
     <div class="space-y-6">
       <div>
@@ -21,6 +29,7 @@ import { tierLabel } from '../../../core/utils/tier-label';
         </h1>
         <p class="text-sm text-muted mt-1">
           {{ i18n.t('calc.subtitle') }}
+          <app-hint [text]="i18n.t('calc.more')" />
         </p>
       </div>
 

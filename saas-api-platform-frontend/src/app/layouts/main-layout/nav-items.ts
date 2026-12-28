@@ -1,39 +1,30 @@
 import { IconName } from '../../core/components/icon.component';
 
 /**
- * Sidebar menu of the console, from daily work to settings and help. The
- * platform administration, which only its admins see, is near the top because
- * it is their main work. Each entry is shown when the member holds
- * `permission` in the active organization (or is a platform admin for the
- * admin section). The account page is in the user menu of the header.
+ * Sidebar menu of the console: the overview, then the work on the gateway, what
+ * happens there, and the organization. Platform administration, which only its
+ * admins see, is near the top because it is their main work; they can fold it.
+ * Each entry is shown when the member holds `permission` in the active
+ * organization. The account, the status page and the documentation are in the
+ * user menu of the header, the billing estimator on the page of the plans.
  */
 export interface NavItem {
   /** Translation key of the label. */
   label: string;
-  /** None for the status page, which shows the state of the gateway as a dot. */
-  icon?: IconName;
-  route?: string;
-  /** A page outside the console, opened in a new tab. */
-  external?: 'portal-docs' | 'api-reference';
+  icon: IconName;
+  route: string;
   permission?: string;
-  /** Rendered as a live status dot (public status page, new tab). */
-  statusDot?: boolean;
 }
 
 export interface NavSection {
-  title: string;
+  /** Translation key of the heading. None for the overview, which stands alone. */
+  title?: string;
   adminOnly?: boolean;
   items: NavItem[];
 }
 
 export const NAV_SECTIONS: NavSection[] = [
-  {
-    title: 'nav.section_core',
-    items: [
-      { label: 'nav.dashboard', icon: 'home', route: '/dashboard' },
-      { label: 'nav.playground', icon: 'code', route: '/playground' },
-    ],
-  },
+  { items: [{ label: 'nav.dashboard', icon: 'home', route: '/dashboard' }] },
   {
     title: 'nav.section_admin',
     adminOnly: true,
@@ -53,6 +44,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'nav.apis', icon: 'server', route: '/apis', permission: 'upstream:read' },
       { label: 'nav.api_keys', icon: 'key', route: '/api-keys', permission: 'apikey:read' },
+      { label: 'nav.playground', icon: 'code', route: '/playground' },
       {
         label: 'nav.endpoint_policies',
         icon: 'sliders',
@@ -69,30 +61,22 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'nav.tracing', icon: 'trend', route: '/tracing', permission: 'usage:read' },
       { label: 'nav.live_logs', icon: 'terminal', route: '/live-logs', permission: 'usage:read' },
       { label: 'nav.alerts', icon: 'bell', route: '/alerts' },
-      { label: 'nav.status', route: '/status', statusDot: true },
-    ],
-  },
-  {
-    title: 'nav.section_billing',
-    items: [
-      { label: 'nav.marketplace', icon: 'bag', route: '/marketplace' },
-      { label: 'nav.invoices', icon: 'document', route: '/invoices' },
-      { label: 'nav.billing_calculator', icon: 'calculator', route: '/billing-calculator' },
     ],
   },
   {
     title: 'nav.section_organization',
     items: [
       { label: 'nav.teams', icon: 'users', route: '/teams', permission: 'member:read' },
+      { label: 'nav.marketplace', icon: 'bag', route: '/marketplace' },
+      { label: 'nav.invoices', icon: 'document', route: '/invoices' },
       { label: 'nav.activity', icon: 'clock', route: '/activity', permission: 'audit:read' },
     ],
   },
-  {
-    title: 'nav.section_help',
-    items: [
-      { label: 'nav.support', icon: 'lifebuoy', route: '/support-tickets' },
-      { label: 'nav.docs_explorer', icon: 'book', external: 'portal-docs' },
-      { label: 'btn.docs', icon: 'external', external: 'api-reference' },
-    ],
-  },
 ];
+
+/** Always in view below the menu. */
+export const NAV_FOOTER: NavItem = {
+  label: 'nav.support',
+  icon: 'lifebuoy',
+  route: '/support-tickets',
+};

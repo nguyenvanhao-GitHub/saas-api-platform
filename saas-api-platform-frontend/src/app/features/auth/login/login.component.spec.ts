@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Params, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { keepReturnUrl } from '../../../core/guards/auth.guard';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -20,7 +21,11 @@ describe('LoginComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { login: () => of({ data: { role } }), sessionEnded: () => false },
+          useValue: {
+            login: () => of({ data: { role } }),
+            sessionEnded: () => false,
+            oauthProviders: () => of([]),
+          },
         },
         { provide: ToastService, useValue: { success: jest.fn() } },
         { provide: TranslationService, useValue: { t: (key: string) => key } },
@@ -49,6 +54,21 @@ describe('LoginComponent', () => {
     expect(signIn('USER', { plan: 'GROWTH' })).toBe('/marketplace?plan=GROWTH');
   });
 
+  it('opens the page kept while the visitor was at GitHub or Google, once', () => {
+    keepReturnUrl('/profile#invite=abc');
+    expect(signIn('USER')).toBe('/profile#invite=abc');
+    expect(signIn('USER')).toBe('/dashboard');
+  });
+
+  it('says why a sign-in with GitHub or Google failed, and ignores codes it does not know', () => {
+    const shown = (oauth: string) => {
+      signIn('USER', { oauth });
+      return TestBed.createComponent(LoginComponent).componentInstance.errorMessage();
+    };
+    expect(shown('unverified')).toBe('auth.oauth_unverified');
+    expect(shown('Call this number')).toBeNull();
+  });
+
   /** A page whose sign-in the API refuses with `problem`. */
   function refused(problem: object, status = 401) {
     TestBed.configureTestingModule({
@@ -60,6 +80,7 @@ describe('LoginComponent', () => {
           useValue: {
             login: () => throwError(() => new HttpErrorResponse({ status, error: problem })),
             sessionEnded: () => true,
+            oauthProviders: () => of([]),
           },
         },
         { provide: TranslationService, useValue: { t: (key: string) => key } },

@@ -12,11 +12,13 @@ import { LocalizedNumberPipe } from '../../../core/pipes/localized-number.pipe';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { loader } from '../../../core/utils/loader';
 import { Action } from '../../../core/utils/action';
+import { HintComponent } from '../../../core/components/hint.component';
 
 @Component({
   selector: 'app-firewall',
   standalone: true,
   imports: [
+    HintComponent,
     CardTableDirective,
     DialogComponent,
     FormsModule,
@@ -37,7 +39,9 @@ import { Action } from '../../../core/utils/action';
               {{ scope() === 'platform' ? t('firewall.scope_platform') : t('firewall.scope_org') }}
             </span>
           </h1>
-          <p class="text-sm text-muted mt-1">{{ t('firewall.subtitle') }}</p>
+          <p class="text-sm text-muted mt-1">
+            {{ t('firewall.subtitle') }} <app-hint [text]="t('firewall.more')" />
+          </p>
         </div>
 
         <button

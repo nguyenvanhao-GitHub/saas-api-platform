@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin, Observable } from 'rxjs';
 import { LoadStateComponent } from '../../../core/components/load-state.component';
 import {
@@ -49,14 +50,19 @@ interface PlanCard {
 @Component({
   selector: 'app-marketplace',
   standalone: true,
-  imports: [IconComponent, FormsModule, LoadStateComponent, MoneyPipe],
+  imports: [IconComponent, FormsModule, LoadStateComponent, MoneyPipe, RouterLink],
   template: `
     <div class="space-y-8">
-      <div>
-        <h1 class="text-2xl font-extrabold text-ink tracking-tight">
-          {{ i18n.t('market.title') }}
-        </h1>
-        <p class="text-sm text-muted mt-1">{{ i18n.t('market.subtitle') }}</p>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-extrabold text-ink tracking-tight">
+            {{ i18n.t('market.title') }}
+          </h1>
+          <p class="text-sm text-muted mt-1">{{ i18n.t('market.subtitle') }}</p>
+        </div>
+        <a routerLink="/billing-calculator" class="btn-plain shrink-0 whitespace-nowrap">
+          <app-icon name="calculator" class="w-4 h-4" />{{ i18n.t('nav.billing_calculator') }}
+        </a>
       </div>
 
       <!-- Coupon -->
@@ -71,10 +77,7 @@ interface PlanCard {
           >
             <app-icon name="tag" class="w-5 h-5" />
           </div>
-          <div>
-            <h2 class="text-sm font-bold text-ink">{{ i18n.t('market.coupon_title') }}</h2>
-            <p class="text-xs text-muted">{{ i18n.t('market.coupon_hint') }}</p>
-          </div>
+          <h2 class="text-sm font-bold text-ink">{{ i18n.t('market.coupon_title') }}</h2>
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">

@@ -36,8 +36,8 @@ for usage. Each team works inside its own **organization**, with roles for its m
    isolation tested against IDOR; SSRF checks at save time and again at connect time
    (DNS rebinding); constant-time signature checks on payment callbacks; idempotent
    settlement under concurrent deliveries ([ADR 0003](docs/adr/0003-security-baseline.md)).
-3. **Tested at three levels, all in CI.** 530 backend unit tests (77.8% line coverage, CI
-   threshold 65%), 80 integration tests against real PostgreSQL and Redis that also check
+3. **Tested at three levels, all in CI.** 531 backend unit tests (77.8% line coverage, CI
+   threshold 65%), 89 integration tests against real PostgreSQL and Redis that also check
    every answer they get against the OpenAPI document, and a Playwright suite that signs
    up, puts an API behind the gateway, calls it and finds that request in the traces, on
    the full Docker Compose stack and on a phone-sized screen. The console and the portal
@@ -126,6 +126,7 @@ Design notes for each choice are in [`docs/adr/`](docs/adr/):
 **Identity and tenancy** (`src/modules/identity`)
 - Organizations with roles `OWNER / ADMIN / DEVELOPER / SUPPORT / VIEWER` and a permission matrix
 - 15-minute access JWT, opaque refresh token in an httpOnly cookie, rotation with reuse detection
+- Optional [sign-in with GitHub and Google](docs/EMAIL_AND_ACCESS.md) (authorization code flow with PKCE), joined to an existing account only when both sides verified the address, never for platform admins
 - One-time invitations, email (Gmail, any SMTP server or a local mailbox) for verification and password reset, audited membership changes
 - Owners rename an organization and hand it over; members leave it; platform admins suspend one, and the gateway refuses its calls at once
 - Wrong passwords and codes are limited per address and per account
@@ -163,7 +164,8 @@ again. The signing secret is shown once, encrypted in the database and can be ro
 
 **Console** (Angular 21, signals): upstream APIs, API keys, endpoint policies, IP firewall,
 playground that calls the gateway with an API key, live logs, team management with an
-organization switcher. Buttons and routes follow the member's permissions. Pages are grouped
+organization switcher. Buttons, routes and the menu follow the member's permissions; the longer
+explanation of a page opens from the ⓘ next to its title. Pages are grouped
 by domain under `features/`, platform admins also see every customer's plans and invoices, API
 shapes come from the generated OpenAPI types, texts live in `core/i18n/{vi,en,ja,ko,zh}.json`
 (loaded on demand, sent to the API as `Accept-Language`), numbers and dates follow the chosen
@@ -249,10 +251,10 @@ docker compose -f docker-compose.test.yml up -d --wait
 cd saas-api-platform-backend
 export REDIS_PORT=16379
 npm run lint && npm run format:check && npm run typecheck
-npm run test:cov    # 530 unit tests, CI fails under 65% line coverage
-npm run test:e2e    # 80 integration tests against real PostgreSQL + Redis and a stub upstream
+npm run test:cov    # 531 unit tests, CI fails under 65% line coverage
+npm run test:e2e    # 89 integration tests against real PostgreSQL + Redis and a stub upstream
 
-cd saas-api-platform-frontend && npm run lint && npm test   # console: 232 Jest tests
+cd saas-api-platform-frontend && npm run lint && npm test   # console: 248 Jest tests
 cd saas-api-platform-portal && npm run lint && npm test     # portal: 148 Vitest tests
 cd services/sample-upstream && npm test                     # Express: 14 Supertest tests
 node --test deploy/*.test.mjs                               # release, backup and proxy scripts
@@ -264,7 +266,7 @@ npm ci && npx playwright install chromium && npx playwright test
 | Level | What it covers |
 |---|---|
 | Unit (Jest) | every stage and error code of the proxy pipeline, circuit breaker states, trace timing split, payment settlement (idempotency, races, underpayment), pricing and coupons, login and refresh rotation, SLA rules, permission guards, RFC 7807 errors, SSRF guard, language negotiation and catalogs with the same keys and placeholders |
-| HTTP (Jest + Supertest) | registration and refresh rotation, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), organization billing and roles, usage alerts, payment callbacks, webhook delivery and secret rotation, responses against the OpenAPI document (ajv), errors and notifications in the request's language |
+| HTTP (Jest + Supertest) | registration and refresh rotation, sign-in with GitHub and Google with their answers simulated, tenant isolation (IDOR), permission matrix, the proxy end to end (429, cache, PII masking, 504, 503, IP block 403), organization billing and roles, usage alerts, payment callbacks, webhook delivery and secret rotation, responses against the OpenAPI document (ajv), errors and notifications in the request's language |
 | Console (Jest) | one shared token refresh, sessions kept on network or server errors, the token never sent to the gateway, route guards, plan prices and cancellation, reloading a page for another organization, the status page and badge while the API is down, every page while its data is loading or could not be loaded, one request for a double click, dialogs with the keyboard, the live connection after the server closed it, translations complete in all five languages, `Accept-Language` on API calls, menu by permission, phone drawer |
 | Portal (Vitest) | language negotiation and redirect, dictionary and docs parity, the quote estimator, validation and status board in several languages |
 | Browser (Playwright) | password recovery and link cleanup, administrator OTP prompt, mobile auth layout, sign up, add an upstream API, create a key shown once, call the gateway, find that request in the traces; access control on the console; an administrator locking an account and reading customers' invoices; buying a plan with a coupon and cancelling it; switching organization; the status page while the API is down; the drawer and page width on a phone; switching the console to Japanese and reading an API error in it |

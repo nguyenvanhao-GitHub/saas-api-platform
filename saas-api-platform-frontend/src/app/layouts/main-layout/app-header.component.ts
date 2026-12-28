@@ -103,7 +103,7 @@ export class AppHeaderComponent {
   );
 
   constructor() {
-    // While the header is there, so is the console; the dot in the menu follows too.
+    // While the header is there, so is the console; the dot in the user menu follows too.
     this.status.watch().pipe(takeUntilDestroyed()).subscribe();
   }
 }

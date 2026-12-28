@@ -34,6 +34,13 @@ export const REFRESH_COOKIE = 'refresh_token';
  * JavaScript (and therefore an XSS payload) can never read it, and the
  * browser only sends it to the endpoints that need it.
  */
+export const refreshCookieOptions = (config: ConfigService): CookieOptions => ({
+  httpOnly: true,
+  secure: config.get('NODE_ENV') === 'production',
+  sameSite: 'strict',
+  path: '/api/v1/auth',
+});
+
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
@@ -44,12 +51,7 @@ export class AuthController {
     private readonly actions: EmailActions,
     config: ConfigService,
   ) {
-    this.cookieOptions = {
-      httpOnly: true,
-      secure: config.get('NODE_ENV') === 'production',
-      sameSite: 'strict',
-      path: '/api/v1/auth',
-    };
+    this.cookieOptions = refreshCookieOptions(config);
   }
 
   @Public()

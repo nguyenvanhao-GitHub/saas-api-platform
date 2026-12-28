@@ -19,6 +19,7 @@ import { GatewayCallResult, HttpMethod } from './gateway.models';
 import { TranslationService } from '../../core/services/translation.service';
 import { LoadStateComponent } from '../../core/components/load-state.component';
 import { loader } from '../../core/utils/loader';
+import { HintComponent } from '../../core/components/hint.component';
 
 /** The gateway knows no other form (ApiKeyRules in the backend). */
 const API_KEY = /^sk_live_[A-Za-z0-9_-]{32}$/;
@@ -37,7 +38,7 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
 @Component({
   selector: 'app-playground-page',
   standalone: true,
-  imports: [FormsModule, KeyValuePipe, LoadStateComponent, LocalizedNumberPipe],
+  imports: [HintComponent, FormsModule, KeyValuePipe, LoadStateComponent, LocalizedNumberPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -45,6 +46,7 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
         <h1 class="text-2xl font-extrabold text-ink tracking-tight">{{ i18n.t('pg.title') }}</h1>
         <p class="text-sm text-muted mt-1">
           {{ i18n.t('pg.subtitle') }}
+          <app-hint [text]="i18n.t('pg.more')" />
         </p>
       </div>
 
@@ -150,6 +152,7 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
                 {{ i18n.t('pg.burst') }}
               </button>
             }
+            <app-hint class="self-center" [text]="i18n.t('pg.burst_hint')" />
           </div>
         </div>
 
@@ -185,11 +188,6 @@ const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
             <p class="text-sm text-muted">{{ i18n.t('pg.result_placeholder') }}</p>
           }
 
-          @if (!burstSummary()) {
-            <p class="text-[11px] text-muted">
-              {{ i18n.t('pg.burst_hint') }}
-            </p>
-          }
           @if (burstSummary(); as b) {
             <div class="text-xs text-body border-t border-line pt-3">
               {{ i18n.t('pg.burst_result', b) }}

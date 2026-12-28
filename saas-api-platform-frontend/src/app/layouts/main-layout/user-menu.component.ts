@@ -9,11 +9,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../core/components/icon.component';
 import { AuthService } from '../../core/services/auth.service';
+import { StatusService } from '../../core/services/status.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { STATUS_BADGES } from './gateway-status';
 
-/** Who is signed in; opens a menu with the account page and logout. */
+/** Who is signed in; opens a menu with the account page, the status page, the docs and logout. */
 @Component({
   selector: 'app-user-menu',
   standalone: true,
@@ -59,6 +62,41 @@ import { TranslationService } from '../../core/services/translation.service';
         <a routerLink="/profile" (click)="open.set(false)" [class]="itemClass">
           <app-icon name="user" class="w-4 h-4 text-muted" />{{ i18n.t('nav.profile') }}
         </a>
+        <div class="my-1 py-1 border-y border-line">
+          <a
+            routerLink="/status"
+            target="_blank"
+            (click)="open.set(false)"
+            [title]="i18n.t(status().key)"
+            [class]="itemClass"
+          >
+            <span class="w-4 grid place-items-center shrink-0">
+              <span
+                class="w-2 h-2 rounded-full"
+                data-testid="status-dot"
+                [class]="status().dot"
+              ></span> </span
+            >{{ i18n.t('nav.status') }}
+          </a>
+          <a
+            [href]="docs()"
+            target="_blank"
+            rel="noopener"
+            (click)="open.set(false)"
+            [class]="itemClass"
+          >
+            <app-icon name="book" class="w-4 h-4 text-muted" />{{ i18n.t('nav.docs_explorer') }}
+          </a>
+          <a
+            [href]="apiReference"
+            target="_blank"
+            rel="noopener"
+            (click)="open.set(false)"
+            [class]="itemClass"
+          >
+            <app-icon name="external" class="w-4 h-4 text-muted" />{{ i18n.t('btn.docs') }}
+          </a>
+        </div>
         <button type="button" (click)="logout.emit()" [class]="itemClass + ' text-rose-700'">
           <app-icon name="logout" class="w-4 h-4" />{{ i18n.t('btn.logout') }}
         </button>
@@ -69,6 +107,7 @@ import { TranslationService } from '../../core/services/translation.service';
 export class UserMenuComponent {
   private readonly auth = inject(AuthService);
   protected readonly i18n = inject(TranslationService);
+  private readonly statusService = inject(StatusService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
@@ -77,6 +116,16 @@ export class UserMenuComponent {
   protected readonly user = this.auth.currentUser;
   protected readonly itemClass =
     'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium hover:bg-soft';
+
+  protected readonly status = computed(() => STATUS_BADGES[this.statusService.overall()]);
+  /** The portal serves every language under its own prefix. */
+  protected readonly docs = computed(
+    () => `${environment.portalUrl}/${this.i18n.currentLang()}/docs`,
+  );
+  /** Swagger UI, which the backend serves next to the API. */
+  protected readonly apiReference = environment.apiBaseUrl.startsWith('http')
+    ? `${new URL(environment.apiBaseUrl).origin}/docs`
+    : '/docs';
 
   /** The first letters of the first and the last word of the name. */
   protected readonly initials = computed(() => {

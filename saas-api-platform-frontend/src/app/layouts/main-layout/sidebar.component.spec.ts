@@ -4,14 +4,12 @@ import { provideRouter } from '@angular/router';
 import en from '../../core/i18n/en.json';
 import vi from '../../core/i18n/vi.json';
 import { AuthService } from '../../core/services/auth.service';
-import { GatewayStatus, StatusService } from '../../core/services/status.service';
-import { NAV_SECTIONS } from './nav-items';
+import { NAV_FOOTER, NAV_SECTIONS } from './nav-items';
 import { SidebarComponent } from './sidebar.component';
 
 describe('SidebarComponent', () => {
   const admin = signal(false);
   const permissions = signal(new Set<string>());
-  const overall = signal<GatewayStatus>('UNKNOWN');
   const auth = {
     isAdmin: admin,
     can: (permission: string) => permissions().has(permission),
@@ -27,20 +25,20 @@ describe('SidebarComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
     admin.set(false);
     permissions.set(new Set());
     TestBed.configureTestingModule({
       imports: [SidebarComponent],
-      providers: [
-        provideRouter([]),
-        { provide: AuthService, useValue: auth },
-        { provide: StatusService, useValue: { overall } },
-      ],
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
     });
   });
 
   it('has a Vietnamese and an English label for every menu entry', () => {
-    const labels = NAV_SECTIONS.flatMap((s) => [s.title, ...s.items.map((i) => i.label)]);
+    const labels = NAV_SECTIONS.flatMap((s) => [
+      ...(s.title ? [s.title] : []),
+      ...s.items.map((i) => i.label),
+    ]).concat(NAV_FOOTER.label);
     const dictionaries: Record<string, string>[] = [vi, en];
     for (const dictionary of dictionaries) {
       expect(labels.filter((label) => !(label in dictionary))).toEqual([]);
@@ -63,7 +61,7 @@ describe('SidebarComponent', () => {
   });
 
   it('has its own icon for every entry, so that the collapsed menu can be read', () => {
-    const icons = NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.icon)).filter(Boolean);
+    const icons = [...NAV_SECTIONS.flatMap((s) => s.items), NAV_FOOTER].map((i) => i.icon);
     expect(new Set(icons).size).toBe(icons.length);
   });
 
@@ -76,15 +74,25 @@ describe('SidebarComponent', () => {
     expect(link.querySelector('.sr-only')?.textContent).toBe(link.title);
   });
 
-  it('shows an outage on the dot of the status page', () => {
+  it('keeps support below the menu, in view however long the menu is', () => {
+    expect(links().at(-1)).toBe('/support-tickets');
+  });
+
+  it('lets administrators fold their section away and remembers it', () => {
+    admin.set(true);
+    expect(links()).toContain('/admin/users');
     const fixture = TestBed.createComponent(SidebarComponent);
-    const dot = () => {
-      fixture.detectChanges();
-      return fixture.nativeElement.querySelector('[data-testid="status-dot"]').className as string;
-    };
-    overall.set('ALL_SYSTEMS_OPERATIONAL');
-    expect(dot()).toContain('bg-emerald-500');
-    overall.set('MAJOR_OUTAGE');
-    expect(dot()).toContain('bg-rose-500');
+    fixture.detectChanges();
+    const fold = fixture.nativeElement.querySelector('[data-testid="fold-admin"]');
+    fold.click();
+    fixture.detectChanges();
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(links()).not.toContain('/admin/users');
+    expect(links()).toContain('/playground');
+
+    // Icons only: there is no heading to unfold it with.
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/admin/users"]')).not.toBeNull();
   });
 });

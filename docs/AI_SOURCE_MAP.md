@@ -29,7 +29,7 @@ Phụ lục của [prompt phát triển](AI_PROJECT_PROMPT.md). Phần đầu do
 
 ## API quản trị và API công khai
 
-96 đường dẫn, 113 thao tác. Gateway `/gw` nằm ngoài danh sách này. Dấu — là phản hồi không có nội dung.
+97 đường dẫn, 114 thao tác. Gateway `/gw` nằm ngoài danh sách này. Dấu — là phản hồi không có nội dung.
 
 | HTTP | Đường dẫn | operationId | 2xx | Kiểu nội dung |
 |---|---|---|---|---|
@@ -45,6 +45,7 @@ Phụ lục của [prompt phát triển](AI_PROJECT_PROMPT.md). Phần đầu do
 | POST | `/api/v1/auth/switch-organization` | AuthController_switchOrganization | 200 | application/json |
 | GET | `/api/v1/auth/me` | AuthController_me | 200 | application/json |
 | POST | `/api/v1/auth/logout` | AuthController_logout | 200 | application/json |
+| GET | `/api/v1/auth/oauth` | OAuthController_providers | 200 | application/json |
 | GET | `/api/v1/users/me` | UsersController_me | 200 | application/json |
 | PUT | `/api/v1/users/me` | UsersController_updateMe | 200 | application/json |
 | GET | `/api/v1/users` | UsersController_list | 200 | application/json |
@@ -349,6 +350,10 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 
 - [migration.sql](<../saas-api-platform-backend/prisma/migrations/20261223030000_organization_status/migration.sql>)
 
+### `saas-api-platform-backend/prisma/migrations/20261228000000_oauth_accounts`
+
+- [migration.sql](<../saas-api-platform-backend/prisma/migrations/20261228000000_oauth_accounts/migration.sql>)
+
 ### `saas-api-platform-backend/scripts`
 
 - [export-openapi.ts](<../saas-api-platform-backend/scripts/export-openapi.ts>)
@@ -363,7 +368,7 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 ### `saas-api-platform-backend/src/config`
 
 - [env.validation.ts](<../saas-api-platform-backend/src/config/env.validation.ts>) · envSchema, validateEnv
-- [production.spec.ts](<../saas-api-platform-backend/src/config/production.spec.ts>) · 7 it/test
+- [production.spec.ts](<../saas-api-platform-backend/src/config/production.spec.ts>) · 8 it/test
 
 ### `saas-api-platform-backend/src/modules/billing`
 
@@ -473,9 +478,14 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [email-actions.service.ts](<../saas-api-platform-backend/src/modules/identity/application/email-actions.service.ts>) · EmailActions
 - [login-attempts.service.spec.ts](<../saas-api-platform-backend/src/modules/identity/application/login-attempts.service.spec.ts>) · 5 it/test
 - [login-attempts.service.ts](<../saas-api-platform-backend/src/modules/identity/application/login-attempts.service.ts>) · LoginAttempts
+- [oauth.service.ts](<../saas-api-platform-backend/src/modules/identity/application/oauth.service.ts>) · OAuthService
 - [organizations.service.ts](<../saas-api-platform-backend/src/modules/identity/application/organizations.service.ts>) · OrganizationsService
 - [users.service.spec.ts](<../saas-api-platform-backend/src/modules/identity/application/users.service.spec.ts>) · 5 it/test
 - [users.service.ts](<../saas-api-platform-backend/src/modules/identity/application/users.service.ts>) · toPublicUser, UsersService
+
+### `saas-api-platform-backend/src/modules/identity/domain`
+
+- [oauth.ts](<../saas-api-platform-backend/src/modules/identity/domain/oauth.ts>) · OAUTH_PROVIDERS, OAuthRefused
 
 ### `saas-api-platform-backend/src/modules/identity/infrastructure`
 
@@ -483,19 +493,21 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [gmail-delivery.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/gmail-delivery.ts>) · GmailDelivery
 - [notification-mailer.spec.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/notification-mailer.spec.ts>) · 6 it/test
 - [notification-mailer.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/notification-mailer.ts>) · NotificationMailer
+- [oauth-clients.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/oauth-clients.ts>) · OAuthClients
 - [refresh-token.store.spec.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/refresh-token.store.spec.ts>) · 7 it/test
 - [refresh-token.store.ts](<../saas-api-platform-backend/src/modules/identity/infrastructure/refresh-token.store.ts>) · RefreshTokenError, RefreshTokenStore
 
 ### `saas-api-platform-backend/src/modules/identity/presentation/http`
 
-- [auth.controller.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/auth.controller.ts>) · REFRESH_COOKIE, AuthController
+- [auth.controller.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/auth.controller.ts>) · REFRESH_COOKIE, refreshCookieOptions, AuthController
+- [oauth.controller.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/oauth.controller.ts>) · OAuthController
 - [organizations.controller.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/organizations.controller.ts>) · OrganizationsController, AdminOrganizationsController, TeamsController
 - [users.controller.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/users.controller.ts>) · UsersController
 
 ### `saas-api-platform-backend/src/modules/identity/presentation/http/dto`
 
 - [auth.dto.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/auth.dto.ts>) · PASSWORD_RULE, PASSWORD_MESSAGE, ActionTokenDto, ResetDto, RecoveryDto, RegisterDto, ChangePasswordDto, LoginDto
-- [auth.responses.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/auth.responses.ts>) · OrganizationSummaryResponse, AuthSessionResponse, SessionClaimsResponse
+- [auth.responses.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/auth.responses.ts>) · OrganizationSummaryResponse, AuthSessionResponse, OAuthProvidersResponse, SessionClaimsResponse
 - [organization.dto.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/organization.dto.ts>) · CreateOrganizationDto, RenameOrganizationDto, TransferOwnershipDto, ListOrganizationsQuery, SetOrganizationStatusDto, SwitchOrganizationDto, InviteMemberDto, UpdateMemberRoleDto
 - [organization.responses.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/organization.responses.ts>) · MyOrganizationResponse, MemberUserResponse, TeamMemberResponse, TeamResponse, AdminOrganizationResponse
 - [user.dto.ts](<../saas-api-platform-backend/src/modules/identity/presentation/http/dto/user.dto.ts>) · UpdateProfileDto, ListUsersQuery, SetUserStatusDto
@@ -713,6 +725,7 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [helpers.ts](<../saas-api-platform-backend/test/helpers.ts>) · createTestApp, resetDatabase, subscribedLastMonth, registerAndLogin, createAdminAndLogin
 - [isolation.e2e-spec.ts](<../saas-api-platform-backend/test/isolation.e2e-spec.ts>)
 - [jest-e2e.json](<../saas-api-platform-backend/test/jest-e2e.json>)
+- [oauth.e2e-spec.ts](<../saas-api-platform-backend/test/oauth.e2e-spec.ts>)
 - [period.e2e-spec.ts](<../saas-api-platform-backend/test/period.e2e-spec.ts>)
 - [runtime-role.e2e-spec.ts](<../saas-api-platform-backend/test/runtime-role.e2e-spec.ts>)
 - [test-env.ts](<../saas-api-platform-backend/test/test-env.ts>)
@@ -760,6 +773,8 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [confirm-dialog.component.ts](<../saas-api-platform-frontend/src/app/core/components/confirm-dialog.component.ts>) · ConfirmDialogComponent
 - [dialog.component.spec.ts](<../saas-api-platform-frontend/src/app/core/components/dialog.component.spec.ts>) · 6 it/test
 - [dialog.component.ts](<../saas-api-platform-frontend/src/app/core/components/dialog.component.ts>) · DialogComponent
+- [hint.component.spec.ts](<../saas-api-platform-frontend/src/app/core/components/hint.component.spec.ts>) · 3 it/test
+- [hint.component.ts](<../saas-api-platform-frontend/src/app/core/components/hint.component.ts>) · HintComponent
 - [icon.component.ts](<../saas-api-platform-frontend/src/app/core/components/icon.component.ts>) · ICONS, IconComponent
 - [language-picker.component.ts](<../saas-api-platform-frontend/src/app/core/components/language-picker.component.ts>) · LanguagePickerComponent
 - [load-state.component.ts](<../saas-api-platform-frontend/src/app/core/components/load-state.component.ts>) · LoadStateComponent
@@ -779,7 +794,7 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 ### `saas-api-platform-frontend/src/app/core/guards`
 
 - [auth.guard.spec.ts](<../saas-api-platform-frontend/src/app/core/guards/auth.guard.spec.ts>) · 6 it/test
-- [auth.guard.ts](<../saas-api-platform-frontend/src/app/core/guards/auth.guard.ts>) · loginUrl, returnUrl, authGuard, adminGuard, permissionGuard, guestGuard
+- [auth.guard.ts](<../saas-api-platform-frontend/src/app/core/guards/auth.guard.ts>) · loginUrl, returnUrl, keepReturnUrl, takeReturnUrl, authGuard, adminGuard, permissionGuard, guestGuard
 
 ### `saas-api-platform-frontend/src/app/core/i18n`
 
@@ -909,13 +924,15 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [access-icon.component.ts](<../saas-api-platform-frontend/src/app/features/auth/access-icon.component.ts>) · AccessIconComponent
 - [email-actions.component.spec.ts](<../saas-api-platform-frontend/src/app/features/auth/email-actions.component.spec.ts>) · 3 it/test
 - [email-actions.component.ts](<../saas-api-platform-frontend/src/app/features/auth/email-actions.component.ts>) · EmailActionsComponent
+- [oauth-buttons.component.spec.ts](<../saas-api-platform-frontend/src/app/features/auth/oauth-buttons.component.spec.ts>) · 3 it/test
+- [oauth-buttons.component.ts](<../saas-api-platform-frontend/src/app/features/auth/oauth-buttons.component.ts>) · OAuthButtonsComponent
 - [recovery.component.html](<../saas-api-platform-frontend/src/app/features/auth/recovery.component.html>)
 - [recovery.component.ts](<../saas-api-platform-frontend/src/app/features/auth/recovery.component.ts>) · RecoveryComponent
 
 ### `saas-api-platform-frontend/src/app/features/auth/login`
 
 - [login.component.html](<../saas-api-platform-frontend/src/app/features/auth/login/login.component.html>)
-- [login.component.spec.ts](<../saas-api-platform-frontend/src/app/features/auth/login/login.component.spec.ts>) · 5 it/test
+- [login.component.spec.ts](<../saas-api-platform-frontend/src/app/features/auth/login/login.component.spec.ts>) · 7 it/test
 - [login.component.ts](<../saas-api-platform-frontend/src/app/features/auth/login/login.component.ts>) · LoginComponent
 
 ### `saas-api-platform-frontend/src/app/features/auth/register`
@@ -1015,12 +1032,12 @@ Các tệp Git đang theo dõi, trừ ảnh và lockfile. Sau dấu · là tên 
 - [gateway-status.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/gateway-status.ts>) · STATUS_BADGES
 - [main-layout.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/main-layout.component.spec.ts>) · 7 it/test
 - [main-layout.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/main-layout.component.ts>) · MainLayoutComponent
-- [nav-items.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/nav-items.ts>) · NAV_SECTIONS
+- [nav-items.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/nav-items.ts>) · NAV_SECTIONS, NAV_FOOTER
 - [notification-bell.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/notification-bell.component.spec.ts>) · 5 it/test
 - [notification-bell.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/notification-bell.component.ts>) · NotificationBellComponent
-- [sidebar.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.spec.ts>) · 6 it/test
+- [sidebar.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.spec.ts>) · 7 it/test
 - [sidebar.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/sidebar.component.ts>) · SidebarComponent
-- [user-menu.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/user-menu.component.spec.ts>) · 2 it/test
+- [user-menu.component.spec.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/user-menu.component.spec.ts>) · 4 it/test
 - [user-menu.component.ts](<../saas-api-platform-frontend/src/app/layouts/main-layout/user-menu.component.ts>) · UserMenuComponent
 
 ### `saas-api-platform-frontend/src/environments`

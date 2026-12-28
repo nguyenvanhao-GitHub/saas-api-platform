@@ -214,6 +214,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/oauth': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Other accounts people can sign in with on this installation */
+    get: operations['OAuthController_providers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/users/me': {
     parameters: {
       query?: never;
@@ -1776,6 +1793,14 @@ export interface components {
        *     ]
        */
       permissions: string[];
+    };
+    OAuthProvidersResponse: {
+      /**
+       * @example [
+       *       "github"
+       *     ]
+       */
+      providers: ('github' | 'google')[];
     };
     UserResponse: {
       /** Format: uuid */
@@ -3900,6 +3925,31 @@ export interface operations {
       };
     };
   };
+  OAuthController_providers: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Language of messages and errors. Unsupported languages fall back to vi. */
+        'Accept-Language'?: 'vi' | 'en' | 'ja' | 'ko' | 'zh';
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiEnvelopeDto'] & {
+            data: components['schemas']['OAuthProvidersResponse'];
+          };
+        };
+      };
+    };
+  };
   UsersController_me: {
     parameters: {
       query?: never;
@@ -5420,6 +5470,7 @@ export interface operations {
           | 'MEMBER_LEFT'
           | 'MEMBER_REMOVED'
           | 'MEMBER_ROLE_CHANGED'
+          | 'OAUTH_LINKED'
           | 'ORG_CREATED'
           | 'ORG_OWNER_CHANGED'
           | 'ORG_RENAMED'
@@ -5506,6 +5557,7 @@ export interface operations {
           | 'MEMBER_LEFT'
           | 'MEMBER_REMOVED'
           | 'MEMBER_ROLE_CHANGED'
+          | 'OAUTH_LINKED'
           | 'ORG_CREATED'
           | 'ORG_OWNER_CHANGED'
           | 'ORG_RENAMED'

@@ -1,16 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { environment } from '../../../environments/environment';
 import { BrandComponent } from '../../core/components/brand.component';
 import { IconComponent } from '../../core/components/icon.component';
 import { AuthService } from '../../core/services/auth.service';
-import { StatusService } from '../../core/services/status.service';
 import { TranslationService } from '../../core/services/translation.service';
-import { STATUS_BADGES } from './gateway-status';
-import { NAV_SECTIONS, NavItem } from './nav-items';
+import { NAV_FOOTER, NAV_SECTIONS } from './nav-items';
 
-/** Brand, menu and logout. A fixed column on desktop, icons only when collapsed, a drawer on phones. */
+const ADMIN_FOLDED_KEY = 'console.menu.admin.folded';
+
+/** Brand and menu. A fixed column on desktop, icons only when collapsed, a drawer on phones. */
 @Component({
   selector: 'app-sidebar',
   standalone: true,
@@ -39,98 +46,82 @@ import { NAV_SECTIONS, NavItem } from './nav-items';
       </div>
 
       <nav
-        class="menu-scroll flex-1 pb-3 overflow-y-auto overflow-x-hidden"
-        [class]="collapsed() ? 'px-2' : 'px-2.5'"
+        class="flex-1 min-h-0 flex flex-col"
         [attr.aria-label]="i18n.t('nav.menu')"
         data-testid="sidebar-nav"
       >
-        @for (section of sections(); track section.title) {
-          <div role="group" [attr.aria-label]="i18n.t(section.title)">
-            @if (collapsed()) {
-              @if (!$first) {
-                <div class="my-2 mx-2 border-t border-white/10"></div>
-              }
-            } @else {
-              <p
-                class="px-2.5 pt-3.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-navy-label"
-                aria-hidden="true"
-              >
-                {{ i18n.t(section.title) }}
-              </p>
-            }
-            @for (item of section.items; track item.label) {
-              @if (item.external; as place) {
-                <a
-                  [href]="outside()[place]"
-                  target="_blank"
-                  rel="noopener"
-                  [title]="tip(item)"
-                  [class]="linkClass()"
-                >
-                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
-                </a>
-              } @else if (item.statusDot) {
-                <a
-                  [routerLink]="item.route"
-                  target="_blank"
-                  [title]="i18n.t(status().key)"
-                  [class]="linkClass()"
-                >
-                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
-                </a>
-              } @else {
-                <a
-                  #link
-                  [routerLink]="item.route"
-                  routerLinkActive="nav-active"
-                  (isActiveChange)="$event && show(link)"
-                  ariaCurrentWhenActive="page"
-                  (click)="navigated.emit()"
-                  [title]="tip(item)"
-                  [class]="linkClass()"
-                >
-                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ item }" />
-                </a>
-              }
-            }
-          </div>
-        }
-      </nav>
-
-      <div class="shrink-0 py-2 border-t border-white/10" [class]="collapsed() ? 'px-2' : 'px-2.5'">
-        <button
-          type="button"
-          (click)="logout.emit()"
-          [title]="collapsed() ? i18n.t('btn.logout') : ''"
-          [class]="linkClass() + ' hover:!bg-rose-500/20'"
+        <div
+          class="menu-scroll flex-1 pt-1 pb-3 overflow-y-auto overflow-x-hidden"
+          [class]="collapsed() ? 'px-2' : 'px-2.5'"
         >
-          <app-icon name="logout" class="w-4 h-4" />
-          <span [class.sr-only]="collapsed()">{{ i18n.t('btn.logout') }}</span>
-        </button>
-      </div>
+          @for (section of sections(); track section.title) {
+            <div
+              [attr.role]="section.title ? 'group' : null"
+              [attr.aria-label]="section.title ? i18n.t(section.title) : null"
+            >
+              @if (collapsed()) {
+                @if (!$first) {
+                  <div class="my-2 mx-2 border-t border-white/10"></div>
+                }
+              } @else if (section.adminOnly) {
+                <button
+                  type="button"
+                  (click)="toggleAdmin()"
+                  [attr.aria-expanded]="!adminFolded()"
+                  data-testid="fold-admin"
+                  [class]="headingClass + ' w-full flex items-center justify-between rounded-lg'"
+                >
+                  <span class="truncate">{{ i18n.t(section.title!) }}</span>
+                  <app-icon
+                    name="chevron"
+                    class="w-3.5 h-3.5 transition-transform"
+                    [class.-rotate-90]="adminFolded()"
+                  />
+                </button>
+              } @else if (section.title) {
+                <p [class]="headingClass" aria-hidden="true">{{ i18n.t(section.title) }}</p>
+              }
+              @if (collapsed() || !section.adminOnly || !adminFolded()) {
+                @for (item of section.items; track item.route) {
+                  <ng-container [ngTemplateOutlet]="entry" [ngTemplateOutletContext]="{ item }" />
+                }
+              }
+            </div>
+          }
+        </div>
+        <div
+          class="shrink-0 py-2 border-t border-white/10"
+          [class]="collapsed() ? 'px-2' : 'px-2.5'"
+        >
+          <ng-container [ngTemplateOutlet]="entry" [ngTemplateOutletContext]="{ item: footer }" />
+        </div>
+      </nav>
     </aside>
 
-    <ng-template #face let-item="item">
-      @if (item.icon) {
+    <ng-template #entry let-item="item">
+      <a
+        #link
+        [routerLink]="item.route"
+        routerLinkActive="nav-active"
+        (isActiveChange)="$event && show(link)"
+        ariaCurrentWhenActive="page"
+        (click)="navigated.emit()"
+        [title]="collapsed() ? i18n.t(item.label) : ''"
+        class="w-full flex items-center gap-2.5 h-[34px] mb-0.5 rounded-lg text-[13px] font-medium transition-colors hover:bg-white/[.07] hover:text-white"
+        [class]="collapsed() ? 'justify-center' : 'px-2.5'"
+      >
         <app-icon [name]="item.icon" class="w-4 h-4" />
-      } @else {
-        <span class="w-4 grid place-items-center shrink-0">
-          <span
-            class="w-2 h-2 rounded-full animate-pulse"
-            data-testid="status-dot"
-            [class]="status().dot"
-          ></span>
-        </span>
-      }
-      <span class="truncate" [class.sr-only]="collapsed()">{{ i18n.t(item.label) }}</span>
+        <span class="truncate" [class.sr-only]="collapsed()">{{ i18n.t(item.label) }}</span>
+      </a>
     </ng-template>
   `,
 })
 export class SidebarComponent {
   private readonly auth = inject(AuthService);
   protected readonly i18n = inject(TranslationService);
-  private readonly statusService = inject(StatusService);
-  protected readonly status = computed(() => STATUS_BADGES[this.statusService.overall()]);
+  protected readonly footer = NAV_FOOTER;
+  protected readonly headingClass =
+    'px-2.5 pt-3.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-navy-label';
 
   /** Icons only; the names are then shown on hover. */
   readonly collapsed = input(false);
@@ -138,21 +129,9 @@ export class SidebarComponent {
   /** A menu link was followed (the drawer closes on phones). */
   readonly navigated = output<void>();
   readonly closed = output<void>();
-  readonly logout = output<void>();
 
-  /** The portal serves every language under its own prefix; the API reference is the backend's Swagger UI. */
-  protected readonly outside = computed(() => ({
-    'portal-docs': `${environment.portalUrl}/${this.i18n.currentLang()}/docs`,
-    'api-reference': environment.apiBaseUrl.startsWith('http')
-      ? `${new URL(environment.apiBaseUrl).origin}/docs`
-      : '/docs',
-  }));
-
-  protected readonly linkClass = computed(
-    () =>
-      'w-full flex items-center gap-2.5 h-[34px] mb-0.5 rounded-lg text-[13px] font-medium transition-colors hover:bg-white/[.07] hover:text-white ' +
-      (this.collapsed() ? 'justify-center' : 'px-2.5'),
-  );
+  /** Administrators can fold their section away; the browser remembers it. */
+  protected readonly adminFolded = signal(localStorage.getItem(ADMIN_FOLDED_KEY) === '1');
 
   /** Sections and links the member may open in the active organization. */
   protected readonly sections = computed(() => {
@@ -165,12 +144,13 @@ export class SidebarComponent {
       .filter((section) => section.items.length > 0);
   });
 
+  protected toggleAdmin(): void {
+    this.adminFolded.update((folded) => !folded);
+    localStorage.setItem(ADMIN_FOLDED_KEY, this.adminFolded() ? '1' : '0');
+  }
+
   /** The menu can be longer than the window: the open page is always in view. */
   protected show(link: HTMLElement): void {
     link.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  protected tip(item: NavItem): string {
-    return this.collapsed() ? this.i18n.t(item.label) : '';
   }
 }

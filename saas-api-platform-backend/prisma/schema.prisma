@@ -79,9 +79,26 @@ model User {
   organizations   Organization[]
   teamMemberships TeamMember[]
   supportTickets  SupportTicket[]
+  oauthAccounts   OAuthAccount[]
 
   @@index([email], map: "idx_users_email")
   @@map("users")
+}
+
+/// An account at GitHub or Google that signs the user in.
+model OAuthAccount {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  provider   String   @db.VarChar(16)
+  /// The provider's own id of the account; an email address can change hands.
+  providerId String   @map("provider_id") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@index([userId])
+  @@map("oauth_accounts")
 }
 
 model ApiProduct {
